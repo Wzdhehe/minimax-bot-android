@@ -1,0 +1,4005 @@
+{
+  "meta": {
+    "startedAt": "2026-12-28T14:46:12.112Z",
+    "variant": "v12-market-render-memory-100-cycles",
+    "flutter": "D:/toolchains/flutter/bin/flutter.bat",
+    "appDir": "D:\\mbotapp-v12-market-render\\dsh-go\\app",
+    "fontDir": "D:/toolchains/test-fonts",
+    "testFile": "D:\\mbotapp-v12-market-render\\dsh-go\\tooling\\bunny-reliability\\v12-market-render\\flutter\\market_render_memory_test.dart",
+    "finishedAt": "2026-12-28T14:47:59.480Z"
+  },
+  "fixtures": {
+    "1000": {
+      "ok": true,
+      "exitCode": 0,
+      "wallMs": 51545,
+      "noise": {
+        "before": 34,
+        "after": 34
+      },
+      "stdoutTail": "00:00 +0: loading D:/mbotapp-v12-market-render/dsh-go/tooling/bunny-reliability/v12-market-render/flutter/market_render_memory_test.dart\n00:00 +0: (setUpAll)\n00:00 +0: 100 enter exit cycles with VM Service GC and heap snapshots\n00:45 +1: (tearDownAll)\n00:46 +1: All tests passed!\n",
+      "result": {
+        "variant": "v12-market-render-memory-100-cycles",
+        "fixture": "1000",
+        "env": {
+          "pid": 17948,
+          "gitSha": "",
+          "platform": "windows",
+          "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+          "requestedHeapSnapshotsAt": [
+            0,
+            100
+          ],
+          "segmentsEvery": 20,
+          "gcMethod": "before every checkpoint: pump + 2 explicit GCs inside runAsync, then pump in fake-async zone (releases queued route teardown callbacks); measurement runAsync then performs 3 getAllocationProfile(gc:true) calls with one read after the first GC (oneGc) and one settled read after all 3; retaining paths only on settled profile"
+        },
+        "vmService": {
+          "available": true,
+          "error": null
+        },
+        "enter_exit_100": {
+          "cycleSummary": {
+            "n": 100,
+            "min": 71.534,
+            "median": 87.586,
+            "p95": 148.725,
+            "max": 186.681,
+            "samples": [
+              186.681,
+              183.445,
+              160.756,
+              157.845,
+              148.725,
+              146.374,
+              143.282,
+              142.176,
+              164.321,
+              131.298,
+              125.91,
+              129.315,
+              122.466,
+              140.356,
+              122.587,
+              127.978,
+              119.762,
+              126.384,
+              114.626,
+              137.767,
+              109.545,
+              110.478,
+              120.38,
+              111.294,
+              99.758,
+              106.528,
+              126.909,
+              101.159,
+              103.046,
+              99.697,
+              98.042,
+              107.011,
+              110.958,
+              99.032,
+              101.592,
+              96.979,
+              113.34,
+              95.016,
+              91.493,
+              96.792,
+              96.041,
+              103.426,
+              88.296,
+              87.545,
+              86.244,
+              89.928,
+              87.586,
+              87.114,
+              89.438,
+              84.817,
+              85.631,
+              83.828,
+              93.066,
+              94.724,
+              80.189,
+              83.502,
+              85.703,
+              81.776,
+              80.355,
+              86.841,
+              86.803,
+              95.952,
+              91.58,
+              83.367,
+              83.77,
+              81.643,
+              77.826,
+              80.409,
+              80.23,
+              76.824,
+              77.969,
+              77.168,
+              76.7,
+              81.187,
+              78.394,
+              81.452,
+              75.471,
+              72.916,
+              84.605,
+              78.392,
+              77.886,
+              75.52,
+              78.448,
+              76.414,
+              78.803,
+              80.633,
+              76.718,
+              73.482,
+              71.534,
+              79.101,
+              74.894,
+              74.857,
+              76.87,
+              72.87,
+              72.885,
+              74.665,
+              75.034,
+              73.429,
+              80.944,
+              79.361
+            ]
+          },
+          "cycleMs": [
+            186.681,
+            183.445,
+            160.756,
+            157.845,
+            148.725,
+            146.374,
+            143.282,
+            142.176,
+            164.321,
+            131.298,
+            125.91,
+            129.315,
+            122.466,
+            140.356,
+            122.587,
+            127.978,
+            119.762,
+            126.384,
+            114.626,
+            137.767,
+            109.545,
+            110.478,
+            120.38,
+            111.294,
+            99.758,
+            106.528,
+            126.909,
+            101.159,
+            103.046,
+            99.697,
+            98.042,
+            107.011,
+            110.958,
+            99.032,
+            101.592,
+            96.979,
+            113.34,
+            95.016,
+            91.493,
+            96.792,
+            96.041,
+            103.426,
+            88.296,
+            87.545,
+            86.244,
+            89.928,
+            87.586,
+            87.114,
+            89.438,
+            84.817,
+            85.631,
+            83.828,
+            93.066,
+            94.724,
+            80.189,
+            83.502,
+            85.703,
+            81.776,
+            80.355,
+            86.841,
+            86.803,
+            95.952,
+            91.58,
+            83.367,
+            83.77,
+            81.643,
+            77.826,
+            80.409,
+            80.23,
+            76.824,
+            77.969,
+            77.168,
+            76.7,
+            81.187,
+            78.394,
+            81.452,
+            75.471,
+            72.916,
+            84.605,
+            78.392,
+            77.886,
+            75.52,
+            78.448,
+            76.414,
+            78.803,
+            80.633,
+            76.718,
+            73.482,
+            71.534,
+            79.101,
+            74.894,
+            74.857,
+            76.87,
+            72.87,
+            72.885,
+            74.665,
+            75.034,
+            73.429,
+            80.944,
+            79.361
+          ],
+          "rssWarmup": 541261824,
+          "rssAfter": 625504256,
+          "rssDelta": 84242432,
+          "checkpoints": [
+            {
+              "cycle": 0,
+              "rssPreGc": 595755008,
+              "rssPostGc": 659046400,
+              "heapUsage": 197033808,
+              "oneGcHeapUsage": 187711040,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": {
+                "objects": 2524978,
+                "classes": 9611,
+                "shallowSize": 251181648,
+                "externalSize": 132800,
+                "snapshotMs": 1324.075,
+                "rssAtStart": 653594624,
+                "rssAtBuild": 946151424,
+                "selected": {
+                  "_Market": null,
+                  "BunnyMarketPage": null,
+                  "MarketPluginList": null,
+                  "MarketProjection": null,
+                  "_Skills": null,
+                  "TextEditingController": null,
+                  "_TextFieldState": null,
+                  "EditableTextState": null,
+                  "ScrollController": 2,
+                  "ScrollableState": null,
+                  "StatefulElement": 97,
+                  "StatelessElement": 32,
+                  "_RenderObjectSemantics": null,
+                  "MaterialPageRoute": 2,
+                  "_RouteEntry": 2,
+                  "OverlayEntry": 4,
+                  "FocusNode": 7,
+                  "ImageStreamCompleter": null,
+                  "MemoryImage": null,
+                  "Timer": null,
+                  "_Timer": 4,
+                  "PluginInfo": null
+                },
+                "topByCount": [
+                  {
+                    "name": "_OneByteString",
+                    "count": 1150569,
+                    "bytes": 83999696
+                  },
+                  {
+                    "name": "_List",
+                    "count": 406274,
+                    "bytes": 45655600
+                  },
+                  {
+                    "name": "_Uint32List",
+                    "count": 143879,
+                    "bytes": 18761552
+                  },
+                  {
+                    "name": "_Map",
+                    "count": 135534,
+                    "bytes": 8674176
+                  },
+                  {
+                    "name": "_Smi",
+                    "count": 114376,
+                    "bytes": 0
+                  },
+                  {
+                    "name": "Function",
+                    "count": 95233,
+                    "bytes": 12189824
+                  },
+                  {
+                    "name": "ICData",
+                    "count": 73627,
+                    "bytes": 4712128
+                  },
+                  {
+                    "name": "Context",
+                    "count": 45996,
+                    "bytes": 1480928
+                  },
+                  {
+                    "name": "_FunctionType",
+                    "count": 29740,
+                    "bytes": 2379200
+                  },
+                  {
+                    "name": "ClassRef",
+                    "count": 22076,
+                    "bytes": 1412864
+                  },
+                  {
+                    "name": "LibraryRef",
+                    "count": 21990,
+                    "bytes": 1055520
+                  },
+                  {
+                    "name": "ScriptRef",
+                    "count": 21990,
+                    "bytes": 1055520
+                  },
+                  {
+                    "name": "SourceLocation",
+                    "count": 21990,
+                    "bytes": 1407360
+                  },
+                  {
+                    "name": "Field",
+                    "count": 21391,
+                    "bytes": 2395792
+                  },
+                  {
+                    "name": "ClassHeapStats",
+                    "count": 19186,
+                    "bytes": 1227904
+                  }
+                ]
+              },
+              "rssAfterSnapGc": 594735104
+            },
+            {
+              "cycle": 20,
+              "rssPreGc": 666226688,
+              "rssPostGc": 667127808,
+              "heapUsage": 181814464,
+              "oneGcHeapUsage": 181666960,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 40,
+              "rssPreGc": 660180992,
+              "rssPostGc": 671928320,
+              "heapUsage": 190850128,
+              "oneGcHeapUsage": 199917136,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 60,
+              "rssPreGc": 666980352,
+              "rssPostGc": 673259520,
+              "heapUsage": 201023872,
+              "oneGcHeapUsage": 204346208,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 80,
+              "rssPreGc": 668577792,
+              "rssPostGc": 677343232,
+              "heapUsage": 192221696,
+              "oneGcHeapUsage": 201292352,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 100,
+              "rssPreGc": 669380608,
+              "rssPostGc": 633069568,
+              "heapUsage": 194017664,
+              "oneGcHeapUsage": 212933536,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": [
+                {
+                  "className": "_Timer",
+                  "count": 4,
+                  "totalCount": 4,
+                  "pathLength": 4,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "_Timer",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "1",
+                      "parentIndex": 1
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_TimerHeap",
+                      "field": "_list@1026248",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Field",
+                      "class": null,
+                      "field": null,
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "StatefulElement",
+                  "count": 97,
+                  "totalCount": 97,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_AnimatedState",
+                      "field": "_element@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "0",
+                      "parentIndex": 0
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ValueNotifier",
+                      "field": "_listeners@885329750",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "NavigatorState",
+                      "field": "userGestureInProgressNotifier",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "ScrollController",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "ScrollController",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_ModalScopeState",
+                      "field": "primaryScrollController",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_state@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatelessElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "MaterialPageRoute",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "MaterialPageRoute",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "OverlayEntry",
+                      "field": "builder",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_GrowableList",
+                      "field": "0",
+                      "parentIndex": 0
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "OverlayState",
+                      "field": "_entries@1494319124",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_OverlayEntryWidget",
+                      "field": "overlayState",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "FocusNode",
+                  "count": 7,
+                  "totalCount": 7,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "FocusNode",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_FocusState",
+                      "field": "_internalNode@1467492240",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_state@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_ActionsState",
+                      "field": "_element@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "StatelessElement",
+                  "count": 32,
+                  "totalCount": 32,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "StatelessElement",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_AnimatedState",
+                      "field": "_element@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "_RouteEntry",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "_RouteEntry",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "NavigatorState",
+                      "field": "_lastTopmostRoute@937124995",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_WidgetTicker",
+                      "field": "_creator@1405311458",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "AnimationController",
+                      "field": "_ticker@968066280",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ProxyAnimation",
+                      "field": "_parent@970411118",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ReverseAnimation",
+                      "field": "parent",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "NavigatorState",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "NavigatorState",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_WidgetTicker",
+                      "field": "_creator@1405311458",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "AnimationController",
+                      "field": "_ticker@968066280",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ProxyAnimation",
+                      "field": "_parent@970411118",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ReverseAnimation",
+                      "field": "parent",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ProxyAnimation",
+                      "field": "_parent@970411118",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "OverlayEntry",
+                  "count": 4,
+                  "totalCount": 4,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "OverlayEntry",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "MaterialPageRoute",
+                      "field": "_modalScope@1412188637",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_ModalScope",
+                      "field": "route",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_widget@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatelessElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "_OverlayEntryWidget",
+                  "count": 4,
+                  "totalCount": 4,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "_OverlayEntryWidget",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_OverlayEntryWidgetState",
+                      "field": "_widget@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_RenderTheaterMarker",
+                      "field": "overlayEntryWidgetState",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_widget@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "1",
+                      "parentIndex": 1
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_CompressedNode",
+                      "field": "keyValuePairs",
+                      "parentIndex": null
+                    }
+                  ]
+                }
+              ],
+              "heap": null,
+              "rssAfterSnapGc": null
+            }
+          ],
+          "heapSnapshotStart": {
+            "objects": 2524978,
+            "classes": 9611,
+            "shallowSize": 251181648,
+            "externalSize": 132800,
+            "snapshotMs": 1324.075,
+            "rssAtStart": 653594624,
+            "rssAtBuild": 946151424,
+            "selected": {
+              "_Market": null,
+              "BunnyMarketPage": null,
+              "MarketPluginList": null,
+              "MarketProjection": null,
+              "_Skills": null,
+              "TextEditingController": null,
+              "_TextFieldState": null,
+              "EditableTextState": null,
+              "ScrollController": 2,
+              "ScrollableState": null,
+              "StatefulElement": 97,
+              "StatelessElement": 32,
+              "_RenderObjectSemantics": null,
+              "MaterialPageRoute": 2,
+              "_RouteEntry": 2,
+              "OverlayEntry": 4,
+              "FocusNode": 7,
+              "ImageStreamCompleter": null,
+              "MemoryImage": null,
+              "Timer": null,
+              "_Timer": 4,
+              "PluginInfo": null
+            },
+            "topByCount": [
+              {
+                "name": "_OneByteString",
+                "count": 1150569,
+                "bytes": 83999696
+              },
+              {
+                "name": "_List",
+                "count": 406274,
+                "bytes": 45655600
+              },
+              {
+                "name": "_Uint32List",
+                "count": 143879,
+                "bytes": 18761552
+              },
+              {
+                "name": "_Map",
+                "count": 135534,
+                "bytes": 8674176
+              },
+              {
+                "name": "_Smi",
+                "count": 114376,
+                "bytes": 0
+              },
+              {
+                "name": "Function",
+                "count": 95233,
+                "bytes": 12189824
+              },
+              {
+                "name": "ICData",
+                "count": 73627,
+                "bytes": 4712128
+              },
+              {
+                "name": "Context",
+                "count": 45996,
+                "bytes": 1480928
+              },
+              {
+                "name": "_FunctionType",
+                "count": 29740,
+                "bytes": 2379200
+              },
+              {
+                "name": "ClassRef",
+                "count": 22076,
+                "bytes": 1412864
+              },
+              {
+                "name": "LibraryRef",
+                "count": 21990,
+                "bytes": 1055520
+              },
+              {
+                "name": "ScriptRef",
+                "count": 21990,
+                "bytes": 1055520
+              },
+              {
+                "name": "SourceLocation",
+                "count": 21990,
+                "bytes": 1407360
+              },
+              {
+                "name": "Field",
+                "count": 21391,
+                "bytes": 2395792
+              },
+              {
+                "name": "ClassHeapStats",
+                "count": 19186,
+                "bytes": 1227904
+              }
+            ]
+          },
+          "heapSnapshotEnd": {
+            "objects": 1781261,
+            "classes": 9611,
+            "shallowSize": 198613824,
+            "externalSize": 356752,
+            "snapshotMs": 899.993,
+            "rssAtStart": 638136320,
+            "rssAtBuild": 845242368,
+            "selected": {
+              "_Market": null,
+              "BunnyMarketPage": null,
+              "MarketPluginList": null,
+              "MarketProjection": null,
+              "_Skills": null,
+              "TextEditingController": null,
+              "_TextFieldState": null,
+              "EditableTextState": null,
+              "ScrollController": 2,
+              "ScrollableState": null,
+              "StatefulElement": 97,
+              "StatelessElement": 32,
+              "_RenderObjectSemantics": null,
+              "MaterialPageRoute": 2,
+              "_RouteEntry": 2,
+              "OverlayEntry": 4,
+              "FocusNode": 7,
+              "ImageStreamCompleter": null,
+              "MemoryImage": null,
+              "Timer": null,
+              "_Timer": 4,
+              "PluginInfo": null
+            },
+            "topByCount": [
+              {
+                "name": "_OneByteString",
+                "count": 634524,
+                "bytes": 57417616
+              },
+              {
+                "name": "_List",
+                "count": 352436,
+                "bytes": 36828688
+              },
+              {
+                "name": "_Smi",
+                "count": 118107,
+                "bytes": 0
+              },
+              {
+                "name": "Function",
+                "count": 95367,
+                "bytes": 12206976
+              },
+              {
+                "name": "_Uint32List",
+                "count": 83658,
+                "bytes": 12978576
+              },
+              {
+                "name": "_Map",
+                "count": 75175,
+                "bytes": 4811200
+              },
+              {
+                "name": "ICData",
+                "count": 74789,
+                "bytes": 4786496
+              },
+              {
+                "name": "_FunctionType",
+                "count": 29759,
+                "bytes": 2380720
+              },
+              {
+                "name": "_Uint8List",
+                "count": 23143,
+                "bytes": 1799152
+              },
+              {
+                "name": "Code",
+                "count": 21517,
+                "bytes": 3786992
+              },
+              {
+                "name": "Instructions",
+                "count": 21517,
+                "bytes": 12387856
+              },
+              {
+                "name": "Field",
+                "count": 21389,
+                "bytes": 2395568
+              },
+              {
+                "name": "_Int8List",
+                "count": 19314,
+                "bytes": 622064
+              },
+              {
+                "name": "CodeSourceMap",
+                "count": 19313,
+                "bytes": 2556336
+              },
+              {
+                "name": "ObjectPool",
+                "count": 18211,
+                "bytes": 2977904
+              }
+            ]
+          },
+          "endProfile": {
+            "heapUsage": 203785264,
+            "heapCapacity": 208097280,
+            "externalUsage": 132720,
+            "selected": {
+              "_Market": null,
+              "BunnyMarketPage": null,
+              "MarketPluginList": null,
+              "MarketProjection": null,
+              "_Skills": null,
+              "TextEditingController": null,
+              "_TextFieldState": null,
+              "EditableTextState": null,
+              "ScrollController": 2,
+              "ScrollableState": null,
+              "StatefulElement": 97,
+              "StatelessElement": 32,
+              "_RenderObjectSemantics": 85,
+              "MaterialPageRoute": 2,
+              "_RouteEntry": 2,
+              "OverlayEntry": 4,
+              "FocusNode": 7,
+              "ImageStreamCompleter": null,
+              "MemoryImage": null,
+              "Timer": null,
+              "_Timer": 4,
+              "PluginInfo": null
+            },
+            "oneGc": {
+              "heapUsage": 190137216,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              }
+            },
+            "topByCount": [
+              {
+                "name": "_OneByteString",
+                "count": 618006,
+                "bytes": 56613680
+              },
+              {
+                "name": "_List",
+                "count": 332473,
+                "bytes": 34451968
+              },
+              {
+                "name": "Function",
+                "count": 95367,
+                "bytes": 12206976
+              },
+              {
+                "name": "ICData",
+                "count": 74663,
+                "bytes": 4778432
+              },
+              {
+                "name": "_Uint32List",
+                "count": 71792,
+                "bytes": 12155312
+              },
+              {
+                "name": "_Map",
+                "count": 63338,
+                "bytes": 4053632
+              },
+              {
+                "name": "_FunctionType",
+                "count": 29759,
+                "bytes": 2380720
+              },
+              {
+                "name": "_Uint8List",
+                "count": 23016,
+                "bytes": 1559888
+              },
+              {
+                "name": "Code",
+                "count": 21514,
+                "bytes": 3786464
+              },
+              {
+                "name": "Instructions",
+                "count": 21514,
+                "bytes": 12387568
+              },
+              {
+                "name": "Field",
+                "count": 21365,
+                "bytes": 2392880
+              },
+              {
+                "name": "_Int8List",
+                "count": 19311,
+                "bytes": 621968
+              },
+              {
+                "name": "CodeSourceMap",
+                "count": 19310,
+                "bytes": 2556240
+              },
+              {
+                "name": "ObjectPool",
+                "count": 18211,
+                "bytes": 2977904
+              },
+              {
+                "name": "PcDescriptors",
+                "count": 18038,
+                "bytes": 3029920
+              }
+            ],
+            "retainingPaths": [
+              {
+                "className": "_Timer",
+                "count": 4,
+                "totalCount": 4,
+                "pathLength": 4,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "_Timer",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "1",
+                    "parentIndex": 1
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_TimerHeap",
+                    "field": "_list@1026248",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Field",
+                    "class": null,
+                    "field": null,
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "StatefulElement",
+                "count": 97,
+                "totalCount": 97,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_AnimatedState",
+                    "field": "_element@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "0",
+                    "parentIndex": 0
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ValueNotifier",
+                    "field": "_listeners@885329750",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "NavigatorState",
+                    "field": "userGestureInProgressNotifier",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "ScrollController",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "ScrollController",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_ModalScopeState",
+                    "field": "primaryScrollController",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_state@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatelessElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "MaterialPageRoute",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "MaterialPageRoute",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "OverlayEntry",
+                    "field": "builder",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_GrowableList",
+                    "field": "0",
+                    "parentIndex": 0
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "OverlayState",
+                    "field": "_entries@1494319124",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_OverlayEntryWidget",
+                    "field": "overlayState",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "FocusNode",
+                "count": 7,
+                "totalCount": 7,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "FocusNode",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_FocusState",
+                    "field": "_internalNode@1467492240",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_state@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_ActionsState",
+                    "field": "_element@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "StatelessElement",
+                "count": 32,
+                "totalCount": 32,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "StatelessElement",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_AnimatedState",
+                    "field": "_element@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "_RouteEntry",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "_RouteEntry",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "NavigatorState",
+                    "field": "_lastTopmostRoute@937124995",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_WidgetTicker",
+                    "field": "_creator@1405311458",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "AnimationController",
+                    "field": "_ticker@968066280",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ProxyAnimation",
+                    "field": "_parent@970411118",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ReverseAnimation",
+                    "field": "parent",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "NavigatorState",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "NavigatorState",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_WidgetTicker",
+                    "field": "_creator@1405311458",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "AnimationController",
+                    "field": "_ticker@968066280",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ProxyAnimation",
+                    "field": "_parent@970411118",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ReverseAnimation",
+                    "field": "parent",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ProxyAnimation",
+                    "field": "_parent@970411118",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "OverlayEntry",
+                "count": 4,
+                "totalCount": 4,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "OverlayEntry",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "MaterialPageRoute",
+                    "field": "_modalScope@1412188637",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_ModalScope",
+                    "field": "route",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_widget@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatelessElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "_OverlayEntryWidget",
+                "count": 4,
+                "totalCount": 4,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "_OverlayEntryWidget",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_OverlayEntryWidgetState",
+                    "field": "_widget@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_RenderTheaterMarker",
+                    "field": "overlayEntryWidgetState",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_widget@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "1",
+                    "parentIndex": 1
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_CompressedNode",
+                    "field": "keyValuePairs",
+                    "parentIndex": null
+                  }
+                ]
+              }
+            ]
+          },
+          "rssAfterEndSnapGc": 624803840,
+          "hostOpsTotalDuringCycles": {
+            "marketPage.read": 100,
+            "account.catalog": 100,
+            "plugins.versions": 200,
+            "versions.entries": 10000,
+            "account.status": 200,
+            "marketPage.write": 100,
+            "plugins.list": 200,
+            "list.rows": 4000
+          },
+          "hostOpsStart": {
+            "marketPage.read": 3,
+            "account.catalog": 2,
+            "plugins.versions": 3,
+            "versions.entries": 150,
+            "account.status": 3,
+            "marketPage.write": 2,
+            "plugins.list": 3,
+            "list.rows": 60
+          },
+          "hostOpsAfter": {
+            "marketPage.read": 103,
+            "account.catalog": 102,
+            "plugins.versions": 203,
+            "versions.entries": 10150,
+            "account.status": 203,
+            "marketPage.write": 102,
+            "plugins.list": 203,
+            "list.rows": 4060
+          },
+          "postIdle10s": {
+            "hostDelta": {},
+            "hasScheduledFrame": false,
+            "transientCallbacksBefore": 0,
+            "transientCallbacksAfter": 0
+          },
+          "osBefore": {
+            "cpu": 3.046875,
+            "rss": 541257728,
+            "priv": 485273600,
+            "handles": 238,
+            "sysLoad": 39
+          },
+          "osAfter": {
+            "cpu": 36.796875,
+            "rss": 618831872,
+            "priv": 545185792,
+            "handles": 239,
+            "sysLoad": 37
+          }
+        },
+        "finishedAt": "2026-12-28T14:47:57.925332Z"
+      }
+    },
+    "normal": {
+      "ok": true,
+      "exitCode": 0,
+      "wallMs": 53015,
+      "noise": {
+        "before": 40,
+        "after": 49
+      },
+      "stdoutTail": "00:00 +0: loading D:/mbotapp-v12-market-render/dsh-go/tooling/bunny-reliability/v12-market-render/flutter/market_render_memory_test.dart\n00:00 +0: (setUpAll)\n00:00 +0: 100 enter exit cycles with VM Service GC and heap snapshots\n00:47 +1: (tearDownAll)\n00:47 +1: All tests passed!\n",
+      "result": {
+        "variant": "v12-market-render-memory-100-cycles",
+        "fixture": "normal",
+        "env": {
+          "pid": 35644,
+          "gitSha": "",
+          "platform": "windows",
+          "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+          "requestedHeapSnapshotsAt": [
+            0,
+            100
+          ],
+          "segmentsEvery": 20,
+          "gcMethod": "before every checkpoint: pump + 2 explicit GCs inside runAsync, then pump in fake-async zone (releases queued route teardown callbacks); measurement runAsync then performs 3 getAllocationProfile(gc:true) calls with one read after the first GC (oneGc) and one settled read after all 3; retaining paths only on settled profile"
+        },
+        "vmService": {
+          "available": true,
+          "error": null
+        },
+        "enter_exit_100": {
+          "cycleSummary": {
+            "n": 100,
+            "min": 76.1,
+            "median": 94.422,
+            "p95": 151.697,
+            "max": 184.866,
+            "samples": [
+              184.866,
+              181.422,
+              160.824,
+              158.815,
+              150.651,
+              143.503,
+              143.079,
+              151.697,
+              150.282,
+              147.851,
+              146.521,
+              136.213,
+              134.634,
+              136.257,
+              137.145,
+              168.467,
+              123.17,
+              123.41,
+              119.046,
+              115.259,
+              122.351,
+              121.612,
+              112.401,
+              111.411,
+              105.143,
+              104.756,
+              110.433,
+              117.25,
+              112.375,
+              104.131,
+              110.322,
+              126.215,
+              102.929,
+              99.383,
+              102.521,
+              101.76,
+              106.415,
+              96.889,
+              91.916,
+              101.126,
+              99.917,
+              92.931,
+              90.788,
+              90.467,
+              94.221,
+              102.812,
+              98.385,
+              100.368,
+              95.578,
+              85.982,
+              88.871,
+              92.27,
+              90.228,
+              92.333,
+              84.506,
+              84.968,
+              86.706,
+              88.061,
+              91.76,
+              93.219,
+              85.433,
+              88.137,
+              87.449,
+              90.215,
+              86.304,
+              104.866,
+              100.501,
+              100.179,
+              88.99,
+              88.459,
+              90.417,
+              89.561,
+              94.331,
+              93.197,
+              87.812,
+              93.29,
+              91.281,
+              97.059,
+              94.422,
+              86.411,
+              92.396,
+              80.632,
+              80.102,
+              80.746,
+              82.995,
+              88.374,
+              76.1,
+              83.759,
+              79.24,
+              76.231,
+              78.541,
+              78.665,
+              81.369,
+              89.582,
+              98.332,
+              82.74,
+              87.989,
+              89.429,
+              85.991,
+              84.162
+            ]
+          },
+          "cycleMs": [
+            184.866,
+            181.422,
+            160.824,
+            158.815,
+            150.651,
+            143.503,
+            143.079,
+            151.697,
+            150.282,
+            147.851,
+            146.521,
+            136.213,
+            134.634,
+            136.257,
+            137.145,
+            168.467,
+            123.17,
+            123.41,
+            119.046,
+            115.259,
+            122.351,
+            121.612,
+            112.401,
+            111.411,
+            105.143,
+            104.756,
+            110.433,
+            117.25,
+            112.375,
+            104.131,
+            110.322,
+            126.215,
+            102.929,
+            99.383,
+            102.521,
+            101.76,
+            106.415,
+            96.889,
+            91.916,
+            101.126,
+            99.917,
+            92.931,
+            90.788,
+            90.467,
+            94.221,
+            102.812,
+            98.385,
+            100.368,
+            95.578,
+            85.982,
+            88.871,
+            92.27,
+            90.228,
+            92.333,
+            84.506,
+            84.968,
+            86.706,
+            88.061,
+            91.76,
+            93.219,
+            85.433,
+            88.137,
+            87.449,
+            90.215,
+            86.304,
+            104.866,
+            100.501,
+            100.179,
+            88.99,
+            88.459,
+            90.417,
+            89.561,
+            94.331,
+            93.197,
+            87.812,
+            93.29,
+            91.281,
+            97.059,
+            94.422,
+            86.411,
+            92.396,
+            80.632,
+            80.102,
+            80.746,
+            82.995,
+            88.374,
+            76.1,
+            83.759,
+            79.24,
+            76.231,
+            78.541,
+            78.665,
+            81.369,
+            89.582,
+            98.332,
+            82.74,
+            87.989,
+            89.429,
+            85.991,
+            84.162
+          ],
+          "rssWarmup": 543129600,
+          "rssAfter": 624529408,
+          "rssDelta": 81399808,
+          "checkpoints": [
+            {
+              "cycle": 0,
+              "rssPreGc": 594067456,
+              "rssPostGc": 654098432,
+              "heapUsage": 186767088,
+              "oneGcHeapUsage": 196219504,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": null,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": {
+                "objects": 2528642,
+                "classes": 9611,
+                "shallowSize": 251309712,
+                "externalSize": 132800,
+                "snapshotMs": 1293.769,
+                "rssAtStart": 654233600,
+                "rssAtBuild": 941858816,
+                "selected": {
+                  "_Market": null,
+                  "BunnyMarketPage": null,
+                  "MarketPluginList": null,
+                  "MarketProjection": null,
+                  "_Skills": null,
+                  "TextEditingController": null,
+                  "_TextFieldState": null,
+                  "EditableTextState": null,
+                  "ScrollController": 2,
+                  "ScrollableState": null,
+                  "StatefulElement": 97,
+                  "StatelessElement": 32,
+                  "_RenderObjectSemantics": null,
+                  "MaterialPageRoute": 2,
+                  "_RouteEntry": 2,
+                  "OverlayEntry": 4,
+                  "FocusNode": 7,
+                  "ImageStreamCompleter": null,
+                  "MemoryImage": null,
+                  "Timer": null,
+                  "_Timer": 4,
+                  "PluginInfo": null
+                },
+                "topByCount": [
+                  {
+                    "name": "_OneByteString",
+                    "count": 1150563,
+                    "bytes": 83999952
+                  },
+                  {
+                    "name": "_List",
+                    "count": 406397,
+                    "bytes": 45663504
+                  },
+                  {
+                    "name": "_Uint32List",
+                    "count": 143880,
+                    "bytes": 18761616
+                  },
+                  {
+                    "name": "_Map",
+                    "count": 135535,
+                    "bytes": 8674240
+                  },
+                  {
+                    "name": "_Smi",
+                    "count": 114382,
+                    "bytes": 0
+                  },
+                  {
+                    "name": "Function",
+                    "count": 95233,
+                    "bytes": 12189824
+                  },
+                  {
+                    "name": "ICData",
+                    "count": 73623,
+                    "bytes": 4711872
+                  },
+                  {
+                    "name": "Context",
+                    "count": 48995,
+                    "bytes": 1576896
+                  },
+                  {
+                    "name": "_FunctionType",
+                    "count": 29740,
+                    "bytes": 2379200
+                  },
+                  {
+                    "name": "ClassRef",
+                    "count": 22076,
+                    "bytes": 1412864
+                  },
+                  {
+                    "name": "LibraryRef",
+                    "count": 21990,
+                    "bytes": 1055520
+                  },
+                  {
+                    "name": "ScriptRef",
+                    "count": 21990,
+                    "bytes": 1055520
+                  },
+                  {
+                    "name": "SourceLocation",
+                    "count": 21990,
+                    "bytes": 1407360
+                  },
+                  {
+                    "name": "Field",
+                    "count": 21391,
+                    "bytes": 2395792
+                  },
+                  {
+                    "name": "ClassHeapStats",
+                    "count": 19186,
+                    "bytes": 1227904
+                  }
+                ]
+              },
+              "rssAfterSnapGc": 604147712
+            },
+            {
+              "cycle": 20,
+              "rssPreGc": 649822208,
+              "rssPostGc": 649994240,
+              "heapUsage": 198769344,
+              "oneGcHeapUsage": 198474656,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 40,
+              "rssPreGc": 668368896,
+              "rssPostGc": 672227328,
+              "heapUsage": 191023744,
+              "oneGcHeapUsage": 200236928,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 60,
+              "rssPreGc": 665604096,
+              "rssPostGc": 687386624,
+              "heapUsage": 193160992,
+              "oneGcHeapUsage": 212005392,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 80,
+              "rssPreGc": 665038848,
+              "rssPostGc": 676380672,
+              "heapUsage": 204948144,
+              "oneGcHeapUsage": 201555648,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": null,
+              "heap": null,
+              "rssAfterSnapGc": null
+            },
+            {
+              "cycle": 100,
+              "rssPreGc": 669671424,
+              "rssPostGc": 643624960,
+              "heapUsage": 196736496,
+              "oneGcHeapUsage": 195943600,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": 2,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": 2,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "oneGcSelected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              },
+              "gcRounds": 3,
+              "retainingPaths": [
+                {
+                  "className": "_Timer",
+                  "count": 4,
+                  "totalCount": 4,
+                  "pathLength": 4,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "_Timer",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "1",
+                      "parentIndex": 1
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_TimerHeap",
+                      "field": "_list@1026248",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Field",
+                      "class": null,
+                      "field": null,
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "StatefulElement",
+                  "count": 97,
+                  "totalCount": 97,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_AnimatedState",
+                      "field": "_element@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "0",
+                      "parentIndex": 0
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ValueNotifier",
+                      "field": "_listeners@885329750",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "NavigatorState",
+                      "field": "userGestureInProgressNotifier",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "ScrollController",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "ScrollController",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_ModalScopeState",
+                      "field": "primaryScrollController",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_state@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatelessElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "MaterialPageRoute",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "MaterialPageRoute",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "OverlayEntry",
+                      "field": "builder",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_GrowableList",
+                      "field": "0",
+                      "parentIndex": 0
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "OverlayState",
+                      "field": "_entries@1494319124",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_OverlayEntryWidget",
+                      "field": "overlayState",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "FocusNode",
+                  "count": 7,
+                  "totalCount": 7,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "FocusNode",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_FocusState",
+                      "field": "_internalNode@1467492240",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_state@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_ActionsState",
+                      "field": "_element@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "StatelessElement",
+                  "count": 32,
+                  "totalCount": 32,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "StatelessElement",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "SingleChildRenderObjectElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_AnimatedState",
+                      "field": "_element@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "_RouteEntry",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "_RouteEntry",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "NavigatorState",
+                      "field": "_lastTopmostRoute@937124995",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_state@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_HashMapEntry",
+                      "field": "key",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "0",
+                      "parentIndex": 0
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_HashMap",
+                      "field": "_buckets@4220832",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "NavigatorState",
+                  "count": 2,
+                  "totalCount": 2,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "NavigatorState",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_state@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_HashMapEntry",
+                      "field": "key",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_List",
+                      "field": "3",
+                      "parentIndex": 3
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_HashMap",
+                      "field": "_buckets@4220832",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_dependents@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "OverlayEntry",
+                  "count": 4,
+                  "totalCount": 4,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "OverlayEntry",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "MaterialPageRoute",
+                      "field": "_modalScope@1412188637",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_Closure",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_GrowableList",
+                      "field": "0",
+                      "parentIndex": 0
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "ObserverList",
+                      "field": "_list@1043023516",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "AnimationController",
+                      "field": "_statusListeners@972091803",
+                      "parentIndex": null
+                    }
+                  ]
+                },
+                {
+                  "className": "_OverlayEntryWidget",
+                  "count": 4,
+                  "totalCount": 4,
+                  "pathLength": 18,
+                  "gcRootType": "user global",
+                  "elements": [
+                    {
+                      "type": "@Instance",
+                      "class": "_OverlayEntryWidget",
+                      "field": null,
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_OverlayEntryWidgetState",
+                      "field": "_widget@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "_RenderTheaterMarker",
+                      "field": "overlayEntryWidgetState",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_widget@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "InheritedElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    },
+                    {
+                      "type": "@Instance",
+                      "class": "StatefulElement",
+                      "field": "_child@803042623",
+                      "parentIndex": null
+                    }
+                  ]
+                }
+              ],
+              "heap": null,
+              "rssAfterSnapGc": null
+            }
+          ],
+          "heapSnapshotStart": {
+            "objects": 2528642,
+            "classes": 9611,
+            "shallowSize": 251309712,
+            "externalSize": 132800,
+            "snapshotMs": 1293.769,
+            "rssAtStart": 654233600,
+            "rssAtBuild": 941858816,
+            "selected": {
+              "_Market": null,
+              "BunnyMarketPage": null,
+              "MarketPluginList": null,
+              "MarketProjection": null,
+              "_Skills": null,
+              "TextEditingController": null,
+              "_TextFieldState": null,
+              "EditableTextState": null,
+              "ScrollController": 2,
+              "ScrollableState": null,
+              "StatefulElement": 97,
+              "StatelessElement": 32,
+              "_RenderObjectSemantics": null,
+              "MaterialPageRoute": 2,
+              "_RouteEntry": 2,
+              "OverlayEntry": 4,
+              "FocusNode": 7,
+              "ImageStreamCompleter": null,
+              "MemoryImage": null,
+              "Timer": null,
+              "_Timer": 4,
+              "PluginInfo": null
+            },
+            "topByCount": [
+              {
+                "name": "_OneByteString",
+                "count": 1150563,
+                "bytes": 83999952
+              },
+              {
+                "name": "_List",
+                "count": 406397,
+                "bytes": 45663504
+              },
+              {
+                "name": "_Uint32List",
+                "count": 143880,
+                "bytes": 18761616
+              },
+              {
+                "name": "_Map",
+                "count": 135535,
+                "bytes": 8674240
+              },
+              {
+                "name": "_Smi",
+                "count": 114382,
+                "bytes": 0
+              },
+              {
+                "name": "Function",
+                "count": 95233,
+                "bytes": 12189824
+              },
+              {
+                "name": "ICData",
+                "count": 73623,
+                "bytes": 4711872
+              },
+              {
+                "name": "Context",
+                "count": 48995,
+                "bytes": 1576896
+              },
+              {
+                "name": "_FunctionType",
+                "count": 29740,
+                "bytes": 2379200
+              },
+              {
+                "name": "ClassRef",
+                "count": 22076,
+                "bytes": 1412864
+              },
+              {
+                "name": "LibraryRef",
+                "count": 21990,
+                "bytes": 1055520
+              },
+              {
+                "name": "ScriptRef",
+                "count": 21990,
+                "bytes": 1055520
+              },
+              {
+                "name": "SourceLocation",
+                "count": 21990,
+                "bytes": 1407360
+              },
+              {
+                "name": "Field",
+                "count": 21391,
+                "bytes": 2395792
+              },
+              {
+                "name": "ClassHeapStats",
+                "count": 19186,
+                "bytes": 1227904
+              }
+            ]
+          },
+          "heapSnapshotEnd": {
+            "objects": 2618566,
+            "classes": 9611,
+            "shallowSize": 260649760,
+            "externalSize": 388512,
+            "snapshotMs": 1245.635,
+            "rssAtStart": 681607168,
+            "rssAtBuild": 973230080,
+            "selected": {
+              "_Market": null,
+              "BunnyMarketPage": null,
+              "MarketPluginList": null,
+              "MarketProjection": null,
+              "_Skills": null,
+              "TextEditingController": null,
+              "_TextFieldState": null,
+              "EditableTextState": null,
+              "ScrollController": 2,
+              "ScrollableState": null,
+              "StatefulElement": 97,
+              "StatelessElement": 32,
+              "_RenderObjectSemantics": null,
+              "MaterialPageRoute": 2,
+              "_RouteEntry": 2,
+              "OverlayEntry": 4,
+              "FocusNode": 7,
+              "ImageStreamCompleter": null,
+              "MemoryImage": null,
+              "Timer": null,
+              "_Timer": 4,
+              "PluginInfo": null
+            },
+            "topByCount": [
+              {
+                "name": "_OneByteString",
+                "count": 1168976,
+                "bytes": 84903680
+              },
+              {
+                "name": "_List",
+                "count": 422902,
+                "bytes": 48086544
+              },
+              {
+                "name": "_Uint32List",
+                "count": 146430,
+                "bytes": 19004624
+              },
+              {
+                "name": "_Map",
+                "count": 137947,
+                "bytes": 8828608
+              },
+              {
+                "name": "_Smi",
+                "count": 118200,
+                "bytes": 0
+              },
+              {
+                "name": "Function",
+                "count": 95367,
+                "bytes": 12206976
+              },
+              {
+                "name": "ICData",
+                "count": 74789,
+                "bytes": 4786496
+              },
+              {
+                "name": "Context",
+                "count": 50482,
+                "bytes": 1639424
+              },
+              {
+                "name": "_FunctionType",
+                "count": 29759,
+                "bytes": 2380720
+              },
+              {
+                "name": "_Uint8List",
+                "count": 23347,
+                "bytes": 9942864
+              },
+              {
+                "name": "ClassRef",
+                "count": 22366,
+                "bytes": 1431424
+              },
+              {
+                "name": "SourceLocation",
+                "count": 22299,
+                "bytes": 1427136
+              },
+              {
+                "name": "ScriptRef",
+                "count": 22299,
+                "bytes": 1070352
+              },
+              {
+                "name": "LibraryRef",
+                "count": 22280,
+                "bytes": 1069440
+              },
+              {
+                "name": "Instructions",
+                "count": 21520,
+                "bytes": 12396304
+              }
+            ]
+          },
+          "endProfile": {
+            "heapUsage": 203260848,
+            "heapCapacity": 207712256,
+            "externalUsage": 198256,
+            "selected": {
+              "_Market": null,
+              "BunnyMarketPage": null,
+              "MarketPluginList": null,
+              "MarketProjection": null,
+              "_Skills": null,
+              "TextEditingController": null,
+              "_TextFieldState": null,
+              "EditableTextState": null,
+              "ScrollController": 2,
+              "ScrollableState": null,
+              "StatefulElement": 97,
+              "StatelessElement": 32,
+              "_RenderObjectSemantics": 85,
+              "MaterialPageRoute": 2,
+              "_RouteEntry": 2,
+              "OverlayEntry": 4,
+              "FocusNode": 7,
+              "ImageStreamCompleter": null,
+              "MemoryImage": null,
+              "Timer": null,
+              "_Timer": 4,
+              "PluginInfo": null
+            },
+            "oneGc": {
+              "heapUsage": 194145232,
+              "selected": {
+                "_Market": null,
+                "BunnyMarketPage": null,
+                "MarketPluginList": null,
+                "MarketProjection": null,
+                "_Skills": null,
+                "TextEditingController": null,
+                "_TextFieldState": null,
+                "EditableTextState": null,
+                "ScrollController": null,
+                "ScrollableState": null,
+                "StatefulElement": 97,
+                "StatelessElement": 32,
+                "_RenderObjectSemantics": 85,
+                "MaterialPageRoute": null,
+                "_RouteEntry": 2,
+                "OverlayEntry": 4,
+                "FocusNode": 7,
+                "ImageStreamCompleter": null,
+                "MemoryImage": null,
+                "Timer": null,
+                "_Timer": 4,
+                "PluginInfo": null
+              }
+            },
+            "topByCount": [
+              {
+                "name": "_OneByteString",
+                "count": 618003,
+                "bytes": 56613616
+              },
+              {
+                "name": "_List",
+                "count": 327237,
+                "bytes": 34038384
+              },
+              {
+                "name": "Function",
+                "count": 95367,
+                "bytes": 12206976
+              },
+              {
+                "name": "ICData",
+                "count": 74663,
+                "bytes": 4778432
+              },
+              {
+                "name": "_Uint32List",
+                "count": 71792,
+                "bytes": 12155312
+              },
+              {
+                "name": "_Map",
+                "count": 63338,
+                "bytes": 4053632
+              },
+              {
+                "name": "_FunctionType",
+                "count": 29759,
+                "bytes": 2380720
+              },
+              {
+                "name": "_Uint8List",
+                "count": 23219,
+                "bytes": 1574640
+              },
+              {
+                "name": "Instructions",
+                "count": 21517,
+                "bytes": 12396016
+              },
+              {
+                "name": "Code",
+                "count": 21517,
+                "bytes": 3786992
+              },
+              {
+                "name": "Field",
+                "count": 21365,
+                "bytes": 2392880
+              },
+              {
+                "name": "_Int8List",
+                "count": 19314,
+                "bytes": 622272
+              },
+              {
+                "name": "CodeSourceMap",
+                "count": 19313,
+                "bytes": 2558720
+              },
+              {
+                "name": "ObjectPool",
+                "count": 18214,
+                "bytes": 2979440
+              },
+              {
+                "name": "PcDescriptors",
+                "count": 18039,
+                "bytes": 3030480
+              }
+            ],
+            "retainingPaths": [
+              {
+                "className": "_Timer",
+                "count": 4,
+                "totalCount": 4,
+                "pathLength": 4,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "_Timer",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "1",
+                    "parentIndex": 1
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_TimerHeap",
+                    "field": "_list@1026248",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Field",
+                    "class": null,
+                    "field": null,
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "StatefulElement",
+                "count": 97,
+                "totalCount": 97,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_AnimatedState",
+                    "field": "_element@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "0",
+                    "parentIndex": 0
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ValueNotifier",
+                    "field": "_listeners@885329750",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "NavigatorState",
+                    "field": "userGestureInProgressNotifier",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "ScrollController",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "ScrollController",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_ModalScopeState",
+                    "field": "primaryScrollController",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_state@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatelessElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "MaterialPageRoute",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "MaterialPageRoute",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "OverlayEntry",
+                    "field": "builder",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_GrowableList",
+                    "field": "0",
+                    "parentIndex": 0
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "OverlayState",
+                    "field": "_entries@1494319124",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_OverlayEntryWidget",
+                    "field": "overlayState",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "FocusNode",
+                "count": 7,
+                "totalCount": 7,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "FocusNode",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_FocusState",
+                    "field": "_internalNode@1467492240",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_state@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_ActionsState",
+                    "field": "_element@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "StatelessElement",
+                "count": 32,
+                "totalCount": 32,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "StatelessElement",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "SingleChildRenderObjectElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_AnimatedState",
+                    "field": "_element@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "_RouteEntry",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "_RouteEntry",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "NavigatorState",
+                    "field": "_lastTopmostRoute@937124995",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_state@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_HashMapEntry",
+                    "field": "key",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "0",
+                    "parentIndex": 0
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_HashMap",
+                    "field": "_buckets@4220832",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "NavigatorState",
+                "count": 2,
+                "totalCount": 2,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "NavigatorState",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_state@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_HashMapEntry",
+                    "field": "key",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_List",
+                    "field": "3",
+                    "parentIndex": 3
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_HashMap",
+                    "field": "_buckets@4220832",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_dependents@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "OverlayEntry",
+                "count": 4,
+                "totalCount": 4,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "OverlayEntry",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "MaterialPageRoute",
+                    "field": "_modalScope@1412188637",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_Closure",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_GrowableList",
+                    "field": "0",
+                    "parentIndex": 0
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "ObserverList",
+                    "field": "_list@1043023516",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "AnimationController",
+                    "field": "_statusListeners@972091803",
+                    "parentIndex": null
+                  }
+                ]
+              },
+              {
+                "className": "_OverlayEntryWidget",
+                "count": 4,
+                "totalCount": 4,
+                "pathLength": 18,
+                "gcRootType": "user global",
+                "elements": [
+                  {
+                    "type": "@Instance",
+                    "class": "_OverlayEntryWidget",
+                    "field": null,
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_OverlayEntryWidgetState",
+                    "field": "_widget@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "_RenderTheaterMarker",
+                    "field": "overlayEntryWidgetState",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_widget@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "InheritedElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  },
+                  {
+                    "type": "@Instance",
+                    "class": "StatefulElement",
+                    "field": "_child@803042623",
+                    "parentIndex": null
+                  }
+                ]
+              }
+            ]
+          },
+          "rssAfterEndSnapGc": 623783936,
+          "hostOpsTotalDuringCycles": {
+            "marketPage.read": 100,
+            "account.catalog": 100,
+            "plugins.versions": 200,
+            "versions.entries": 10000,
+            "account.status": 200,
+            "marketPage.write": 100,
+            "plugins.list": 200,
+            "list.rows": 25400
+          },
+          "hostOpsStart": {
+            "marketPage.read": 3,
+            "account.catalog": 2,
+            "plugins.versions": 3,
+            "versions.entries": 150,
+            "account.status": 3,
+            "marketPage.write": 2,
+            "plugins.list": 3,
+            "list.rows": 381
+          },
+          "hostOpsAfter": {
+            "marketPage.read": 103,
+            "account.catalog": 102,
+            "plugins.versions": 203,
+            "versions.entries": 10150,
+            "account.status": 203,
+            "marketPage.write": 102,
+            "plugins.list": 203,
+            "list.rows": 25781
+          },
+          "postIdle10s": {
+            "hostDelta": {},
+            "hasScheduledFrame": false,
+            "transientCallbacksBefore": 0,
+            "transientCallbacksAfter": 0
+          },
+          "osBefore": {
+            "cpu": 2.984375,
+            "rss": 543088640,
+            "priv": 486592512,
+            "handles": 238,
+            "sysLoad": 43
+          },
+          "osAfter": {
+            "cpu": 37.03125,
+            "rss": 621961216,
+            "priv": 548573184,
+            "handles": 239,
+            "sysLoad": 41
+          }
+        },
+        "finishedAt": "2026-12-28T14:47:05.017592Z"
+      }
+    }
+  }
+}

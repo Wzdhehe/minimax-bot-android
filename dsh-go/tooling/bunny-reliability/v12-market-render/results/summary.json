@@ -1,0 +1,2932 @@
+{
+  "variant": "v12-market-render-summary",
+  "baseCommit": "165bf1b2aa9be35ca5f83339a570745ded50fc7a",
+  "generatedAt": "2026-12-28T14:59:59.342Z",
+  "scope": "Windows flutter_tester debug Preview widget metrics only; not Android FPS/jank/power",
+  "fixtures": "normal = 127 installed plugins x 2 skills + 127 catalog items / 3 pages (product limit); 1000 = 20 installed x 50 skills + 1000 catalog items / 20 pages",
+  "bench": {
+    "1000": {
+      "before": {
+        "env": {
+          "platform": "windows",
+          "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+          "realIdle": true,
+          "requestedViewport": "420x870 dpr=1"
+        },
+        "open_cached_live_back": {
+          "open": {
+            "n": 5,
+            "msMedian": 103.405,
+            "msP95": 137.6,
+            "msMin": 92.926,
+            "msMax": 137.6,
+            "framesMedian": 7,
+            "buildsMedian": 1307,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 39.78,
+            "msP95": 58.553,
+            "msMin": 33.746,
+            "msMax": 58.553,
+            "framesMedian": 2,
+            "buildsMedian": 727,
+            "paintsMedian": 119
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 25.335,
+            "msP95": 34.756,
+            "msMin": 19.214,
+            "msMax": 34.756,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostOpen": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          },
+          "hostLive": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "hostBack": {},
+          "cardsOpen": [
+            6
+          ],
+          "cardsLive": [
+            6
+          ],
+          "cacheHint": [
+            true
+          ],
+          "liveButton": [
+            true
+          ],
+          "atChatAfterBack": [
+            true
+          ]
+        },
+        "open_cold_live_back": {
+          "miss": {
+            "n": 5,
+            "msMedian": 58.549,
+            "msP95": 63.467,
+            "msMin": 52.634,
+            "msMax": 63.467,
+            "framesMedian": 7,
+            "buildsMedian": 894,
+            "paintsMedian": 368
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 55.849,
+            "msP95": 61.184,
+            "msMin": 49.369,
+            "msMax": 61.184,
+            "framesMedian": 2,
+            "buildsMedian": 735,
+            "paintsMedian": 269
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 21.198,
+            "msP95": 24.936,
+            "msMin": 17.915,
+            "msMax": 24.936,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostMiss": {
+            "marketPage.read": 1
+          },
+          "hostLive": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          },
+          "cardsMiss": [
+            0
+          ],
+          "cardsLive": [
+            6
+          ]
+        },
+        "direct_open_batch": {
+          "summary": {
+            "n": 5,
+            "msMedian": 74.207,
+            "msP95": 85.87,
+            "msMin": 66.042,
+            "msMax": 85.87,
+            "framesMedian": 3,
+            "buildsMedian": 1099,
+            "paintsMedian": 463
+          },
+          "host": {
+            "marketPage.read": 1,
+            "plugins.versions": 2,
+            "versions.entries": 100,
+            "account.status": 2,
+            "plugins.list": 2,
+            "list.rows": 40,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "cards": [
+            6
+          ],
+          "hasCatalog0": [
+            true
+          ]
+        },
+        "full_workflow": {
+          "installedPlugins": 20,
+          "skillsPerInstalled": 50,
+          "catalogItems": 1000,
+          "catalogPages": 20,
+          "runs": 2,
+          "open": {
+            "n": 2,
+            "msMedian": 78.571,
+            "msP95": 78.571,
+            "msMin": 76.415,
+            "msMax": 78.571,
+            "framesMedian": 7,
+            "buildsMedian": 1307,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 2,
+            "msMedian": 31.349,
+            "msP95": 31.349,
+            "msMin": 30.483,
+            "msMax": 31.349,
+            "framesMedian": 2,
+            "buildsMedian": 727,
+            "paintsMedian": 119
+          },
+          "pageLoadsTotal": 38,
+          "page": {
+            "n": 38,
+            "msMedian": 115.914,
+            "msP95": 179.319,
+            "msMin": 86.534,
+            "msMax": 197.149,
+            "framesMedian": 2,
+            "buildsMedian": 2942,
+            "paintsMedian": 191
+          },
+          "pageHostDeltaTotal": {
+            "plugins.versions": 38,
+            "versions.entries": 1900,
+            "account.status": 38,
+            "account.catalog": 38,
+            "marketPage.write": 38
+          },
+          "filter": {
+            "n": 2,
+            "msMedian": 77.863,
+            "msP95": 77.863,
+            "msMin": 31.701,
+            "msMax": 77.863,
+            "framesMedian": 3,
+            "buildsMedian": 768,
+            "paintsMedian": 329
+          },
+          "filterClear": {
+            "n": 2,
+            "msMedian": 34.503,
+            "msP95": 34.503,
+            "msMin": 24.39,
+            "msMax": 34.503,
+            "framesMedian": 3,
+            "buildsMedian": 751,
+            "paintsMedian": 298
+          },
+          "tag": {
+            "n": 2,
+            "msMedian": 48.915,
+            "msP95": 48.915,
+            "msMin": 37.273,
+            "msMax": 48.915,
+            "framesMedian": 7,
+            "buildsMedian": 740,
+            "paintsMedian": 631
+          },
+          "resetTag": {
+            "n": 2,
+            "msMedian": 55.952,
+            "msP95": 55.952,
+            "msMin": 34.997,
+            "msMax": 55.952,
+            "framesMedian": 8,
+            "buildsMedian": 741,
+            "paintsMedian": 630
+          },
+          "tabs": {
+            "Skills": {
+              "n": 2,
+              "msMedian": 121.126,
+              "msP95": 121.126,
+              "msMin": 59.191,
+              "msMax": 121.126,
+              "framesMedian": 8,
+              "buildsMedian": 1015,
+              "paintsMedian": 1498,
+              "cards": {
+                "n": 2,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 9,
+                "median": 9,
+                "p95": 9,
+                "max": 9,
+                "samples": [
+                  9,
+                  9
+                ]
+              }
+            },
+            "连接器": {
+              "n": 2,
+              "msMedian": 59.098,
+              "msP95": 59.098,
+              "msMin": 31.836,
+              "msMax": 59.098,
+              "framesMedian": 8,
+              "buildsMedian": 576,
+              "paintsMedian": 1379,
+              "cards": {
+                "n": 2,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0
+                ]
+              }
+            },
+            "已安装": {
+              "n": 2,
+              "msMedian": 63.856,
+              "msP95": 63.856,
+              "msMin": 38.021,
+              "msMax": 63.856,
+              "framesMedian": 8,
+              "buildsMedian": 669,
+              "paintsMedian": 1440,
+              "cards": {
+                "n": 2,
+                "min": 1,
+                "median": 1,
+                "p95": 1,
+                "max": 1,
+                "samples": [
+                  1,
+                  1
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 4,
+                "median": 4,
+                "p95": 4,
+                "max": 4,
+                "samples": [
+                  4,
+                  4
+                ]
+              }
+            },
+            "发现": {
+              "n": 2,
+              "msMedian": 70.339,
+              "msP95": 70.339,
+              "msMin": 44.55,
+              "msMax": 70.339,
+              "framesMedian": 8,
+              "buildsMedian": 1085,
+              "paintsMedian": 1426,
+              "cards": {
+                "n": 2,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8
+                ]
+              }
+            }
+          },
+          "tabsHostDeltaTotals": {
+            "Skills": {
+              "plugins.skills": 2,
+              "skills.items": 2002
+            },
+            "连接器": {
+              "bunnyMcp.list": 2,
+              "plugins.mcpSources": 2
+            },
+            "已安装": {
+              "plugins.list": 2,
+              "list.rows": 40
+            },
+            "发现": {}
+          },
+          "back": {
+            "n": 2,
+            "msMedian": 21.295,
+            "msP95": 21.295,
+            "msMin": 13.757,
+            "msMax": 21.295,
+            "framesMedian": 6,
+            "buildsMedian": 264,
+            "paintsMedian": 96
+          },
+          "checks": [
+            {
+              "run": 0,
+              "loadedCards": 7,
+              "offsetAtLoad": 120698,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 1,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 4,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            },
+            {
+              "run": 1,
+              "loadedCards": 7,
+              "offsetAtLoad": 120698,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 1,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 4,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            }
+          ]
+        },
+        "skills_fallback": {
+          "summary": {
+            "n": 5,
+            "msMedian": 35.665,
+            "msP95": 44.003,
+            "msMin": 30.214,
+            "msMax": 44.003,
+            "framesMedian": 8,
+            "buildsMedian": 775,
+            "paintsMedian": 908
+          },
+          "listTiles": [
+            11
+          ],
+          "hasLast": [
+            false
+          ],
+          "host": {
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "idle_60s": {
+          "loadedCards": 7,
+          "virtual": {
+            "ms": 23.476,
+            "frames": 0,
+            "builds": 0,
+            "paints": 0,
+            "hostDelta": {},
+            "hasScheduledFrame": false,
+            "timers": {
+              "created": 0,
+              "cancelled": 0,
+              "fired": 0,
+              "active": 0,
+              "labels": []
+            }
+          },
+          "real": {
+            "wallMs": 60002.986,
+            "cpuDeltaSec": 0.016,
+            "rssDelta": -188416,
+            "handlesDelta": -2,
+            "hostDelta": {},
+            "sysLoadBefore": 45,
+            "sysLoadAfter": 53
+          }
+        },
+        "projection_probe": {
+          "totalRows": 1000,
+          "catalogCalls": 1,
+          "listCalls": 1,
+          "initialCards": 8,
+          "initialRowReads": 6066,
+          "initialRowReadsByKey": {
+            "action": 1011,
+            "name": 2000,
+            "title": 1011,
+            "description": 1011,
+            "author": 1000,
+            "capabilityLabels": 22,
+            "compatibility": 11
+          },
+          "tabs": {
+            "Skills": {
+              "ms": 18.877,
+              "frames": 8,
+              "builds": 264,
+              "paints": 704,
+              "rowReads": 4000,
+              "cards": 0
+            },
+            "连接器": {
+              "ms": 15.253,
+              "frames": 8,
+              "builds": 263,
+              "paints": 704,
+              "rowReads": 4000,
+              "cards": 0
+            },
+            "已安装": {
+              "ms": 21.828,
+              "frames": 8,
+              "builds": 466,
+              "paints": 924,
+              "rowReads": 4000,
+              "cards": 0
+            },
+            "发现": {
+              "ms": 37.31,
+              "frames": 8,
+              "builds": 879,
+              "paints": 1076,
+              "rowReads": 4066,
+              "cards": 8
+            }
+          },
+          "filter1": {
+            "ms": 22.954,
+            "frames": 3,
+            "builds": 805,
+            "paints": 379,
+            "rowReads": 4066,
+            "cards": 8
+          },
+          "filter2": {
+            "ms": 18.342,
+            "frames": 2,
+            "builds": 359,
+            "paints": 165,
+            "rowReads": 4006,
+            "cards": 1
+          },
+          "tabsCachedWithFilter": {
+            "ms": 24.127,
+            "frames": 8,
+            "builds": 333,
+            "paints": 400,
+            "rowReads": 4006,
+            "cards": 1
+          }
+        }
+      },
+      "after": {
+        "env": {
+          "platform": "windows",
+          "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+          "realIdle": true,
+          "requestedViewport": "420x870 dpr=1"
+        },
+        "open_cached_live_back": {
+          "open": {
+            "n": 5,
+            "msMedian": 104.344,
+            "msP95": 128.99,
+            "msMin": 87.739,
+            "msMax": 128.99,
+            "framesMedian": 7,
+            "buildsMedian": 1309,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 35.811,
+            "msP95": 51.682,
+            "msMin": 33.9,
+            "msMax": 51.682,
+            "framesMedian": 2,
+            "buildsMedian": 728,
+            "paintsMedian": 119
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 29.601,
+            "msP95": 36.836,
+            "msMin": 21.935,
+            "msMax": 36.836,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostOpen": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          },
+          "hostLive": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "hostBack": {},
+          "cardsOpen": [
+            6
+          ],
+          "cardsLive": [
+            6
+          ],
+          "cacheHint": [
+            true
+          ],
+          "liveButton": [
+            true
+          ],
+          "atChatAfterBack": [
+            true
+          ]
+        },
+        "open_cold_live_back": {
+          "miss": {
+            "n": 5,
+            "msMedian": 55.794,
+            "msP95": 66.044,
+            "msMin": 51.368,
+            "msMax": 66.044,
+            "framesMedian": 7,
+            "buildsMedian": 896,
+            "paintsMedian": 368
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 51.077,
+            "msP95": 60.888,
+            "msMin": 44.013,
+            "msMax": 60.888,
+            "framesMedian": 2,
+            "buildsMedian": 736,
+            "paintsMedian": 269
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 19.198,
+            "msP95": 22.044,
+            "msMin": 18.644,
+            "msMax": 22.044,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostMiss": {
+            "marketPage.read": 1
+          },
+          "hostLive": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          },
+          "cardsMiss": [
+            0
+          ],
+          "cardsLive": [
+            6
+          ]
+        },
+        "direct_open_batch": {
+          "summary": {
+            "n": 5,
+            "msMedian": 69.06,
+            "msP95": 70.02,
+            "msMin": 61.766,
+            "msMax": 70.02,
+            "framesMedian": 3,
+            "buildsMedian": 1101,
+            "paintsMedian": 463
+          },
+          "host": {
+            "marketPage.read": 1,
+            "plugins.versions": 2,
+            "versions.entries": 100,
+            "account.status": 2,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "cards": [
+            6
+          ],
+          "hasCatalog0": [
+            true
+          ]
+        },
+        "full_workflow": {
+          "installedPlugins": 20,
+          "skillsPerInstalled": 50,
+          "catalogItems": 1000,
+          "catalogPages": 20,
+          "runs": 2,
+          "open": {
+            "n": 2,
+            "msMedian": 74.503,
+            "msP95": 74.503,
+            "msMin": 70.094,
+            "msMax": 74.503,
+            "framesMedian": 7,
+            "buildsMedian": 1309,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 2,
+            "msMedian": 33.86,
+            "msP95": 33.86,
+            "msMin": 30.886,
+            "msMax": 33.86,
+            "framesMedian": 2,
+            "buildsMedian": 728,
+            "paintsMedian": 119
+          },
+          "pageLoadsTotal": 38,
+          "page": {
+            "n": 38,
+            "msMedian": 109.476,
+            "msP95": 139.803,
+            "msMin": 80.103,
+            "msMax": 162.936,
+            "framesMedian": 2,
+            "buildsMedian": 2943,
+            "paintsMedian": 191
+          },
+          "pageHostDeltaTotal": {
+            "plugins.versions": 38,
+            "versions.entries": 1900,
+            "account.status": 38,
+            "account.catalog": 38,
+            "marketPage.write": 38
+          },
+          "filter": {
+            "n": 2,
+            "msMedian": 77.619,
+            "msP95": 77.619,
+            "msMin": 29.919,
+            "msMax": 77.619,
+            "framesMedian": 3,
+            "buildsMedian": 769,
+            "paintsMedian": 329
+          },
+          "filterClear": {
+            "n": 2,
+            "msMedian": 29.98,
+            "msP95": 29.98,
+            "msMin": 22.172,
+            "msMax": 29.98,
+            "framesMedian": 3,
+            "buildsMedian": 752,
+            "paintsMedian": 298
+          },
+          "tag": {
+            "n": 2,
+            "msMedian": 47.005,
+            "msP95": 47.005,
+            "msMin": 30.142,
+            "msMax": 47.005,
+            "framesMedian": 7,
+            "buildsMedian": 741,
+            "paintsMedian": 631
+          },
+          "resetTag": {
+            "n": 2,
+            "msMedian": 58.614,
+            "msP95": 58.614,
+            "msMin": 30.069,
+            "msMax": 58.614,
+            "framesMedian": 8,
+            "buildsMedian": 742,
+            "paintsMedian": 630
+          },
+          "tabs": {
+            "Skills": {
+              "n": 2,
+              "msMedian": 116.328,
+              "msP95": 116.328,
+              "msMin": 46.419,
+              "msMax": 116.328,
+              "framesMedian": 8,
+              "buildsMedian": 1015,
+              "paintsMedian": 1498,
+              "cards": {
+                "n": 2,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 9,
+                "median": 9,
+                "p95": 9,
+                "max": 9,
+                "samples": [
+                  9,
+                  9
+                ]
+              }
+            },
+            "连接器": {
+              "n": 2,
+              "msMedian": 60.508,
+              "msP95": 60.508,
+              "msMin": 29.784,
+              "msMax": 60.508,
+              "framesMedian": 8,
+              "buildsMedian": 576,
+              "paintsMedian": 1379,
+              "cards": {
+                "n": 2,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0
+                ]
+              }
+            },
+            "已安装": {
+              "n": 2,
+              "msMedian": 69.194,
+              "msP95": 69.194,
+              "msMin": 31.335,
+              "msMax": 69.194,
+              "framesMedian": 8,
+              "buildsMedian": 669,
+              "paintsMedian": 1440,
+              "cards": {
+                "n": 2,
+                "min": 1,
+                "median": 1,
+                "p95": 1,
+                "max": 1,
+                "samples": [
+                  1,
+                  1
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 4,
+                "median": 4,
+                "p95": 4,
+                "max": 4,
+                "samples": [
+                  4,
+                  4
+                ]
+              }
+            },
+            "发现": {
+              "n": 2,
+              "msMedian": 79.386,
+              "msP95": 79.386,
+              "msMin": 40.558,
+              "msMax": 79.386,
+              "framesMedian": 8,
+              "buildsMedian": 1086,
+              "paintsMedian": 1426,
+              "cards": {
+                "n": 2,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 2,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8
+                ]
+              }
+            }
+          },
+          "tabsHostDeltaTotals": {
+            "Skills": {
+              "plugins.skills": 2,
+              "skills.items": 2002
+            },
+            "连接器": {
+              "bunnyMcp.list": 2,
+              "plugins.mcpSources": 2
+            },
+            "已安装": {
+              "plugins.list": 2,
+              "list.rows": 40
+            },
+            "发现": {}
+          },
+          "back": {
+            "n": 2,
+            "msMedian": 24.442,
+            "msP95": 24.442,
+            "msMin": 14.326,
+            "msMax": 24.442,
+            "framesMedian": 6,
+            "buildsMedian": 264,
+            "paintsMedian": 96
+          },
+          "checks": [
+            {
+              "run": 0,
+              "loadedCards": 7,
+              "offsetAtLoad": 120698,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 1,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 4,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            },
+            {
+              "run": 1,
+              "loadedCards": 7,
+              "offsetAtLoad": 120698,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 1,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 4,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            }
+          ]
+        },
+        "skills_fallback": {
+          "summary": {
+            "n": 5,
+            "msMedian": 35.662,
+            "msP95": 38.683,
+            "msMin": 31.277,
+            "msMax": 38.683,
+            "framesMedian": 8,
+            "buildsMedian": 775,
+            "paintsMedian": 908
+          },
+          "listTiles": [
+            11
+          ],
+          "hasLast": [
+            false
+          ],
+          "host": {
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "idle_60s": {
+          "loadedCards": 7,
+          "virtual": {
+            "ms": 18.323,
+            "frames": 0,
+            "builds": 0,
+            "paints": 0,
+            "hostDelta": {},
+            "hasScheduledFrame": false,
+            "timers": {
+              "created": 0,
+              "cancelled": 0,
+              "fired": 0,
+              "active": 0,
+              "labels": []
+            }
+          },
+          "real": {
+            "wallMs": 60002.621,
+            "cpuDeltaSec": 0,
+            "rssDelta": -172032,
+            "handlesDelta": -1,
+            "hostDelta": {},
+            "sysLoadBefore": 0,
+            "sysLoadAfter": 43
+          }
+        },
+        "projection_probe": {
+          "totalRows": 1000,
+          "catalogCalls": 1,
+          "listCalls": 1,
+          "initialCards": 8,
+          "initialRowReads": 2066,
+          "initialRowReadsByKey": {
+            "action": 1011,
+            "name": 1000,
+            "title": 11,
+            "description": 11,
+            "capabilityLabels": 22,
+            "compatibility": 11
+          },
+          "tabs": {
+            "Skills": {
+              "ms": 20.857,
+              "frames": 8,
+              "builds": 264,
+              "paints": 704,
+              "rowReads": 0,
+              "cards": 0
+            },
+            "连接器": {
+              "ms": 19.112,
+              "frames": 8,
+              "builds": 263,
+              "paints": 704,
+              "rowReads": 0,
+              "cards": 0
+            },
+            "已安装": {
+              "ms": 21.748,
+              "frames": 8,
+              "builds": 466,
+              "paints": 924,
+              "rowReads": 0,
+              "cards": 0
+            },
+            "发现": {
+              "ms": 34.579,
+              "frames": 8,
+              "builds": 880,
+              "paints": 1076,
+              "rowReads": 66,
+              "cards": 8
+            }
+          },
+          "filter1": {
+            "ms": 25.121,
+            "frames": 3,
+            "builds": 806,
+            "paints": 379,
+            "rowReads": 4066,
+            "cards": 8
+          },
+          "filter2": {
+            "ms": 17.114,
+            "frames": 2,
+            "builds": 360,
+            "paints": 165,
+            "rowReads": 6,
+            "cards": 1
+          },
+          "tabsCachedWithFilter": {
+            "ms": 24.926,
+            "frames": 8,
+            "builds": 334,
+            "paints": 400,
+            "rowReads": 6,
+            "cards": 1
+          }
+        }
+      }
+    },
+    "normal": {
+      "before": {
+        "env": {
+          "platform": "windows",
+          "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+          "realIdle": true,
+          "requestedViewport": "420x870 dpr=1"
+        },
+        "open_cached_live_back": {
+          "open": {
+            "n": 5,
+            "msMedian": 107.41,
+            "msP95": 134.81,
+            "msMin": 94.776,
+            "msMax": 134.81,
+            "framesMedian": 7,
+            "buildsMedian": 1307,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 38.606,
+            "msP95": 50.672,
+            "msMin": 32.826,
+            "msMax": 50.672,
+            "framesMedian": 2,
+            "buildsMedian": 727,
+            "paintsMedian": 119
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 24.89,
+            "msP95": 36.658,
+            "msMin": 23.718,
+            "msMax": 36.658,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostOpen": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 127
+          },
+          "hostLive": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 127,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "hostBack": {},
+          "cardsOpen": [
+            6
+          ],
+          "cardsLive": [
+            6
+          ],
+          "cacheHint": [
+            true
+          ],
+          "liveButton": [
+            true
+          ],
+          "atChatAfterBack": [
+            true
+          ]
+        },
+        "open_cold_live_back": {
+          "miss": {
+            "n": 5,
+            "msMedian": 58.87,
+            "msP95": 62.484,
+            "msMin": 54.755,
+            "msMax": 62.484,
+            "framesMedian": 7,
+            "buildsMedian": 894,
+            "paintsMedian": 368
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 56.568,
+            "msP95": 62.044,
+            "msMin": 51.552,
+            "msMax": 62.044,
+            "framesMedian": 2,
+            "buildsMedian": 735,
+            "paintsMedian": 269
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 20.374,
+            "msP95": 26.584,
+            "msMin": 19.619,
+            "msMax": 26.584,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostMiss": {
+            "marketPage.read": 1
+          },
+          "hostLive": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 127
+          },
+          "cardsMiss": [
+            0
+          ],
+          "cardsLive": [
+            6
+          ]
+        },
+        "direct_open_batch": {
+          "summary": {
+            "n": 5,
+            "msMedian": 71.043,
+            "msP95": 90.759,
+            "msMin": 68.255,
+            "msMax": 90.759,
+            "framesMedian": 3,
+            "buildsMedian": 1099,
+            "paintsMedian": 463
+          },
+          "host": {
+            "marketPage.read": 1,
+            "plugins.versions": 2,
+            "versions.entries": 100,
+            "account.status": 2,
+            "plugins.list": 2,
+            "list.rows": 254,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "cards": [
+            6
+          ],
+          "hasCatalog0": [
+            true
+          ]
+        },
+        "full_workflow": {
+          "installedPlugins": 127,
+          "skillsPerInstalled": 2,
+          "catalogItems": 127,
+          "catalogPages": 3,
+          "runs": 3,
+          "open": {
+            "n": 3,
+            "msMedian": 78.04,
+            "msP95": 93.643,
+            "msMin": 75.7,
+            "msMax": 93.643,
+            "framesMedian": 7,
+            "buildsMedian": 1307,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 3,
+            "msMedian": 30.841,
+            "msP95": 49.376,
+            "msMin": 24.671,
+            "msMax": 49.376,
+            "framesMedian": 2,
+            "buildsMedian": 727,
+            "paintsMedian": 119
+          },
+          "pageLoadsTotal": 6,
+          "page": {
+            "n": 6,
+            "msMedian": 159.606,
+            "msP95": 184.667,
+            "msMin": 119.409,
+            "msMax": 184.667,
+            "framesMedian": 2,
+            "buildsMedian": 3030,
+            "paintsMedian": 218
+          },
+          "pageHostDeltaTotal": {
+            "plugins.versions": 6,
+            "versions.entries": 231,
+            "account.status": 6,
+            "plugins.list": 6,
+            "list.rows": 762,
+            "account.catalog": 6,
+            "marketPage.write": 6
+          },
+          "filter": {
+            "n": 3,
+            "msMedian": 39.263,
+            "msP95": 89.629,
+            "msMin": 30.803,
+            "msMax": 89.629,
+            "framesMedian": 3,
+            "buildsMedian": 724,
+            "paintsMedian": 329
+          },
+          "filterClear": {
+            "n": 3,
+            "msMedian": 35.548,
+            "msP95": 39.74,
+            "msMin": 23.42,
+            "msMax": 39.74,
+            "framesMedian": 3,
+            "buildsMedian": 751,
+            "paintsMedian": 298
+          },
+          "tag": {
+            "n": 3,
+            "msMedian": 45.145,
+            "msP95": 56.554,
+            "msMin": 38.153,
+            "msMax": 56.554,
+            "framesMedian": 7,
+            "buildsMedian": 740,
+            "paintsMedian": 631
+          },
+          "resetTag": {
+            "n": 3,
+            "msMedian": 46.838,
+            "msP95": 49.83,
+            "msMin": 46.249,
+            "msMax": 49.83,
+            "framesMedian": 8,
+            "buildsMedian": 740,
+            "paintsMedian": 630
+          },
+          "tabs": {
+            "Skills": {
+              "n": 3,
+              "msMedian": 71.47,
+              "msP95": 177.707,
+              "msMin": 58.365,
+              "msMax": 177.707,
+              "framesMedian": 8,
+              "buildsMedian": 1015,
+              "paintsMedian": 1498,
+              "cards": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 9,
+                "median": 9,
+                "p95": 9,
+                "max": 9,
+                "samples": [
+                  9,
+                  9,
+                  9
+                ]
+              }
+            },
+            "连接器": {
+              "n": 3,
+              "msMedian": 41.727,
+              "msP95": 64.665,
+              "msMin": 37.719,
+              "msMax": 64.665,
+              "framesMedian": 8,
+              "buildsMedian": 576,
+              "paintsMedian": 1379,
+              "cards": {
+                "n": 3,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            "已安装": {
+              "n": 3,
+              "msMedian": 59.421,
+              "msP95": 106.474,
+              "msMin": 54.467,
+              "msMax": 106.474,
+              "framesMedian": 8,
+              "buildsMedian": 1001,
+              "paintsMedian": 1533,
+              "cards": {
+                "n": 3,
+                "min": 2,
+                "median": 2,
+                "p95": 2,
+                "max": 2,
+                "samples": [
+                  2,
+                  2,
+                  2
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              }
+            },
+            "发现": {
+              "n": 3,
+              "msMedian": 73.931,
+              "msP95": 100.994,
+              "msMin": 56.028,
+              "msMax": 100.994,
+              "framesMedian": 8,
+              "buildsMedian": 1085,
+              "paintsMedian": 1426,
+              "cards": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              }
+            }
+          },
+          "tabsHostDeltaTotals": {
+            "Skills": {
+              "plugins.skills": 3,
+              "skills.items": 765
+            },
+            "连接器": {
+              "bunnyMcp.list": 3,
+              "plugins.mcpSources": 3
+            },
+            "已安装": {
+              "plugins.list": 3,
+              "list.rows": 381
+            },
+            "发现": {}
+          },
+          "back": {
+            "n": 3,
+            "msMedian": 17.329,
+            "msP95": 24.971,
+            "msMin": 16.725,
+            "msMax": 24.971,
+            "framesMedian": 6,
+            "buildsMedian": 264,
+            "paintsMedian": 96
+          },
+          "checks": [
+            {
+              "run": 0,
+              "loadedCards": 8,
+              "offsetAtLoad": 10278,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 2,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 8,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            },
+            {
+              "run": 1,
+              "loadedCards": 8,
+              "offsetAtLoad": 10278,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 2,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 8,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            },
+            {
+              "run": 2,
+              "loadedCards": 8,
+              "offsetAtLoad": 10278,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 2,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 8,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            }
+          ]
+        },
+        "skills_fallback": {
+          "summary": {
+            "n": 5,
+            "msMedian": 37.065,
+            "msP95": 54.817,
+            "msMin": 33.801,
+            "msMax": 54.817,
+            "framesMedian": 8,
+            "buildsMedian": 775,
+            "paintsMedian": 908
+          },
+          "listTiles": [
+            11
+          ],
+          "hasLast": [
+            false
+          ],
+          "host": {
+            "plugins.list": 1,
+            "list.rows": 127
+          }
+        },
+        "idle_60s": {
+          "loadedCards": 8,
+          "virtual": {
+            "ms": 19.442,
+            "frames": 0,
+            "builds": 0,
+            "paints": 0,
+            "hostDelta": {},
+            "hasScheduledFrame": false,
+            "timers": {
+              "created": 0,
+              "cancelled": 0,
+              "fired": 0,
+              "active": 0,
+              "labels": []
+            }
+          },
+          "real": {
+            "wallMs": 60002.812,
+            "cpuDeltaSec": 0.016,
+            "rssDelta": -204800,
+            "handlesDelta": -1,
+            "hostDelta": {},
+            "sysLoadBefore": 33,
+            "sysLoadAfter": 57
+          }
+        },
+        "projection_probe": {
+          "totalRows": 1000,
+          "catalogCalls": 1,
+          "listCalls": 1,
+          "initialCards": 8,
+          "initialRowReads": 6066,
+          "initialRowReadsByKey": {
+            "action": 1011,
+            "name": 2000,
+            "title": 1011,
+            "description": 1011,
+            "author": 1000,
+            "capabilityLabels": 22,
+            "compatibility": 11
+          },
+          "tabs": {
+            "Skills": {
+              "ms": 20.988,
+              "frames": 8,
+              "builds": 264,
+              "paints": 704,
+              "rowReads": 4000,
+              "cards": 0
+            },
+            "连接器": {
+              "ms": 13.15,
+              "frames": 8,
+              "builds": 263,
+              "paints": 704,
+              "rowReads": 4000,
+              "cards": 0
+            },
+            "已安装": {
+              "ms": 24.085,
+              "frames": 8,
+              "builds": 466,
+              "paints": 924,
+              "rowReads": 4000,
+              "cards": 0
+            },
+            "发现": {
+              "ms": 53.447,
+              "frames": 8,
+              "builds": 879,
+              "paints": 1076,
+              "rowReads": 4066,
+              "cards": 8
+            }
+          },
+          "filter1": {
+            "ms": 25.349,
+            "frames": 3,
+            "builds": 805,
+            "paints": 379,
+            "rowReads": 4066,
+            "cards": 8
+          },
+          "filter2": {
+            "ms": 21.673,
+            "frames": 2,
+            "builds": 359,
+            "paints": 165,
+            "rowReads": 4006,
+            "cards": 1
+          },
+          "tabsCachedWithFilter": {
+            "ms": 27.165,
+            "frames": 8,
+            "builds": 333,
+            "paints": 400,
+            "rowReads": 4006,
+            "cards": 1
+          }
+        }
+      },
+      "after": {
+        "env": {
+          "platform": "windows",
+          "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+          "realIdle": true,
+          "requestedViewport": "420x870 dpr=1"
+        },
+        "open_cached_live_back": {
+          "open": {
+            "n": 5,
+            "msMedian": 110.124,
+            "msP95": 147.14,
+            "msMin": 106.448,
+            "msMax": 147.14,
+            "framesMedian": 7,
+            "buildsMedian": 1309,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 39.87,
+            "msP95": 48.471,
+            "msMin": 32.923,
+            "msMax": 48.471,
+            "framesMedian": 2,
+            "buildsMedian": 728,
+            "paintsMedian": 119
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 26.942,
+            "msP95": 37.558,
+            "msMin": 21.48,
+            "msMax": 37.558,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostOpen": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 127
+          },
+          "hostLive": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 127,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "hostBack": {},
+          "cardsOpen": [
+            6
+          ],
+          "cardsLive": [
+            6
+          ],
+          "cacheHint": [
+            true
+          ],
+          "liveButton": [
+            true
+          ],
+          "atChatAfterBack": [
+            true
+          ]
+        },
+        "open_cold_live_back": {
+          "miss": {
+            "n": 5,
+            "msMedian": 66.763,
+            "msP95": 68.092,
+            "msMin": 60.638,
+            "msMax": 68.092,
+            "framesMedian": 7,
+            "buildsMedian": 896,
+            "paintsMedian": 368
+          },
+          "live": {
+            "n": 5,
+            "msMedian": 65.506,
+            "msP95": 73.914,
+            "msMin": 61.629,
+            "msMax": 73.914,
+            "framesMedian": 2,
+            "buildsMedian": 736,
+            "paintsMedian": 269
+          },
+          "back": {
+            "n": 5,
+            "msMedian": 22.32,
+            "msP95": 28.691,
+            "msMin": 18.59,
+            "msMax": 28.691,
+            "framesMedian": 6,
+            "buildsMedian": 268,
+            "paintsMedian": 96
+          },
+          "hostMiss": {
+            "marketPage.read": 1
+          },
+          "hostLive": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 127
+          },
+          "cardsMiss": [
+            0
+          ],
+          "cardsLive": [
+            6
+          ]
+        },
+        "direct_open_batch": {
+          "summary": {
+            "n": 5,
+            "msMedian": 82.64,
+            "msP95": 106.748,
+            "msMin": 78.855,
+            "msMax": 106.748,
+            "framesMedian": 3,
+            "buildsMedian": 1101,
+            "paintsMedian": 463
+          },
+          "host": {
+            "marketPage.read": 1,
+            "plugins.versions": 2,
+            "versions.entries": 100,
+            "account.status": 2,
+            "plugins.list": 1,
+            "list.rows": 127,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          },
+          "cards": [
+            6
+          ],
+          "hasCatalog0": [
+            true
+          ]
+        },
+        "full_workflow": {
+          "installedPlugins": 127,
+          "skillsPerInstalled": 2,
+          "catalogItems": 127,
+          "catalogPages": 3,
+          "runs": 3,
+          "open": {
+            "n": 3,
+            "msMedian": 88.571,
+            "msP95": 97.253,
+            "msMin": 82.764,
+            "msMax": 97.253,
+            "framesMedian": 7,
+            "buildsMedian": 1309,
+            "paintsMedian": 559
+          },
+          "live": {
+            "n": 3,
+            "msMedian": 31.949,
+            "msP95": 39.493,
+            "msMin": 30.479,
+            "msMax": 39.493,
+            "framesMedian": 2,
+            "buildsMedian": 728,
+            "paintsMedian": 119
+          },
+          "pageLoadsTotal": 6,
+          "page": {
+            "n": 6,
+            "msMedian": 204.934,
+            "msP95": 206.391,
+            "msMin": 166.846,
+            "msMax": 206.391,
+            "framesMedian": 2,
+            "buildsMedian": 3031,
+            "paintsMedian": 218
+          },
+          "pageHostDeltaTotal": {
+            "plugins.versions": 6,
+            "versions.entries": 231,
+            "account.status": 6,
+            "plugins.list": 6,
+            "list.rows": 762,
+            "account.catalog": 6,
+            "marketPage.write": 6
+          },
+          "filter": {
+            "n": 3,
+            "msMedian": 43.655,
+            "msP95": 99.152,
+            "msMin": 31.488,
+            "msMax": 99.152,
+            "framesMedian": 3,
+            "buildsMedian": 725,
+            "paintsMedian": 329
+          },
+          "filterClear": {
+            "n": 3,
+            "msMedian": 35.703,
+            "msP95": 46.681,
+            "msMin": 29.884,
+            "msMax": 46.681,
+            "framesMedian": 3,
+            "buildsMedian": 752,
+            "paintsMedian": 298
+          },
+          "tag": {
+            "n": 3,
+            "msMedian": 49.39,
+            "msP95": 60.809,
+            "msMin": 45.732,
+            "msMax": 60.809,
+            "framesMedian": 7,
+            "buildsMedian": 741,
+            "paintsMedian": 631
+          },
+          "resetTag": {
+            "n": 3,
+            "msMedian": 48.952,
+            "msP95": 53.289,
+            "msMin": 47.94,
+            "msMax": 53.289,
+            "framesMedian": 8,
+            "buildsMedian": 741,
+            "paintsMedian": 630
+          },
+          "tabs": {
+            "Skills": {
+              "n": 3,
+              "msMedian": 85.993,
+              "msP95": 192.685,
+              "msMin": 67.293,
+              "msMax": 192.685,
+              "framesMedian": 8,
+              "buildsMedian": 1015,
+              "paintsMedian": 1498,
+              "cards": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 9,
+                "median": 9,
+                "p95": 9,
+                "max": 9,
+                "samples": [
+                  9,
+                  9,
+                  9
+                ]
+              }
+            },
+            "连接器": {
+              "n": 3,
+              "msMedian": 43.162,
+              "msP95": 79.654,
+              "msMin": 35.531,
+              "msMax": 79.654,
+              "framesMedian": 8,
+              "buildsMedian": 576,
+              "paintsMedian": 1379,
+              "cards": {
+                "n": 3,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 0,
+                "median": 0,
+                "p95": 0,
+                "max": 0,
+                "samples": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            "已安装": {
+              "n": 3,
+              "msMedian": 100.236,
+              "msP95": 118.705,
+              "msMin": 58.904,
+              "msMax": 118.705,
+              "framesMedian": 8,
+              "buildsMedian": 1001,
+              "paintsMedian": 1533,
+              "cards": {
+                "n": 3,
+                "min": 2,
+                "median": 2,
+                "p95": 2,
+                "max": 2,
+                "samples": [
+                  2,
+                  2,
+                  2
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              }
+            },
+            "发现": {
+              "n": 3,
+              "msMedian": 79.493,
+              "msP95": 104.588,
+              "msMin": 62.262,
+              "msMax": 104.588,
+              "framesMedian": 8,
+              "buildsMedian": 1086,
+              "paintsMedian": 1426,
+              "cards": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              },
+              "listTiles": {
+                "n": 3,
+                "min": 8,
+                "median": 8,
+                "p95": 8,
+                "max": 8,
+                "samples": [
+                  8,
+                  8,
+                  8
+                ]
+              }
+            }
+          },
+          "tabsHostDeltaTotals": {
+            "Skills": {
+              "plugins.skills": 3,
+              "skills.items": 765
+            },
+            "连接器": {
+              "bunnyMcp.list": 3,
+              "plugins.mcpSources": 3
+            },
+            "已安装": {
+              "plugins.list": 3,
+              "list.rows": 381
+            },
+            "发现": {}
+          },
+          "back": {
+            "n": 3,
+            "msMedian": 18.477,
+            "msP95": 30.295,
+            "msMin": 16.163,
+            "msMax": 30.295,
+            "framesMedian": 6,
+            "buildsMedian": 264,
+            "paintsMedian": 96
+          },
+          "checks": [
+            {
+              "run": 0,
+              "loadedCards": 8,
+              "offsetAtLoad": 10278,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 2,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 8,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            },
+            {
+              "run": 1,
+              "loadedCards": 8,
+              "offsetAtLoad": 10278,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 2,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 8,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            },
+            {
+              "run": 2,
+              "loadedCards": 8,
+              "offsetAtLoad": 10278,
+              "filterCards": 6,
+              "filterMatchVisible": true,
+              "tagCards": 6,
+              "tagHasZero": true,
+              "tagHasOne": false,
+              "offsetBeforeTabs": 600,
+              "offsetAfterTabs": 600,
+              "cardsAfterTabs": 8,
+              "tabsCards": {
+                "Skills": 8,
+                "连接器": 0,
+                "已安装": 2,
+                "发现": 8
+              },
+              "tabsListTiles": {
+                "Skills": 9,
+                "连接器": 0,
+                "已安装": 8,
+                "发现": 8
+              },
+              "filterHostDelta": {},
+              "tagHostDelta": {},
+              "backHostDelta": {}
+            }
+          ]
+        },
+        "skills_fallback": {
+          "summary": {
+            "n": 5,
+            "msMedian": 46.819,
+            "msP95": 57.404,
+            "msMin": 44.785,
+            "msMax": 57.404,
+            "framesMedian": 8,
+            "buildsMedian": 775,
+            "paintsMedian": 908
+          },
+          "listTiles": [
+            11
+          ],
+          "hasLast": [
+            false
+          ],
+          "host": {
+            "plugins.list": 1,
+            "list.rows": 127
+          }
+        },
+        "idle_60s": {
+          "loadedCards": 8,
+          "virtual": {
+            "ms": 28.315,
+            "frames": 0,
+            "builds": 0,
+            "paints": 0,
+            "hostDelta": {},
+            "hasScheduledFrame": false,
+            "timers": {
+              "created": 0,
+              "cancelled": 0,
+              "fired": 0,
+              "active": 0,
+              "labels": []
+            }
+          },
+          "real": {
+            "wallMs": 60002.438,
+            "cpuDeltaSec": 0.016,
+            "rssDelta": 65536,
+            "handlesDelta": -1,
+            "hostDelta": {},
+            "sysLoadBefore": 44,
+            "sysLoadAfter": 47
+          }
+        },
+        "projection_probe": {
+          "totalRows": 1000,
+          "catalogCalls": 1,
+          "listCalls": 1,
+          "initialCards": 8,
+          "initialRowReads": 2066,
+          "initialRowReadsByKey": {
+            "action": 1011,
+            "name": 1000,
+            "title": 11,
+            "description": 11,
+            "capabilityLabels": 22,
+            "compatibility": 11
+          },
+          "tabs": {
+            "Skills": {
+              "ms": 23.785,
+              "frames": 8,
+              "builds": 264,
+              "paints": 704,
+              "rowReads": 0,
+              "cards": 0
+            },
+            "连接器": {
+              "ms": 15.243,
+              "frames": 8,
+              "builds": 263,
+              "paints": 704,
+              "rowReads": 0,
+              "cards": 0
+            },
+            "已安装": {
+              "ms": 27.967,
+              "frames": 8,
+              "builds": 466,
+              "paints": 924,
+              "rowReads": 0,
+              "cards": 0
+            },
+            "发现": {
+              "ms": 46.192,
+              "frames": 8,
+              "builds": 880,
+              "paints": 1076,
+              "rowReads": 66,
+              "cards": 8
+            }
+          },
+          "filter1": {
+            "ms": 34.562,
+            "frames": 3,
+            "builds": 806,
+            "paints": 379,
+            "rowReads": 4066,
+            "cards": 8
+          },
+          "filter2": {
+            "ms": 17.682,
+            "frames": 2,
+            "builds": 360,
+            "paints": 165,
+            "rowReads": 6,
+            "cards": 1
+          },
+          "tabsCachedWithFilter": {
+            "ms": 24.148,
+            "frames": 8,
+            "builds": 334,
+            "paints": 400,
+            "rowReads": 6,
+            "cards": 1
+          }
+        }
+      }
+    }
+  },
+  "memory": {
+    "1000": {
+      "before": {
+        "vmService": {
+          "available": true,
+          "error": null
+        },
+        "env": {
+          "platform": "windows",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\""
+        },
+        "cycleSummary": {
+          "n": 100,
+          "min": 75.263,
+          "median": 96.318,
+          "p95": 162.775,
+          "max": 239.051
+        },
+        "rssWarmup": 679202816,
+        "rssAfter": 794587136,
+        "rssDelta": 115384320,
+        "rssAfterEndSnapGc": 793403392,
+        "heapUsageEnd": 300451008,
+        "heapCapacityEnd": 306319360,
+        "heapUsageEndOneGc": 300565792,
+        "checkpoints": [
+          {
+            "cycle": 0,
+            "rssPreGc": 755892224,
+            "rssPostGc": 770621440,
+            "heapUsage": 291186512,
+            "oneGcHeapUsage": 289918368
+          },
+          {
+            "cycle": 20,
+            "rssPreGc": 831635456,
+            "rssPostGc": 783437824,
+            "heapUsage": 296991920,
+            "oneGcHeapUsage": 292113552
+          },
+          {
+            "cycle": 40,
+            "rssPreGc": 820736000,
+            "rssPostGc": 788697088,
+            "heapUsage": 296223616,
+            "oneGcHeapUsage": 295620256
+          },
+          {
+            "cycle": 60,
+            "rssPreGc": 825298944,
+            "rssPostGc": 790876160,
+            "heapUsage": 295903808,
+            "oneGcHeapUsage": 296937232
+          },
+          {
+            "cycle": 80,
+            "rssPreGc": 829714432,
+            "rssPostGc": 796348416,
+            "heapUsage": 295624976,
+            "oneGcHeapUsage": 299381440
+          },
+          {
+            "cycle": 100,
+            "rssPreGc": 829091840,
+            "rssPostGc": 815079424,
+            "heapUsage": 299387904,
+            "oneGcHeapUsage": 299183376
+          }
+        ],
+        "marketClassResiduals": [],
+        "endProfileNonNull": {
+          "ScrollController": 2,
+          "StatefulElement": 97,
+          "StatelessElement": 32,
+          "_RenderObjectSemantics": 85,
+          "MaterialPageRoute": 2,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "FocusNode": 7,
+          "_Timer": 4
+        },
+        "hostOpsTotalDuringCycles": {
+          "marketPage.read": 100,
+          "account.catalog": 100,
+          "plugins.versions": 200,
+          "versions.entries": 10000,
+          "account.status": 200,
+          "marketPage.write": 100,
+          "plugins.list": 200,
+          "list.rows": 4000
+        },
+        "postIdle10s": {
+          "hostDelta": {},
+          "hasScheduledFrame": false,
+          "transientCallbacksBefore": 0,
+          "transientCallbacksAfter": 0
+        },
+        "osBefore": {
+          "cpu": 3.078125,
+          "rss": 678641664,
+          "priv": 562475008,
+          "handles": 238,
+          "sysLoad": 46
+        },
+        "osAfter": {
+          "cpu": 50.78125,
+          "rss": 785072128,
+          "priv": 652804096,
+          "handles": 240,
+          "sysLoad": 45
+        }
+      },
+      "after": {
+        "vmService": {
+          "available": true,
+          "error": null
+        },
+        "env": {
+          "platform": "windows",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\""
+        },
+        "cycleSummary": {
+          "n": 100,
+          "min": 71.534,
+          "median": 87.586,
+          "p95": 148.725,
+          "max": 186.681
+        },
+        "rssWarmup": 541261824,
+        "rssAfter": 625504256,
+        "rssDelta": 84242432,
+        "rssAfterEndSnapGc": 624803840,
+        "heapUsageEnd": 203785264,
+        "heapCapacityEnd": 208097280,
+        "heapUsageEndOneGc": 190137216,
+        "checkpoints": [
+          {
+            "cycle": 0,
+            "rssPreGc": 595755008,
+            "rssPostGc": 659046400,
+            "heapUsage": 197033808,
+            "oneGcHeapUsage": 187711040
+          },
+          {
+            "cycle": 20,
+            "rssPreGc": 666226688,
+            "rssPostGc": 667127808,
+            "heapUsage": 181814464,
+            "oneGcHeapUsage": 181666960
+          },
+          {
+            "cycle": 40,
+            "rssPreGc": 660180992,
+            "rssPostGc": 671928320,
+            "heapUsage": 190850128,
+            "oneGcHeapUsage": 199917136
+          },
+          {
+            "cycle": 60,
+            "rssPreGc": 666980352,
+            "rssPostGc": 673259520,
+            "heapUsage": 201023872,
+            "oneGcHeapUsage": 204346208
+          },
+          {
+            "cycle": 80,
+            "rssPreGc": 668577792,
+            "rssPostGc": 677343232,
+            "heapUsage": 192221696,
+            "oneGcHeapUsage": 201292352
+          },
+          {
+            "cycle": 100,
+            "rssPreGc": 669380608,
+            "rssPostGc": 633069568,
+            "heapUsage": 194017664,
+            "oneGcHeapUsage": 212933536
+          }
+        ],
+        "marketClassResiduals": [],
+        "endProfileNonNull": {
+          "ScrollController": 2,
+          "StatefulElement": 97,
+          "StatelessElement": 32,
+          "_RenderObjectSemantics": 85,
+          "MaterialPageRoute": 2,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "FocusNode": 7,
+          "_Timer": 4
+        },
+        "hostOpsTotalDuringCycles": {
+          "marketPage.read": 100,
+          "account.catalog": 100,
+          "plugins.versions": 200,
+          "versions.entries": 10000,
+          "account.status": 200,
+          "marketPage.write": 100,
+          "plugins.list": 200,
+          "list.rows": 4000
+        },
+        "postIdle10s": {
+          "hostDelta": {},
+          "hasScheduledFrame": false,
+          "transientCallbacksBefore": 0,
+          "transientCallbacksAfter": 0
+        },
+        "osBefore": {
+          "cpu": 3.046875,
+          "rss": 541257728,
+          "priv": 485273600,
+          "handles": 238,
+          "sysLoad": 39
+        },
+        "osAfter": {
+          "cpu": 36.796875,
+          "rss": 618831872,
+          "priv": 545185792,
+          "handles": 239,
+          "sysLoad": 37
+        }
+      }
+    },
+    "normal": {
+      "before": {
+        "vmService": {
+          "available": true,
+          "error": null
+        },
+        "env": {
+          "platform": "windows",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\""
+        },
+        "cycleSummary": {
+          "n": 100,
+          "min": 76.181,
+          "median": 102.537,
+          "p95": 166.191,
+          "max": 210.99
+        },
+        "rssWarmup": 679772160,
+        "rssAfter": 789307392,
+        "rssDelta": 109535232,
+        "rssAfterEndSnapGc": 788086784,
+        "heapUsageEnd": 299662400,
+        "heapCapacityEnd": 306839552,
+        "heapUsageEndOneGc": 300565952,
+        "checkpoints": [
+          {
+            "cycle": 0,
+            "rssPreGc": 756457472,
+            "rssPostGc": 772018176,
+            "heapUsage": 289062112,
+            "oneGcHeapUsage": 291948544
+          },
+          {
+            "cycle": 20,
+            "rssPreGc": 816623616,
+            "rssPostGc": 785895424,
+            "heapUsage": 292300576,
+            "oneGcHeapUsage": 289545968
+          },
+          {
+            "cycle": 40,
+            "rssPreGc": 821063680,
+            "rssPostGc": 788926464,
+            "heapUsage": 298479472,
+            "oneGcHeapUsage": 296211520
+          },
+          {
+            "cycle": 60,
+            "rssPreGc": 822206464,
+            "rssPostGc": 792014848,
+            "heapUsage": 297244176,
+            "oneGcHeapUsage": 297113488
+          },
+          {
+            "cycle": 80,
+            "rssPreGc": 825491456,
+            "rssPostGc": 793796608,
+            "heapUsage": 295016192,
+            "oneGcHeapUsage": 299483504
+          },
+          {
+            "cycle": 100,
+            "rssPreGc": 832286720,
+            "rssPostGc": 799039488,
+            "heapUsage": 296416800,
+            "oneGcHeapUsage": 294488864
+          }
+        ],
+        "marketClassResiduals": [],
+        "endProfileNonNull": {
+          "ScrollController": 2,
+          "StatefulElement": 97,
+          "StatelessElement": 32,
+          "_RenderObjectSemantics": 85,
+          "MaterialPageRoute": 2,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "FocusNode": 7,
+          "_Timer": 4
+        },
+        "hostOpsTotalDuringCycles": {
+          "marketPage.read": 100,
+          "account.catalog": 100,
+          "plugins.versions": 200,
+          "versions.entries": 10000,
+          "account.status": 200,
+          "marketPage.write": 100,
+          "plugins.list": 200,
+          "list.rows": 25400
+        },
+        "postIdle10s": {
+          "hostDelta": {},
+          "hasScheduledFrame": false,
+          "transientCallbacksBefore": 0,
+          "transientCallbacksAfter": 0
+        },
+        "osBefore": {
+          "cpu": 3.03125,
+          "rss": 679211008,
+          "priv": 562028544,
+          "handles": 237,
+          "sysLoad": 33
+        },
+        "osAfter": {
+          "cpu": 52.71875,
+          "rss": 786325504,
+          "priv": 652406784,
+          "handles": 239,
+          "sysLoad": 49
+        }
+      },
+      "after": {
+        "vmService": {
+          "available": true,
+          "error": null
+        },
+        "env": {
+          "platform": "windows",
+          "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\""
+        },
+        "cycleSummary": {
+          "n": 100,
+          "min": 76.1,
+          "median": 94.422,
+          "p95": 151.697,
+          "max": 184.866
+        },
+        "rssWarmup": 543129600,
+        "rssAfter": 624529408,
+        "rssDelta": 81399808,
+        "rssAfterEndSnapGc": 623783936,
+        "heapUsageEnd": 203260848,
+        "heapCapacityEnd": 207712256,
+        "heapUsageEndOneGc": 194145232,
+        "checkpoints": [
+          {
+            "cycle": 0,
+            "rssPreGc": 594067456,
+            "rssPostGc": 654098432,
+            "heapUsage": 186767088,
+            "oneGcHeapUsage": 196219504
+          },
+          {
+            "cycle": 20,
+            "rssPreGc": 649822208,
+            "rssPostGc": 649994240,
+            "heapUsage": 198769344,
+            "oneGcHeapUsage": 198474656
+          },
+          {
+            "cycle": 40,
+            "rssPreGc": 668368896,
+            "rssPostGc": 672227328,
+            "heapUsage": 191023744,
+            "oneGcHeapUsage": 200236928
+          },
+          {
+            "cycle": 60,
+            "rssPreGc": 665604096,
+            "rssPostGc": 687386624,
+            "heapUsage": 193160992,
+            "oneGcHeapUsage": 212005392
+          },
+          {
+            "cycle": 80,
+            "rssPreGc": 665038848,
+            "rssPostGc": 676380672,
+            "heapUsage": 204948144,
+            "oneGcHeapUsage": 201555648
+          },
+          {
+            "cycle": 100,
+            "rssPreGc": 669671424,
+            "rssPostGc": 643624960,
+            "heapUsage": 196736496,
+            "oneGcHeapUsage": 195943600
+          }
+        ],
+        "marketClassResiduals": [],
+        "endProfileNonNull": {
+          "ScrollController": 2,
+          "StatefulElement": 97,
+          "StatelessElement": 32,
+          "_RenderObjectSemantics": 85,
+          "MaterialPageRoute": 2,
+          "_RouteEntry": 2,
+          "OverlayEntry": 4,
+          "FocusNode": 7,
+          "_Timer": 4
+        },
+        "hostOpsTotalDuringCycles": {
+          "marketPage.read": 100,
+          "account.catalog": 100,
+          "plugins.versions": 200,
+          "versions.entries": 10000,
+          "account.status": 200,
+          "marketPage.write": 100,
+          "plugins.list": 200,
+          "list.rows": 25400
+        },
+        "postIdle10s": {
+          "hostDelta": {},
+          "hasScheduledFrame": false,
+          "transientCallbacksBefore": 0,
+          "transientCallbacksAfter": 0
+        },
+        "osBefore": {
+          "cpu": 2.984375,
+          "rss": 543088640,
+          "priv": 486592512,
+          "handles": 238,
+          "sysLoad": 43
+        },
+        "osAfter": {
+          "cpu": 37.03125,
+          "rss": 621961216,
+          "priv": 548573184,
+          "handles": 239,
+          "sysLoad": 41
+        }
+      }
+    }
+  },
+  "runner": {
+    "benchBefore": {
+      "meta": {
+        "startedAt": "2026-12-28T14:39:48.553Z",
+        "finishedAt": "2026-12-28T14:42:34.097Z",
+        "realIdle": true,
+        "flutter": "D:/toolchains/flutter/bin/flutter.bat"
+      },
+      "fixtures": {
+        "1000": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 84628,
+          "noise": {
+            "before": 42,
+            "after": 39
+          }
+        },
+        "normal": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 78037,
+          "noise": {
+            "before": 35,
+            "after": 49
+          }
+        }
+      }
+    },
+    "benchAfter": {
+      "meta": {
+        "startedAt": "2026-12-28T14:42:52.168Z",
+        "finishedAt": "2026-12-28T14:45:37.197Z",
+        "realIdle": true,
+        "flutter": "D:/toolchains/flutter/bin/flutter.bat"
+      },
+      "fixtures": {
+        "1000": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 83856,
+          "noise": {
+            "before": 42,
+            "after": 45
+          }
+        },
+        "normal": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 78385,
+          "noise": {
+            "before": 57,
+            "after": 42
+          }
+        }
+      }
+    },
+    "memoryBefore": {
+      "meta": {
+        "startedAt": "2026-12-28T14:00:41.882Z",
+        "finishedAt": "2026-12-28T14:01:57.373Z",
+        "flutter": "D:/toolchains/flutter/bin/flutter.bat"
+      },
+      "fixtures": {
+        "1000": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 74038,
+          "noise": {
+            "before": 51,
+            "after": 55
+          }
+        }
+      }
+    },
+    "memoryAfter": {
+      "meta": {
+        "startedAt": "2026-12-28T14:46:12.112Z",
+        "finishedAt": "2026-12-28T14:47:59.480Z",
+        "flutter": "D:/toolchains/flutter/bin/flutter.bat"
+      },
+      "fixtures": {
+        "1000": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 51545,
+          "noise": {
+            "before": 34,
+            "after": 34
+          }
+        },
+        "normal": {
+          "ok": true,
+          "exitCode": 0,
+          "wallMs": 53015,
+          "noise": {
+            "before": 40,
+            "after": 49
+          }
+        }
+      }
+    }
+  }
+}

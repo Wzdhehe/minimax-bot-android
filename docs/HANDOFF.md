@@ -1412,3 +1412,8 @@ fix/v11-combined 从 42fed1c6 合入 A 7087d758、B 2802ea15、C e0d9166e。主�
 
 ## V12 A 工作台第二阶段
 新增主聊来源双向定位、只读 taskRefs、依赖派工与审批原文关联。B/C、主控见 [V12 工作台接口、测试与边界](qa/v12-workbench-runtime.md)。联合 Node 604 通过，Linux Preview workbench、chat、dispatch-browser、chief 四脚本通过。Chief 模拟草稿补齐 send_to_user，原断言保留。无 Flutter 产品改动、真机或 APK 验证。
+
+## V12 插件市场渲染优化与同环境对照
+fix/v12-market-render 从 fix/v12-combined 165bf1b2 派生。仅改 market_page.dart、新增 market_list.dart 与控件测试 v12_market_render_test.dart：发现页保留 ListView.builder 惰性并把卡片抽为 MarketPluginList；页内 MarketProjection 按源列表 identity+关键词+标签缓存过滤，刷新/同步/安装/版本/账号变更随新列表失效；单次 load/sync 批次经 _MarketReads 合并重复 admin.list()；账号页返回等待路由完成后 sync。无稳定收益的 _Skills 惰性原型已撤回。
+同环境前后数据、探针与原始结果见 [V12 插件市场渲染报告](research/v12-market-render/README.md) 与 dsh-go/tooling/bunny-reliability/v12-market-render/。Windows flutter_tester debug Preview：直接页单批 plugins.list 2→1、行读取 254→127（1000 为 40→20）；1000 行投影读取 6066→2066，切 Skills/连接器/已安装 4000→0，第二次过滤/带过滤切标签 4006→6（首次过滤仍 4066）；paint 不变、build 多 1–2 次、可见卡片不变；生产缓存/联网调用不变。60s 静置零帧零调用；100 次进出 GC 后基线/优化均无市场类残留，不宣称修复泄漏或节电；墙钟受宿主机负载波动，无加速结论。
+当前代码测试 79 项：78 通过、1 项既有失败（V10 工具 t03_market_ui_test.dart 首项，基线与优化均 7 通过/1 失败，期望 catalogReads=1 实际 0），0 阻塞；dart analyze 3 个改动 Dart 文件 0 告警。其中 5 文件 32/32、V7/V10 入口 9/9、V9 空闲+回退 30/30。未构建 APK、未连手机、未用真实账号或付费模型。

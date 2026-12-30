@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'market_list.dart';
 import 'plugins_page.dart';
 
 abstract interface class PagedMarket {
@@ -29,7 +30,26 @@ class BunnyMarketPage extends StatefulWidget {
   State<BunnyMarketPage> createState() => _Market();
 }
 
+class _MarketReads {
+  _MarketReads(this.admin);
+  final PluginAdmin admin;
+  Future<Map<Object?, PluginInfo>?>? _installed;
+
+  Future<Map<Object?, PluginInfo>?> installed() => _installed ??= _load();
+
+  Future<Map<Object?, PluginInfo>?> _load() async {
+    try {
+      return {for (final item in await admin.list()) item['name']: item};
+    } catch (_) {
+      // Let a later page in the same batch retry a failed read.
+      _installed = null;
+      return null;
+    }
+  }
+}
+
 class _Market extends State<BunnyMarketPage> {
+  final projection = MarketProjection();
   PluginInfo? data;
   String keyword = '', tag = '';
   bool busy = false;
@@ -92,7 +112,7 @@ class _Market extends State<BunnyMarketPage> {
         if (!mounted || epoch != id || !visible) return;
         pages.addAll((saved['plugins'] as List).cast<Map>());
       }
-      final rows = await withState(pages);
+      final rows = await withState(pages, _MarketReads(admin));
       if (!mounted || epoch != id) return;
       final byName = {for (final p in rows) p['name']: p};
       final updated = [for (final p in data!['plugins']) byName[p['name']] ?? (throw const FormatException())];
@@ -107,28 +127,25 @@ class _Market extends State<BunnyMarketPage> {
     }
   }
 
-  Future<List<Map>> withState(List<Map> rows) async {
+  Future<List<Map>> withState(List<Map> rows, _MarketReads reads) async {
     if (!rows.any((p) => const ['installed', 'update', 'local'].contains(p['action']))) return rows;
-    try {
-      final installed = {for (final item in await widget.admin.list()) item['name']: item};
-      return [
-        for (final p in rows)
-          {
-            ...p,
-            if (installed[p['name']] case final item?) ...{
-              'enabled': item['enabled'],
-              if (p['action'] == 'installed') 'compatibility': item['compatibility'] ?? p['compatibility'],
-            },
+    final installed = await reads.installed();
+    if (installed == null) return rows;
+    return [
+      for (final p in rows)
+        {
+          ...p,
+          if (installed[p['name']] case final item?) ...{
+            'enabled': item['enabled'],
+            if (p['action'] == 'installed') 'compatibility': item['compatibility'] ?? p['compatibility'],
           },
-      ];
-    } catch (_) {
-      return rows;
-    }
+        },
+    ];
   }
 
-  Future<void> accept(PluginInfo page, String cursor, bool cached, int id) async {
+  Future<void> accept(PluginInfo page, String cursor, bool cached, int id, _MarketReads reads) async {
     if (!mounted || id != epoch || !visible) return;
-    final rows = await withState((page['plugins'] as List).cast<Map>());
+    final rows = await withState((page['plugins'] as List).cast<Map>(), reads);
     if (mounted && id == epoch) merge({...page, 'plugins': rows}, cursor, cached);
   }
 
@@ -194,23 +211,24 @@ class _Market extends State<BunnyMarketPage> {
     });
     final admin = widget.admin;
     final paged = admin is PagedMarket ? admin as PagedMarket : null;
+    final reads = _MarketReads(admin);
     try {
       if (paged != null && data == null) {
         try {
           final page = await paged.page(cursor, cached: true);
-          await accept(page, cursor, true, id);
+          await accept(page, cursor, true, id, reads);
         } catch (_) {}
       }
       if (!mounted || id != epoch || !visible) return;
       if (cacheOnly) return;
       final page = paged == null ? await admin.catalog() : await paged.page(cursor);
-      await accept(page, cursor, false, id);
+      await accept(page, cursor, false, id, reads);
     } catch (_) {
       if (!mounted || id != epoch || !visible) return;
       if (paged != null && cursor.isNotEmpty) {
         try {
           final saved = await paged.page(cursor, cached: true);
-          await accept(saved, cursor, true, id);
+          await accept(saved, cursor, true, id, reads);
           return;
         } catch (_) {}
       }
@@ -310,7 +328,9 @@ class _Market extends State<BunnyMarketPage> {
       );
       if (confirmed == false && mounted && id == epoch && visible && action != 'installed' &&
           d['needsLogin'] == true && widget.accountPage != null) {
-        await Navigator.push<void>(context, MaterialPageRoute(builder: widget.accountPage!));
+        final accountRoute = MaterialPageRoute<void>(builder: widget.accountPage!);
+        await Navigator.push<void>(context, accountRoute);
+        await accountRoute.completed;
         if (mounted && id == epoch && visible) await sync();
         return;
       }
@@ -357,14 +377,9 @@ class _Market extends State<BunnyMarketPage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = (data?['plugins'] as List? ?? [])
-        .whereType<Map>()
-        .where(
-          (p) =>
-              (tag.isEmpty || (p['tags'] as List).any((t) => t['key'] == tag)) &&
-              [p['title'], p['name'], p['description'], p['author']].join(' ').toLowerCase().contains(keyword),
-        )
-        .toList();
+    final items = tab == 0
+        ? projection.itemsFor(data?['plugins'], keyword, tag)
+        : const <Map>[];
     return Scaffold(
       appBar: AppBar(
         title: const Text('插件'),
@@ -436,108 +451,65 @@ class _Market extends State<BunnyMarketPage> {
                         openConnectors: widget.connectors == null ? null : () => select(3),
                       )
                     : RefreshIndicator(
-                        onRefresh: reload,
-                        child: ListView.builder(
-                          key: const PageStorageKey('plugins.discover'),
-                          controller: scroll,
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(16),
-                          itemCount: items.length + 1 + (next.isEmpty ? 0 : 1),
-                          itemBuilder: (ctx, i) {
-                            if (i == 0) {
-                              return Column(
+                      onRefresh: reload,
+                      child: MarketPluginList(
+                        controller: scroll,
+                        items: items,
+                        dirty: dirty,
+                        busy: busy,
+                        onInspect: inspect,
+                        header: Column(
+                          children: [
+                            TextField(
+                              decoration: const InputDecoration(
+                                prefixIcon: Icon(Icons.search),
+                                hintText: '搜索插件、作者或描述',
+                              ),
+                              onChanged: filter,
+                              controller: search,
+                            ),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
                                 children: [
-                                  TextField(
-                                    decoration: const InputDecoration(
-                                      prefixIcon: Icon(Icons.search),
-                                      hintText: '搜索插件、作者或描述',
+                                  for (final t in [
+                                    {'key': '', 'displayName': '全部'},
+                                    ...?data?['tags'] as List?,
+                                  ])
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: ChoiceChip(
+                                        label: Text(t['displayName']),
+                                        selected: tag == t['key'],
+                                        onSelected: (_) {
+                                          setState(() => tag = t['key']);
+                                          if (tag.isNotEmpty) {
+                                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                                              if (mounted) nearEnd();
+                                            });
+                                          }
+                                        },
+                                      ),
                                     ),
-                                    onChanged: filter,
-                                    controller: search,
-                                  ),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: [
-                                        for (final t in [
-                                          {'key': '', 'displayName': '全部'},
-                                          ...?data?['tags'] as List?,
-                                        ])
-                                          Padding(
-                                            padding: const EdgeInsets.only(right: 8),
-                                            child: ChoiceChip(
-                                              label: Text(t['displayName']),
-                                              selected: tag == t['key'],
-                                              onSelected: (_) {
-                                                setState(() => tag = t['key']);
-                                                if (tag.isNotEmpty) {
-                                                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                    if (mounted) nearEnd();
-                                                  });
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (!loading && (offline || dirty || data == null))
-                                    TextButton(onPressed: reload, child: Text(localOnly ? '联网加载插件目录' : '重试')),
-                                  if (dirty && !loading) const Text('安装状态待刷新，请重试'),
-                                  if (offline) Text(localOnly ? '当前显示本机缓存' : '正在显示缓存目录，下拉重试'),
-                                  if (!localOnly && !busy && !loading && items.isEmpty && next.isEmpty)
-                                    Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
                                 ],
-                              );
-                            }
-                            if (i > items.length) {
-                              return TextButton(
+                              ),
+                            ),
+                            if (!loading && (offline || dirty || data == null))
+                              TextButton(onPressed: reload, child: Text(localOnly ? '联网加载插件目录' : '重试')),
+                            if (dirty && !loading) const Text('安装状态待刷新，请重试'),
+                            if (offline) Text(localOnly ? '当前显示本机缓存' : '正在显示缓存目录，下拉重试'),
+                            if (!localOnly && !busy && !loading && items.isEmpty && next.isEmpty)
+                              Text(data == null ? '市场暂不可用，请下拉刷新' : '没有符合条件的插件'),
+                          ],
+                        ),
+                        footer: next.isEmpty
+                            ? null
+                            : TextButton(
                                 onPressed: loading || dirty ? null : () => load(next),
                                 child: Text(failed ? '重试加载' : '加载更多'),
-                              );
-                            }
-                            final p = items[i - 1];
-                            final status = Text(
-                              dirty
-                                  ? '待刷新'
-                                  : switch (p['action']) {
-                                      'installed' => switch (p['enabled']) {
-                                        true => '已安装 · 已启用',
-                                        false => '已安装 · 已停用',
-                                        _ => '已安装',
-                                      },
-                                      'local' => '本地',
-                                      'update' => '可更新',
-                                      'install' => '查看',
-                                      _ => '不可用',
-                                    },
-                            );
-                            final compact =
-                                MediaQuery.textScalerOf(context).scale(14) > 19 ||
-                                MediaQuery.sizeOf(context).width < 360;
-                            return Card(
-                              margin: const EdgeInsets.only(top: 8),
-                              child: ListTile(
-                                leading: const Icon(Icons.extension_outlined),
-                                title: Text(p['title']),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(p['description'] ?? ''),
-                                    if ((p['capabilityLabels'] as List?)?.isNotEmpty == true)
-                                      Text("声明能力 · ${(p['capabilityLabels'] as List).join(' / ')}"),
-                                    if (!dirty && p['compatibility'] is String) Text(p['compatibility']),
-                                    if (compact) status,
-                                  ],
-                                ),
-                                trailing: compact ? null : status,
-                                onTap: busy ? null : () => inspect(p['name']),
                               ),
-                            );
-                          },
-                        ),
                       ),
-              ),
+                    ),              ),
             ),
           ],
         ),

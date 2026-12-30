@@ -1,0 +1,4403 @@
+{
+  "variant": "v12-market-render-bench",
+  "fixture": "1000",
+  "env": {
+    "pid": 21560,
+    "gitSha": "",
+    "platform": "windows",
+    "osVersion": "\"Windows 11 家庭版 中文版\" 10.0 (Build 26300)",
+    "dartVersion": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+    "realIdle": true,
+    "requestedViewport": "420x870 dpr=1"
+  },
+  "open_cached_live_back": {
+    "variant": "production mobileMarket localFirst with seeded cache",
+    "cold": {
+      "open": {
+        "ms": 528.607,
+        "frames": 7,
+        "builds": 1307,
+        "paints": 559,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        }
+      },
+      "live": {
+        "ms": 89.276,
+        "frames": 2,
+        "builds": 727,
+        "paints": 119,
+        "hostDelta": {
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        }
+      },
+      "back": {
+        "ms": 48.645,
+        "frames": 6,
+        "builds": 268,
+        "paints": 96,
+        "hostDelta": {}
+      },
+      "cardsOpen": 6,
+      "cardsLive": 6,
+      "cacheHint": true,
+      "liveButton": true,
+      "atChatAfterBack": true,
+      "note": "first cycle in fresh test process"
+    },
+    "cycles": [
+      {
+        "open": {
+          "ms": 137.6,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 54.947,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "back": {
+          "ms": 34.756,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsOpen": 6,
+        "cardsLive": 6,
+        "cacheHint": true,
+        "liveButton": true,
+        "atChatAfterBack": true
+      },
+      {
+        "open": {
+          "ms": 113.392,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 39.78,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "back": {
+          "ms": 25.335,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsOpen": 6,
+        "cardsLive": 6,
+        "cacheHint": true,
+        "liveButton": true,
+        "atChatAfterBack": true
+      },
+      {
+        "open": {
+          "ms": 103.405,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 33.746,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "back": {
+          "ms": 28.679,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsOpen": 6,
+        "cardsLive": 6,
+        "cacheHint": true,
+        "liveButton": true,
+        "atChatAfterBack": true
+      },
+      {
+        "open": {
+          "ms": 94.901,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 36.418,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "back": {
+          "ms": 19.214,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsOpen": 6,
+        "cardsLive": 6,
+        "cacheHint": true,
+        "liveButton": true,
+        "atChatAfterBack": true
+      },
+      {
+        "open": {
+          "ms": 92.926,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 58.553,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "back": {
+          "ms": 21.072,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsOpen": 6,
+        "cardsLive": 6,
+        "cacheHint": true,
+        "liveButton": true,
+        "atChatAfterBack": true
+      }
+    ],
+    "openSummary": {
+      "ms": {
+        "n": 5,
+        "min": 92.926,
+        "median": 103.405,
+        "p95": 137.6,
+        "max": 137.6,
+        "samples": [
+          137.6,
+          113.392,
+          103.405,
+          94.901,
+          92.926
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 7.0,
+        "median": 7.0,
+        "p95": 7.0,
+        "max": 7.0,
+        "samples": [
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 1307.0,
+        "median": 1307.0,
+        "p95": 1307.0,
+        "max": 1307.0,
+        "samples": [
+          1307.0,
+          1307.0,
+          1307.0,
+          1307.0,
+          1307.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 559.0,
+        "median": 559.0,
+        "p95": 559.0,
+        "max": 559.0,
+        "samples": [
+          559.0,
+          559.0,
+          559.0,
+          559.0,
+          559.0
+        ]
+      }
+    },
+    "liveSummary": {
+      "ms": {
+        "n": 5,
+        "min": 33.746,
+        "median": 39.78,
+        "p95": 58.553,
+        "max": 58.553,
+        "samples": [
+          54.947,
+          39.78,
+          33.746,
+          36.418,
+          58.553
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 727.0,
+        "median": 727.0,
+        "p95": 727.0,
+        "max": 727.0,
+        "samples": [
+          727.0,
+          727.0,
+          727.0,
+          727.0,
+          727.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 119.0,
+        "median": 119.0,
+        "p95": 119.0,
+        "max": 119.0,
+        "samples": [
+          119.0,
+          119.0,
+          119.0,
+          119.0,
+          119.0
+        ]
+      }
+    },
+    "backSummary": {
+      "ms": {
+        "n": 5,
+        "min": 19.214,
+        "median": 25.335,
+        "p95": 34.756,
+        "max": 34.756,
+        "samples": [
+          34.756,
+          25.335,
+          28.679,
+          19.214,
+          21.072
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 6.0,
+        "median": 6.0,
+        "p95": 6.0,
+        "max": 6.0,
+        "samples": [
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 268.0,
+        "median": 268.0,
+        "p95": 268.0,
+        "max": 268.0,
+        "samples": [
+          268.0,
+          268.0,
+          268.0,
+          268.0,
+          268.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 96.0,
+        "median": 96.0,
+        "p95": 96.0,
+        "max": 96.0,
+        "samples": [
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0
+        ]
+      }
+    },
+    "cardsOpen": [
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "cardsLive": [
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "cacheHint": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "liveButton": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "atChatAfterBack": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "hostDeltaSamples": [
+      {
+        "open": {
+          "marketPage.read": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "live": {
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "back": {}
+      },
+      {
+        "open": {
+          "marketPage.read": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "live": {
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "back": {}
+      },
+      {
+        "open": {
+          "marketPage.read": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "live": {
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "back": {}
+      },
+      {
+        "open": {
+          "marketPage.read": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "live": {
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "back": {}
+      },
+      {
+        "open": {
+          "marketPage.read": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "live": {
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "plugins.list": 1,
+          "list.rows": 20,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "back": {}
+      }
+    ]
+  },
+  "open_cold_live_back": {
+    "variant": "production mobileMarket localFirst with empty cache",
+    "cold": {
+      "miss": {
+        "ms": 71.454,
+        "frames": 7,
+        "builds": 894,
+        "paints": 368,
+        "hostDelta": {
+          "marketPage.read": 1
+        }
+      },
+      "live": {
+        "ms": 67.729,
+        "frames": 2,
+        "builds": 735,
+        "paints": 269,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "marketPage.write": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        }
+      },
+      "back": {
+        "ms": 27.853,
+        "frames": 6,
+        "builds": 268,
+        "paints": 96,
+        "hostDelta": {}
+      },
+      "cardsMiss": 0,
+      "cardsLive": 6,
+      "liveButton": true,
+      "note": "first cycle in fresh test process"
+    },
+    "cycles": [
+      {
+        "miss": {
+          "ms": 63.467,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368,
+          "hostDelta": {
+            "marketPage.read": 1
+          }
+        },
+        "live": {
+          "ms": 58.579,
+          "frames": 2,
+          "builds": 735,
+          "paints": 269,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "back": {
+          "ms": 24.936,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsMiss": 0,
+        "cardsLive": 6,
+        "liveButton": true
+      },
+      {
+        "miss": {
+          "ms": 61.529,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368,
+          "hostDelta": {
+            "marketPage.read": 1
+          }
+        },
+        "live": {
+          "ms": 61.184,
+          "frames": 2,
+          "builds": 735,
+          "paints": 269,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "back": {
+          "ms": 21.221,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsMiss": 0,
+        "cardsLive": 6,
+        "liveButton": true
+      },
+      {
+        "miss": {
+          "ms": 58.549,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368,
+          "hostDelta": {
+            "marketPage.read": 1
+          }
+        },
+        "live": {
+          "ms": 55.849,
+          "frames": 2,
+          "builds": 735,
+          "paints": 269,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "back": {
+          "ms": 17.915,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsMiss": 0,
+        "cardsLive": 6,
+        "liveButton": true
+      },
+      {
+        "miss": {
+          "ms": 53.619,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368,
+          "hostDelta": {
+            "marketPage.read": 1
+          }
+        },
+        "live": {
+          "ms": 55.363,
+          "frames": 2,
+          "builds": 735,
+          "paints": 269,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "back": {
+          "ms": 21.198,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsMiss": 0,
+        "cardsLive": 6,
+        "liveButton": true
+      },
+      {
+        "miss": {
+          "ms": 52.634,
+          "frames": 7,
+          "builds": 894,
+          "paints": 368,
+          "hostDelta": {
+            "marketPage.read": 1
+          }
+        },
+        "live": {
+          "ms": 49.369,
+          "frames": 2,
+          "builds": 735,
+          "paints": 269,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "account.catalog": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "marketPage.write": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "back": {
+          "ms": 19.622,
+          "frames": 6,
+          "builds": 268,
+          "paints": 96,
+          "hostDelta": {}
+        },
+        "cardsMiss": 0,
+        "cardsLive": 6,
+        "liveButton": true
+      }
+    ],
+    "missSummary": {
+      "ms": {
+        "n": 5,
+        "min": 52.634,
+        "median": 58.549,
+        "p95": 63.467,
+        "max": 63.467,
+        "samples": [
+          63.467,
+          61.529,
+          58.549,
+          53.619,
+          52.634
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 7.0,
+        "median": 7.0,
+        "p95": 7.0,
+        "max": 7.0,
+        "samples": [
+          7.0,
+          7.0,
+          7.0,
+          7.0,
+          7.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 894.0,
+        "median": 894.0,
+        "p95": 894.0,
+        "max": 894.0,
+        "samples": [
+          894.0,
+          894.0,
+          894.0,
+          894.0,
+          894.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 368.0,
+        "median": 368.0,
+        "p95": 368.0,
+        "max": 368.0,
+        "samples": [
+          368.0,
+          368.0,
+          368.0,
+          368.0,
+          368.0
+        ]
+      }
+    },
+    "liveSummary": {
+      "ms": {
+        "n": 5,
+        "min": 49.369,
+        "median": 55.849,
+        "p95": 61.184,
+        "max": 61.184,
+        "samples": [
+          58.579,
+          61.184,
+          55.849,
+          55.363,
+          49.369
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 735.0,
+        "median": 735.0,
+        "p95": 735.0,
+        "max": 735.0,
+        "samples": [
+          735.0,
+          735.0,
+          735.0,
+          735.0,
+          735.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 269.0,
+        "median": 269.0,
+        "p95": 269.0,
+        "max": 269.0,
+        "samples": [
+          269.0,
+          269.0,
+          269.0,
+          269.0,
+          269.0
+        ]
+      }
+    },
+    "backSummary": {
+      "ms": {
+        "n": 5,
+        "min": 17.915,
+        "median": 21.198,
+        "p95": 24.936,
+        "max": 24.936,
+        "samples": [
+          24.936,
+          21.221,
+          17.915,
+          21.198,
+          19.622
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 6.0,
+        "median": 6.0,
+        "p95": 6.0,
+        "max": 6.0,
+        "samples": [
+          6.0,
+          6.0,
+          6.0,
+          6.0,
+          6.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 268.0,
+        "median": 268.0,
+        "p95": 268.0,
+        "max": 268.0,
+        "samples": [
+          268.0,
+          268.0,
+          268.0,
+          268.0,
+          268.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 96.0,
+        "median": 96.0,
+        "p95": 96.0,
+        "max": 96.0,
+        "samples": [
+          96.0,
+          96.0,
+          96.0,
+          96.0,
+          96.0
+        ]
+      }
+    },
+    "cardsMiss": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "cardsLive": [
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "liveButton": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "hostDeltaSamples": [
+      {
+        "miss": {
+          "marketPage.read": 1
+        },
+        "live": {
+          "marketPage.read": 1,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "marketPage.write": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "back": {}
+      },
+      {
+        "miss": {
+          "marketPage.read": 1
+        },
+        "live": {
+          "marketPage.read": 1,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "marketPage.write": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "back": {}
+      },
+      {
+        "miss": {
+          "marketPage.read": 1
+        },
+        "live": {
+          "marketPage.read": 1,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "marketPage.write": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "back": {}
+      },
+      {
+        "miss": {
+          "marketPage.read": 1
+        },
+        "live": {
+          "marketPage.read": 1,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "marketPage.write": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "back": {}
+      },
+      {
+        "miss": {
+          "marketPage.read": 1
+        },
+        "live": {
+          "marketPage.read": 1,
+          "account.catalog": 1,
+          "plugins.versions": 1,
+          "versions.entries": 50,
+          "account.status": 1,
+          "marketPage.write": 1,
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "back": {}
+      }
+    ]
+  },
+  "direct_open_batch": {
+    "variant": "direct BunnyMarketPage localFirst=false with seeded cache",
+    "cold": {
+      "ms": 85.55,
+      "frames": 2,
+      "builds": 1100,
+      "paints": 463,
+      "hostDelta": {
+        "marketPage.read": 1,
+        "plugins.versions": 2,
+        "versions.entries": 100,
+        "account.status": 2,
+        "plugins.list": 2,
+        "list.rows": 40,
+        "account.catalog": 1,
+        "marketPage.write": 1
+      },
+      "cards": 6,
+      "hasCatalog0": true,
+      "note": "first cycle in fresh test process"
+    },
+    "cycles": [
+      {
+        "ms": 74.693,
+        "frames": 3,
+        "builds": 1099,
+        "paints": 463,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "plugins.list": 2,
+          "list.rows": 40,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "cards": 6,
+        "hasCatalog0": true
+      },
+      {
+        "ms": 74.207,
+        "frames": 3,
+        "builds": 1099,
+        "paints": 463,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "plugins.list": 2,
+          "list.rows": 40,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "cards": 6,
+        "hasCatalog0": true
+      },
+      {
+        "ms": 85.87,
+        "frames": 3,
+        "builds": 1099,
+        "paints": 463,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "plugins.list": 2,
+          "list.rows": 40,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "cards": 6,
+        "hasCatalog0": true
+      },
+      {
+        "ms": 72.58,
+        "frames": 3,
+        "builds": 1099,
+        "paints": 463,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "plugins.list": 2,
+          "list.rows": 40,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "cards": 6,
+        "hasCatalog0": true
+      },
+      {
+        "ms": 66.042,
+        "frames": 3,
+        "builds": 1099,
+        "paints": 463,
+        "hostDelta": {
+          "marketPage.read": 1,
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "plugins.list": 2,
+          "list.rows": 40,
+          "account.catalog": 1,
+          "marketPage.write": 1
+        },
+        "cards": 6,
+        "hasCatalog0": true
+      }
+    ],
+    "summary": {
+      "ms": {
+        "n": 5,
+        "min": 66.042,
+        "median": 74.207,
+        "p95": 85.87,
+        "max": 85.87,
+        "samples": [
+          74.693,
+          74.207,
+          85.87,
+          72.58,
+          66.042
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 3.0,
+        "median": 3.0,
+        "p95": 3.0,
+        "max": 3.0,
+        "samples": [
+          3.0,
+          3.0,
+          3.0,
+          3.0,
+          3.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 1099.0,
+        "median": 1099.0,
+        "p95": 1099.0,
+        "max": 1099.0,
+        "samples": [
+          1099.0,
+          1099.0,
+          1099.0,
+          1099.0,
+          1099.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 463.0,
+        "median": 463.0,
+        "p95": 463.0,
+        "max": 463.0,
+        "samples": [
+          463.0,
+          463.0,
+          463.0,
+          463.0,
+          463.0
+        ]
+      }
+    },
+    "cards": [
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "hasCatalog0": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "hostDeltaSamples": [
+      {
+        "marketPage.read": 1,
+        "plugins.versions": 2,
+        "versions.entries": 100,
+        "account.status": 2,
+        "plugins.list": 2,
+        "list.rows": 40,
+        "account.catalog": 1,
+        "marketPage.write": 1
+      },
+      {
+        "marketPage.read": 1,
+        "plugins.versions": 2,
+        "versions.entries": 100,
+        "account.status": 2,
+        "plugins.list": 2,
+        "list.rows": 40,
+        "account.catalog": 1,
+        "marketPage.write": 1
+      },
+      {
+        "marketPage.read": 1,
+        "plugins.versions": 2,
+        "versions.entries": 100,
+        "account.status": 2,
+        "plugins.list": 2,
+        "list.rows": 40,
+        "account.catalog": 1,
+        "marketPage.write": 1
+      },
+      {
+        "marketPage.read": 1,
+        "plugins.versions": 2,
+        "versions.entries": 100,
+        "account.status": 2,
+        "plugins.list": 2,
+        "list.rows": 40,
+        "account.catalog": 1,
+        "marketPage.write": 1
+      },
+      {
+        "marketPage.read": 1,
+        "plugins.versions": 2,
+        "versions.entries": 100,
+        "account.status": 2,
+        "plugins.list": 2,
+        "list.rows": 40,
+        "account.catalog": 1,
+        "marketPage.write": 1
+      }
+    ]
+  },
+  "full_workflow": {
+    "variant": "production mobileMarket localFirst, all pages + local filter/tag + tabs + back",
+    "installedPlugins": 20,
+    "skillsPerInstalled": 50,
+    "catalogItems": 1000,
+    "catalogPages": 20,
+    "runs": 2,
+    "openSummary": {
+      "ms": {
+        "n": 2,
+        "min": 76.415,
+        "median": 78.571,
+        "p95": 78.571,
+        "max": 78.571,
+        "samples": [
+          78.571,
+          76.415
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 7.0,
+        "median": 7.0,
+        "p95": 7.0,
+        "max": 7.0,
+        "samples": [
+          7.0,
+          7.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 1307.0,
+        "median": 1307.0,
+        "p95": 1307.0,
+        "max": 1307.0,
+        "samples": [
+          1307.0,
+          1307.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 559.0,
+        "median": 559.0,
+        "p95": 559.0,
+        "max": 559.0,
+        "samples": [
+          559.0,
+          559.0
+        ]
+      }
+    },
+    "liveSummary": {
+      "ms": {
+        "n": 2,
+        "min": 30.483,
+        "median": 31.349,
+        "p95": 31.349,
+        "max": 31.349,
+        "samples": [
+          31.349,
+          30.483
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 727.0,
+        "median": 727.0,
+        "p95": 727.0,
+        "max": 727.0,
+        "samples": [
+          727.0,
+          727.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 119.0,
+        "median": 119.0,
+        "p95": 119.0,
+        "max": 119.0,
+        "samples": [
+          119.0,
+          119.0
+        ]
+      }
+    },
+    "pageLoadsTotal": 38,
+    "pageSummary": {
+      "ms": {
+        "n": 38,
+        "min": 86.534,
+        "median": 115.914,
+        "p95": 179.319,
+        "max": 197.149,
+        "samples": [
+          197.149,
+          179.319,
+          159.824,
+          163.558,
+          141.783,
+          131.503,
+          131.218,
+          150.699,
+          141.865,
+          138.636,
+          133.768,
+          120.38,
+          111.38,
+          98.704,
+          102.152,
+          98.866,
+          124.856,
+          93.713,
+          96.854,
+          115.284,
+          183.116,
+          130.439,
+          115.914,
+          131.864,
+          111.235,
+          110.09,
+          111.439,
+          109.655,
+          116.653,
+          149.08,
+          105.776,
+          100.658,
+          92.606,
+          105.596,
+          88.127,
+          91.97,
+          86.534,
+          87.119
+        ]
+      },
+      "frames": {
+        "n": 38,
+        "min": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0,
+        "samples": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      },
+      "builds": {
+        "n": 38,
+        "min": 2524.0,
+        "median": 2942.0,
+        "p95": 2942.0,
+        "max": 3167.0,
+        "samples": [
+          2524.0,
+          3167.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2524.0,
+          3167.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0,
+          2942.0
+        ]
+      },
+      "paints": {
+        "n": 38,
+        "min": 191.0,
+        "median": 191.0,
+        "p95": 191.0,
+        "max": 191.0,
+        "samples": [
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0,
+          191.0
+        ]
+      }
+    },
+    "pageHostDeltaTotal": {
+      "plugins.versions": 38,
+      "versions.entries": 1900,
+      "account.status": 38,
+      "account.catalog": 38,
+      "marketPage.write": 38
+    },
+    "pagesByNumber": {
+      "2": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 115.284,
+          "median": 197.149,
+          "p95": 197.149,
+          "max": 197.149,
+          "samples": [
+            197.149,
+            115.284
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2524.0,
+          "median": 2524.0,
+          "p95": 2524.0,
+          "max": 2524.0,
+          "samples": [
+            2524.0,
+            2524.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "3": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 179.319,
+          "median": 183.116,
+          "p95": 183.116,
+          "max": 183.116,
+          "samples": [
+            179.319,
+            183.116
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 3167.0,
+          "median": 3167.0,
+          "p95": 3167.0,
+          "max": 3167.0,
+          "samples": [
+            3167.0,
+            3167.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "4": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 130.439,
+          "median": 159.824,
+          "p95": 159.824,
+          "max": 159.824,
+          "samples": [
+            159.824,
+            130.439
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "5": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 115.914,
+          "median": 163.558,
+          "p95": 163.558,
+          "max": 163.558,
+          "samples": [
+            163.558,
+            115.914
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "6": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 131.864,
+          "median": 141.783,
+          "p95": 141.783,
+          "max": 141.783,
+          "samples": [
+            141.783,
+            131.864
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "7": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 111.235,
+          "median": 131.503,
+          "p95": 131.503,
+          "max": 131.503,
+          "samples": [
+            131.503,
+            111.235
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "8": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 110.09,
+          "median": 131.218,
+          "p95": 131.218,
+          "max": 131.218,
+          "samples": [
+            131.218,
+            110.09
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "9": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 111.439,
+          "median": 150.699,
+          "p95": 150.699,
+          "max": 150.699,
+          "samples": [
+            150.699,
+            111.439
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "10": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 109.655,
+          "median": 141.865,
+          "p95": 141.865,
+          "max": 141.865,
+          "samples": [
+            141.865,
+            109.655
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "11": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 116.653,
+          "median": 138.636,
+          "p95": 138.636,
+          "max": 138.636,
+          "samples": [
+            138.636,
+            116.653
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "12": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 133.768,
+          "median": 149.08,
+          "p95": 149.08,
+          "max": 149.08,
+          "samples": [
+            133.768,
+            149.08
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "13": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 105.776,
+          "median": 120.38,
+          "p95": 120.38,
+          "max": 120.38,
+          "samples": [
+            120.38,
+            105.776
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "14": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 100.658,
+          "median": 111.38,
+          "p95": 111.38,
+          "max": 111.38,
+          "samples": [
+            111.38,
+            100.658
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "15": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 92.606,
+          "median": 98.704,
+          "p95": 98.704,
+          "max": 98.704,
+          "samples": [
+            98.704,
+            92.606
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "16": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 102.152,
+          "median": 105.596,
+          "p95": 105.596,
+          "max": 105.596,
+          "samples": [
+            102.152,
+            105.596
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "17": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 88.127,
+          "median": 98.866,
+          "p95": 98.866,
+          "max": 98.866,
+          "samples": [
+            98.866,
+            88.127
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "18": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 91.97,
+          "median": 124.856,
+          "p95": 124.856,
+          "max": 124.856,
+          "samples": [
+            124.856,
+            91.97
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "19": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 86.534,
+          "median": 93.713,
+          "p95": 93.713,
+          "max": 93.713,
+          "samples": [
+            93.713,
+            86.534
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      },
+      "20": {
+        "n": 2,
+        "ms": {
+          "n": 2,
+          "min": 87.119,
+          "median": 96.854,
+          "p95": 96.854,
+          "max": 96.854,
+          "samples": [
+            96.854,
+            87.119
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 2.0,
+          "median": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "samples": [
+            2.0,
+            2.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 2942.0,
+          "median": 2942.0,
+          "p95": 2942.0,
+          "max": 2942.0,
+          "samples": [
+            2942.0,
+            2942.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 191.0,
+          "median": 191.0,
+          "p95": 191.0,
+          "max": 191.0,
+          "samples": [
+            191.0,
+            191.0
+          ]
+        },
+        "hostDelta": {
+          "plugins.versions": 2,
+          "versions.entries": 100,
+          "account.status": 2,
+          "account.catalog": 2,
+          "marketPage.write": 2
+        }
+      }
+    },
+    "filterSummary": {
+      "ms": {
+        "n": 2,
+        "min": 31.701,
+        "median": 77.863,
+        "p95": 77.863,
+        "max": 77.863,
+        "samples": [
+          77.863,
+          31.701
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 3.0,
+        "median": 3.0,
+        "p95": 3.0,
+        "max": 3.0,
+        "samples": [
+          3.0,
+          3.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 768.0,
+        "median": 768.0,
+        "p95": 768.0,
+        "max": 768.0,
+        "samples": [
+          768.0,
+          768.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 329.0,
+        "median": 329.0,
+        "p95": 329.0,
+        "max": 329.0,
+        "samples": [
+          329.0,
+          329.0
+        ]
+      }
+    },
+    "filterClearSummary": {
+      "ms": {
+        "n": 2,
+        "min": 24.39,
+        "median": 34.503,
+        "p95": 34.503,
+        "max": 34.503,
+        "samples": [
+          34.503,
+          24.39
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 3.0,
+        "median": 3.0,
+        "p95": 3.0,
+        "max": 3.0,
+        "samples": [
+          3.0,
+          3.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 751.0,
+        "median": 751.0,
+        "p95": 751.0,
+        "max": 751.0,
+        "samples": [
+          751.0,
+          751.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 298.0,
+        "median": 298.0,
+        "p95": 298.0,
+        "max": 298.0,
+        "samples": [
+          298.0,
+          298.0
+        ]
+      }
+    },
+    "tagSummary": {
+      "ms": {
+        "n": 2,
+        "min": 37.273,
+        "median": 48.915,
+        "p95": 48.915,
+        "max": 48.915,
+        "samples": [
+          48.915,
+          37.273
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 7.0,
+        "median": 7.0,
+        "p95": 7.0,
+        "max": 7.0,
+        "samples": [
+          7.0,
+          7.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 740.0,
+        "median": 740.0,
+        "p95": 740.0,
+        "max": 740.0,
+        "samples": [
+          740.0,
+          740.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 631.0,
+        "median": 631.0,
+        "p95": 631.0,
+        "max": 631.0,
+        "samples": [
+          631.0,
+          631.0
+        ]
+      }
+    },
+    "resetTagSummary": {
+      "ms": {
+        "n": 2,
+        "min": 34.997,
+        "median": 55.952,
+        "p95": 55.952,
+        "max": 55.952,
+        "samples": [
+          55.952,
+          34.997
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 741.0,
+        "median": 741.0,
+        "p95": 741.0,
+        "max": 741.0,
+        "samples": [
+          741.0,
+          741.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 630.0,
+        "median": 630.0,
+        "p95": 630.0,
+        "max": 630.0,
+        "samples": [
+          630.0,
+          630.0
+        ]
+      }
+    },
+    "tabsSummary": {
+      "Skills": {
+        "ms": {
+          "n": 2,
+          "min": 59.191,
+          "median": 121.126,
+          "p95": 121.126,
+          "max": 121.126,
+          "samples": [
+            121.126,
+            59.191
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 1015.0,
+          "median": 1015.0,
+          "p95": 1015.0,
+          "max": 1015.0,
+          "samples": [
+            1015.0,
+            1015.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 1498.0,
+          "median": 1498.0,
+          "p95": 1498.0,
+          "max": 1498.0,
+          "samples": [
+            1498.0,
+            1498.0
+          ]
+        },
+        "cards": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        },
+        "listTiles": {
+          "n": 2,
+          "min": 9.0,
+          "median": 9.0,
+          "p95": 9.0,
+          "max": 9.0,
+          "samples": [
+            9.0,
+            9.0
+          ]
+        }
+      },
+      "连接器": {
+        "ms": {
+          "n": 2,
+          "min": 31.836,
+          "median": 59.098,
+          "p95": 59.098,
+          "max": 59.098,
+          "samples": [
+            59.098,
+            31.836
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 576.0,
+          "median": 576.0,
+          "p95": 576.0,
+          "max": 576.0,
+          "samples": [
+            576.0,
+            576.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 1379.0,
+          "median": 1379.0,
+          "p95": 1379.0,
+          "max": 1379.0,
+          "samples": [
+            1379.0,
+            1379.0
+          ]
+        },
+        "cards": {
+          "n": 2,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "max": 0.0,
+          "samples": [
+            0.0,
+            0.0
+          ]
+        },
+        "listTiles": {
+          "n": 2,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "max": 0.0,
+          "samples": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "已安装": {
+        "ms": {
+          "n": 2,
+          "min": 38.021,
+          "median": 63.856,
+          "p95": 63.856,
+          "max": 63.856,
+          "samples": [
+            63.856,
+            38.021
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 669.0,
+          "median": 669.0,
+          "p95": 669.0,
+          "max": 669.0,
+          "samples": [
+            669.0,
+            669.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 1440.0,
+          "median": 1440.0,
+          "p95": 1440.0,
+          "max": 1440.0,
+          "samples": [
+            1440.0,
+            1440.0
+          ]
+        },
+        "cards": {
+          "n": 2,
+          "min": 1.0,
+          "median": 1.0,
+          "p95": 1.0,
+          "max": 1.0,
+          "samples": [
+            1.0,
+            1.0
+          ]
+        },
+        "listTiles": {
+          "n": 2,
+          "min": 4.0,
+          "median": 4.0,
+          "p95": 4.0,
+          "max": 4.0,
+          "samples": [
+            4.0,
+            4.0
+          ]
+        }
+      },
+      "发现": {
+        "ms": {
+          "n": 2,
+          "min": 44.55,
+          "median": 70.339,
+          "p95": 70.339,
+          "max": 70.339,
+          "samples": [
+            70.339,
+            44.55
+          ]
+        },
+        "frames": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        },
+        "builds": {
+          "n": 2,
+          "min": 1085.0,
+          "median": 1085.0,
+          "p95": 1085.0,
+          "max": 1085.0,
+          "samples": [
+            1085.0,
+            1085.0
+          ]
+        },
+        "paints": {
+          "n": 2,
+          "min": 1426.0,
+          "median": 1426.0,
+          "p95": 1426.0,
+          "max": 1426.0,
+          "samples": [
+            1426.0,
+            1426.0
+          ]
+        },
+        "cards": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        },
+        "listTiles": {
+          "n": 2,
+          "min": 8.0,
+          "median": 8.0,
+          "p95": 8.0,
+          "max": 8.0,
+          "samples": [
+            8.0,
+            8.0
+          ]
+        }
+      }
+    },
+    "tabsHostDeltaTotals": {
+      "Skills": {
+        "plugins.skills": 2,
+        "skills.items": 2002
+      },
+      "连接器": {
+        "bunnyMcp.list": 2,
+        "plugins.mcpSources": 2
+      },
+      "已安装": {
+        "plugins.list": 2,
+        "list.rows": 40
+      },
+      "发现": {}
+    },
+    "backSummary": {
+      "ms": {
+        "n": 2,
+        "min": 13.757,
+        "median": 21.295,
+        "p95": 21.295,
+        "max": 21.295,
+        "samples": [
+          21.295,
+          13.757
+        ]
+      },
+      "frames": {
+        "n": 2,
+        "min": 6.0,
+        "median": 6.0,
+        "p95": 6.0,
+        "max": 6.0,
+        "samples": [
+          6.0,
+          6.0
+        ]
+      },
+      "builds": {
+        "n": 2,
+        "min": 264.0,
+        "median": 264.0,
+        "p95": 264.0,
+        "max": 264.0,
+        "samples": [
+          264.0,
+          264.0
+        ]
+      },
+      "paints": {
+        "n": 2,
+        "min": 96.0,
+        "median": 96.0,
+        "p95": 96.0,
+        "max": 96.0,
+        "samples": [
+          96.0,
+          96.0
+        ]
+      }
+    },
+    "checks": [
+      {
+        "run": 0,
+        "loadedCards": 7,
+        "offsetAtLoad": 120698.0,
+        "filterCards": 6,
+        "filterMatchVisible": true,
+        "tagCards": 6,
+        "tagHasZero": true,
+        "tagHasOne": false,
+        "offsetBeforeTabs": 600.0,
+        "offsetAfterTabs": 600.0,
+        "cardsAfterTabs": 8,
+        "tabsCards": {
+          "Skills": 8,
+          "连接器": 0,
+          "已安装": 1,
+          "发现": 8
+        },
+        "tabsListTiles": {
+          "Skills": 9,
+          "连接器": 0,
+          "已安装": 4,
+          "发现": 8
+        },
+        "filterHostDelta": {},
+        "tagHostDelta": {},
+        "backHostDelta": {}
+      },
+      {
+        "run": 1,
+        "loadedCards": 7,
+        "offsetAtLoad": 120698.0,
+        "filterCards": 6,
+        "filterMatchVisible": true,
+        "tagCards": 6,
+        "tagHasZero": true,
+        "tagHasOne": false,
+        "offsetBeforeTabs": 600.0,
+        "offsetAfterTabs": 600.0,
+        "cardsAfterTabs": 8,
+        "tabsCards": {
+          "Skills": 8,
+          "连接器": 0,
+          "已安装": 1,
+          "发现": 8
+        },
+        "tabsListTiles": {
+          "Skills": 9,
+          "连接器": 0,
+          "已安装": 4,
+          "发现": 8
+        },
+        "filterHostDelta": {},
+        "tagHostDelta": {},
+        "backHostDelta": {}
+      }
+    ],
+    "rawRuns": [
+      {
+        "run": 0,
+        "open": {
+          "ms": 78.571,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 31.349,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "pages": [
+          {
+            "page": 2,
+            "ms": 197.149,
+            "frames": 2,
+            "builds": 2524,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 3,
+            "ms": 179.319,
+            "frames": 2,
+            "builds": 3167,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 4,
+            "ms": 159.824,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 5,
+            "ms": 163.558,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 6,
+            "ms": 141.783,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 7,
+            "ms": 131.503,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 8,
+            "ms": 131.218,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 9,
+            "ms": 150.699,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 10,
+            "ms": 141.865,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 11,
+            "ms": 138.636,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 12,
+            "ms": 133.768,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 13,
+            "ms": 120.38,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 14,
+            "ms": 111.38,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 15,
+            "ms": 98.704,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 16,
+            "ms": 102.152,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 17,
+            "ms": 98.866,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 18,
+            "ms": 124.856,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 19,
+            "ms": 93.713,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 20,
+            "ms": 96.854,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          }
+        ],
+        "loadedCards": 7,
+        "offsetAtLoad": 120698.0,
+        "filter": {
+          "ms": 77.863,
+          "frames": 3,
+          "builds": 768,
+          "paints": 329,
+          "hostDelta": {}
+        },
+        "filterCards": 6,
+        "filterMatchVisible": true,
+        "filterClear": {
+          "ms": 34.503,
+          "frames": 3,
+          "builds": 751,
+          "paints": 298,
+          "hostDelta": {}
+        },
+        "tag": {
+          "ms": 48.915,
+          "frames": 7,
+          "builds": 740,
+          "paints": 631,
+          "hostDelta": {}
+        },
+        "tagCards": 6,
+        "tagHasZero": true,
+        "tagHasOne": false,
+        "resetTag": {
+          "ms": 55.952,
+          "frames": 8,
+          "builds": 741,
+          "paints": 630,
+          "hostDelta": {}
+        },
+        "offsetBeforeTabs": 600.0,
+        "tabs": {
+          "Skills": {
+            "ms": 121.126,
+            "frames": 8,
+            "builds": 1015,
+            "paints": 1498,
+            "hostDelta": {
+              "plugins.skills": 1,
+              "skills.items": 1001
+            },
+            "cards": 8,
+            "listTiles": 9
+          },
+          "连接器": {
+            "ms": 59.098,
+            "frames": 8,
+            "builds": 576,
+            "paints": 1379,
+            "hostDelta": {
+              "bunnyMcp.list": 1,
+              "plugins.mcpSources": 1
+            },
+            "cards": 0,
+            "listTiles": 0
+          },
+          "已安装": {
+            "ms": 63.856,
+            "frames": 8,
+            "builds": 669,
+            "paints": 1440,
+            "hostDelta": {
+              "plugins.list": 1,
+              "list.rows": 20
+            },
+            "cards": 1,
+            "listTiles": 4
+          },
+          "发现": {
+            "ms": 70.339,
+            "frames": 8,
+            "builds": 1085,
+            "paints": 1426,
+            "hostDelta": {},
+            "cards": 8,
+            "listTiles": 8
+          }
+        },
+        "offsetAfterTabs": 600.0,
+        "cardsAfterTabs": 8,
+        "back": {
+          "ms": 21.295,
+          "frames": 6,
+          "builds": 264,
+          "paints": 96,
+          "hostDelta": {}
+        }
+      },
+      {
+        "run": 1,
+        "open": {
+          "ms": 76.415,
+          "frames": 7,
+          "builds": 1307,
+          "paints": 559,
+          "hostDelta": {
+            "marketPage.read": 1,
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20
+          }
+        },
+        "live": {
+          "ms": 30.483,
+          "frames": 2,
+          "builds": 727,
+          "paints": 119,
+          "hostDelta": {
+            "plugins.versions": 1,
+            "versions.entries": 50,
+            "account.status": 1,
+            "plugins.list": 1,
+            "list.rows": 20,
+            "account.catalog": 1,
+            "marketPage.write": 1
+          }
+        },
+        "pages": [
+          {
+            "page": 2,
+            "ms": 115.284,
+            "frames": 2,
+            "builds": 2524,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 3,
+            "ms": 183.116,
+            "frames": 2,
+            "builds": 3167,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 4,
+            "ms": 130.439,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 5,
+            "ms": 115.914,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 6,
+            "ms": 131.864,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 7,
+            "ms": 111.235,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 8,
+            "ms": 110.09,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 9,
+            "ms": 111.439,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 10,
+            "ms": 109.655,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 11,
+            "ms": 116.653,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 12,
+            "ms": 149.08,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 13,
+            "ms": 105.776,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 14,
+            "ms": 100.658,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 15,
+            "ms": 92.606,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 16,
+            "ms": 105.596,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 17,
+            "ms": 88.127,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 18,
+            "ms": 91.97,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 19,
+            "ms": 86.534,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          },
+          {
+            "page": 20,
+            "ms": 87.119,
+            "frames": 2,
+            "builds": 2942,
+            "paints": 191,
+            "hostDelta": {
+              "plugins.versions": 1,
+              "versions.entries": 50,
+              "account.status": 1,
+              "account.catalog": 1,
+              "marketPage.write": 1
+            },
+            "cards": 7
+          }
+        ],
+        "loadedCards": 7,
+        "offsetAtLoad": 120698.0,
+        "filter": {
+          "ms": 31.701,
+          "frames": 3,
+          "builds": 768,
+          "paints": 329,
+          "hostDelta": {}
+        },
+        "filterCards": 6,
+        "filterMatchVisible": true,
+        "filterClear": {
+          "ms": 24.39,
+          "frames": 3,
+          "builds": 751,
+          "paints": 298,
+          "hostDelta": {}
+        },
+        "tag": {
+          "ms": 37.273,
+          "frames": 7,
+          "builds": 740,
+          "paints": 631,
+          "hostDelta": {}
+        },
+        "tagCards": 6,
+        "tagHasZero": true,
+        "tagHasOne": false,
+        "resetTag": {
+          "ms": 34.997,
+          "frames": 8,
+          "builds": 741,
+          "paints": 630,
+          "hostDelta": {}
+        },
+        "offsetBeforeTabs": 600.0,
+        "tabs": {
+          "Skills": {
+            "ms": 59.191,
+            "frames": 8,
+            "builds": 1015,
+            "paints": 1498,
+            "hostDelta": {
+              "plugins.skills": 1,
+              "skills.items": 1001
+            },
+            "cards": 8,
+            "listTiles": 9
+          },
+          "连接器": {
+            "ms": 31.836,
+            "frames": 8,
+            "builds": 576,
+            "paints": 1379,
+            "hostDelta": {
+              "bunnyMcp.list": 1,
+              "plugins.mcpSources": 1
+            },
+            "cards": 0,
+            "listTiles": 0
+          },
+          "已安装": {
+            "ms": 38.021,
+            "frames": 8,
+            "builds": 669,
+            "paints": 1440,
+            "hostDelta": {
+              "plugins.list": 1,
+              "list.rows": 20
+            },
+            "cards": 1,
+            "listTiles": 4
+          },
+          "发现": {
+            "ms": 44.55,
+            "frames": 8,
+            "builds": 1085,
+            "paints": 1426,
+            "hostDelta": {},
+            "cards": 8,
+            "listTiles": 8
+          }
+        },
+        "offsetAfterTabs": 600.0,
+        "cardsAfterTabs": 8,
+        "back": {
+          "ms": 13.757,
+          "frames": 6,
+          "builds": 264,
+          "paints": 96,
+          "hostDelta": {}
+        }
+      }
+    ]
+  },
+  "skills_fallback": {
+    "variant": "direct BunnyMarketPage without injected skills",
+    "rounds": [
+      {
+        "ms": 44.003,
+        "frames": 8,
+        "builds": 775,
+        "paints": 908,
+        "hostDelta": {
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "listTiles": 11,
+        "skillTexts": 11,
+        "hasLast": false
+      },
+      {
+        "ms": 35.665,
+        "frames": 8,
+        "builds": 775,
+        "paints": 908,
+        "hostDelta": {
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "listTiles": 11,
+        "skillTexts": 11,
+        "hasLast": false
+      },
+      {
+        "ms": 32.721,
+        "frames": 8,
+        "builds": 775,
+        "paints": 908,
+        "hostDelta": {
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "listTiles": 11,
+        "skillTexts": 11,
+        "hasLast": false
+      },
+      {
+        "ms": 30.214,
+        "frames": 8,
+        "builds": 775,
+        "paints": 908,
+        "hostDelta": {
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "listTiles": 11,
+        "skillTexts": 11,
+        "hasLast": false
+      },
+      {
+        "ms": 38.417,
+        "frames": 8,
+        "builds": 775,
+        "paints": 908,
+        "hostDelta": {
+          "plugins.list": 1,
+          "list.rows": 20
+        },
+        "listTiles": 11,
+        "skillTexts": 11,
+        "hasLast": false
+      }
+    ],
+    "summary": {
+      "ms": {
+        "n": 5,
+        "min": 30.214,
+        "median": 35.665,
+        "p95": 44.003,
+        "max": 44.003,
+        "samples": [
+          44.003,
+          35.665,
+          32.721,
+          30.214,
+          38.417
+        ]
+      },
+      "frames": {
+        "n": 5,
+        "min": 8.0,
+        "median": 8.0,
+        "p95": 8.0,
+        "max": 8.0,
+        "samples": [
+          8.0,
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ]
+      },
+      "builds": {
+        "n": 5,
+        "min": 775.0,
+        "median": 775.0,
+        "p95": 775.0,
+        "max": 775.0,
+        "samples": [
+          775.0,
+          775.0,
+          775.0,
+          775.0,
+          775.0
+        ]
+      },
+      "paints": {
+        "n": 5,
+        "min": 908.0,
+        "median": 908.0,
+        "p95": 908.0,
+        "max": 908.0,
+        "samples": [
+          908.0,
+          908.0,
+          908.0,
+          908.0,
+          908.0
+        ]
+      },
+      "listTiles": {
+        "n": 5,
+        "min": 11.0,
+        "median": 11.0,
+        "p95": 11.0,
+        "max": 11.0,
+        "samples": [
+          11.0,
+          11.0,
+          11.0,
+          11.0,
+          11.0
+        ]
+      },
+      "skillTexts": {
+        "n": 5,
+        "min": 11.0,
+        "median": 11.0,
+        "p95": 11.0,
+        "max": 11.0,
+        "samples": [
+          11.0,
+          11.0,
+          11.0,
+          11.0,
+          11.0
+        ]
+      }
+    },
+    "listTiles": [
+      11,
+      11,
+      11,
+      11,
+      11
+    ],
+    "hasLast": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "idle_60s": {
+    "variant": "production mobileMarket localFirst after all pages loaded",
+    "loadedCards": 7,
+    "virtual": {
+      "ms": 23.476,
+      "frames": 0,
+      "builds": 0,
+      "paints": 0,
+      "hostDelta": {},
+      "hasScheduledFrame": false,
+      "transientCallbacksBefore": 0,
+      "transientCallbacksAfter": 0,
+      "timers": {
+        "created": 0,
+        "cancelled": 0,
+        "fired": 0,
+        "active": 0,
+        "labels": []
+      },
+      "framesTotal": 0,
+      "frameEvents": [],
+      "rebuiltTypes": {}
+    },
+    "real": {
+      "wallMs": 60002.986,
+      "before": {
+        "cpu": 21.265625,
+        "rss": 782708736,
+        "priv": 711950336,
+        "handles": 225,
+        "sysLoad": 45
+      },
+      "after": {
+        "cpu": 21.28125,
+        "rss": 782520320,
+        "priv": 708685824,
+        "handles": 223,
+        "sysLoad": 53
+      },
+      "cpuDeltaSec": 0.016,
+      "rssDelta": -188416,
+      "handlesDelta": -2,
+      "hostDelta": {}
+    }
+  },
+  "projection_probe": {
+    "variant": "ProbeAdmin 1000 synthetic rows in one synthetic page (projection evidence only)",
+    "totalRows": 1000,
+    "catalogCalls": 1,
+    "listCalls": 1,
+    "initialCards": 8,
+    "initialRowReads": 6066,
+    "initialRowReadsByKey": {
+      "action": 1011,
+      "name": 2000,
+      "title": 1011,
+      "description": 1011,
+      "author": 1000,
+      "capabilityLabels": 22,
+      "compatibility": 11
+    },
+    "tabs": {
+      "Skills": {
+        "ms": 18.877,
+        "frames": 8,
+        "builds": 264,
+        "paints": 704,
+        "rowReads": 4000,
+        "rowReadsByKey": {
+          "title": 1000,
+          "name": 1000,
+          "description": 1000,
+          "author": 1000
+        },
+        "cards": 0
+      },
+      "连接器": {
+        "ms": 15.253,
+        "frames": 8,
+        "builds": 263,
+        "paints": 704,
+        "rowReads": 4000,
+        "rowReadsByKey": {
+          "title": 1000,
+          "name": 1000,
+          "description": 1000,
+          "author": 1000
+        },
+        "cards": 0
+      },
+      "已安装": {
+        "ms": 21.828,
+        "frames": 8,
+        "builds": 466,
+        "paints": 924,
+        "rowReads": 4000,
+        "rowReadsByKey": {
+          "title": 1000,
+          "name": 1000,
+          "description": 1000,
+          "author": 1000
+        },
+        "cards": 0
+      },
+      "发现": {
+        "ms": 37.31,
+        "frames": 8,
+        "builds": 879,
+        "paints": 1076,
+        "rowReads": 4066,
+        "rowReadsByKey": {
+          "title": 1011,
+          "name": 1000,
+          "description": 1011,
+          "author": 1000,
+          "action": 11,
+          "capabilityLabels": 22,
+          "compatibility": 11
+        },
+        "cards": 8
+      }
+    },
+    "filter1": {
+      "ms": 22.954,
+      "frames": 3,
+      "builds": 805,
+      "paints": 379,
+      "rowReads": 4066,
+      "rowReadsByKey": {
+        "title": 1011,
+        "name": 1000,
+        "description": 1011,
+        "author": 1000,
+        "action": 11,
+        "capabilityLabels": 22,
+        "compatibility": 11
+      },
+      "cards": 8
+    },
+    "filter2": {
+      "ms": 18.342,
+      "frames": 2,
+      "builds": 359,
+      "paints": 165,
+      "rowReads": 4006,
+      "rowReadsByKey": {
+        "title": 1001,
+        "name": 1000,
+        "description": 1001,
+        "author": 1000,
+        "action": 1,
+        "capabilityLabels": 2,
+        "compatibility": 1
+      },
+      "cards": 1
+    },
+    "tabsCachedWithFilter": {
+      "ms": 24.127,
+      "frames": 8,
+      "builds": 333,
+      "paints": 400,
+      "rowReads": 4006,
+      "rowReadsByKey": {
+        "title": 1001,
+        "name": 1000,
+        "description": 1001,
+        "author": 1000,
+        "action": 1,
+        "capabilityLabels": 2,
+        "compatibility": 1
+      },
+      "cards": 1
+    }
+  },
+  "finishedAt": "2026-12-28T14:42:32.567304Z"
+}
