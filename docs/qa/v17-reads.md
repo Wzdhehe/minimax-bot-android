@@ -54,3 +54,15 @@ dart analyze lib/bunny/bunny_{home,task_detail,v17_reads}.dart test/bots/bunny_{
 | 1、2、4 活跃任务各自 inbox | 15、15、15 | 15、15、15 |
 
 NOT_RUN 真机、系统耗电、实际帧率、服务端工作取消。只中止本机读传输，服务端可能已处理。没有取消接口的旧宿主若永久不结算，72 秒后新探测与旧工作可能共存。账号边界依赖宿主提供的 scope 与页面生命周期，未知账号变化不能由客户端推断。未改操作授权或 UI。交接前再次检查 qa/v17-sync 未列出，BLOCKED 对照该分支原始夹具，自建复现独立验证。
+
+## CHECKPOINT 5 · 交接验证
+
+b8e0ce12effe6f9d379ec9b5b82573876b420016 复测 PASS 65、FAIL 0，用时 3:43，含上述 12 项。performance 的 idle600、resume10、covered60、slow、open30、parallel 和 active 计数与基线逐行比较无差异。复用前面的 flags。
+
+```bash
+flutter --no-version-check test "${flags[@]}" test/bots/bunny_{v17_reads,v17_http,v16_main,v16_combined,local_files,v15_work,performance}_test.dart
+```
+
+分析三个产品文件和两个专项测试，6 个 info 均为公开方法暴露私有类型别名，其他文件无报告。4e8715a48b60cd504f84c5425f07192bee2899db 只公开 BunnyReadData 别名及格式化，未改运行逻辑。单文件 dart analyze lib/bunny/bunny_v17_reads.dart 无问题。
+
+最后产品提交 4e8715a 复跑两个专项 PASS 12、FAIL 0，用时 0:40。慢头峰值 1，第二读结束 11169 ms，断线换端口下一读 36 ms，重复写 0。后续仅追加本记录。
