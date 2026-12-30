@@ -15,6 +15,8 @@ import 'bunny_tasks.dart';
 // This is the only retryable response. Native issued no grant.
 class BunnyBrowserOccupied implements Exception {}
 
+typedef BrowserReadyTurn = ({Object epoch, String? task, String? request});
+
 class BunnyBrowser {
   static const mainOwner = 'bunny_main';
   static const channel = MethodChannel('minimax/bot-settings');
@@ -22,6 +24,27 @@ class BunnyBrowser {
   static final state = ValueNotifier<Map?>(null);
   // Also observable when there is no page yet. Never retain URLs in queue events.
   static final queue = ValueNotifier<Map?>(null);
+
+  // Ignore revision and page progress. Readiness is a hint to reconsider
+  // pending work, never a substitute for native lease or permission checks.
+  static BrowserReadyTurn? get readyTurn {
+    final event = queue.value;
+    final epoch = event?['accountEpoch'];
+    final id = event?['nextRequest'];
+    final waiting = event?['waiting'];
+    if (epoch == null || waiting is! List ||
+        event?['task'] != null || event?['phase'] == 'paused' || event?['manual'] == true) {
+      return null;
+    }
+    if (id == null && waiting.isEmpty) return (epoch: epoch, task: null, request: null);
+    if (id is! String || id.isEmpty) return null;
+    for (final item in waiting.whereType<Map>()) {
+      final task = item['task'];
+      if (item['request'] == id && task is String && task.isNotEmpty) return (epoch: epoch, task: task, request: id);
+    }
+    return null;
+  }
+
   static bool _started = false;
   static int _revision = -1;
   // Retain only a bounded in-memory host summary, never URLs or page text.

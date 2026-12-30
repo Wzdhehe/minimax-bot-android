@@ -59,6 +59,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 part 'bunny_preferences.dart';
 part 'bunny_foreground.dart';
+part 'bunny_inbox_view.dart';
 part 'bunny_chat_rows.dart';
 part 'bunny_main_steering.dart';
 
@@ -431,6 +432,16 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if(mounted)setState(()=>data?['widgetsEnabled']=enabled);
   }
   final draft = TextEditingController();
+  final _draftText = ValueNotifier('');
+  final _draftReady = ValueNotifier(false);
+
+  void _draftChanged() {
+    final text = draft.text;
+    if (text == _draftText.value) return; // Selection and composing range only.
+    _draftText.value = text;
+    _draftReady.value = text.trim().isNotEmpty;
+  }
+
   final _draftFocus = FocusNode();
   final _pickerKey = GlobalKey<ComposerPickerState>();
   int _segment = 0;
@@ -889,6 +900,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final _phonePrompts = BunnyPhonePrompts();
   bool _taskInboxFetching = false;
   List<BunnyTaskInboxEntry> _taskRequests = const [];
+  List<Object> _requestViews = const [];
   final Set<String> _handledTaskRequests = {};
   String? _taskReportBaseline;
   Map<String, dynamic>? _lastPayload;
@@ -913,6 +925,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    draft.addListener(_draftChanged);
     if (widget.taskChat != null) {
       data = widget.taskChat!.catalog;
       _refreshSettings();
@@ -925,6 +938,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _manualBrowser = BunnyBrowser.state.value?['manual'] == true;
     BunnyBrowser.watch();
     BunnyBrowser.state.addListener(_browserChanged);
+    _readyBrowser = BunnyBrowser.readyTurn;
+    BunnyBrowser.queue.addListener(_browserQueueChanged);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _backgrounded = lifecycle == AppLifecycleState.hidden || lifecycle == AppLifecycleState.paused;
     if (Platform.isAndroid || widget.notifications != null) unawaited(_listenNotices());
@@ -974,6 +989,25 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
   }
 
+  BrowserReadyTurn? _readyBrowser;
+
+  void _browserQueueChanged() {
+    final turn = BunnyBrowser.readyTurn;
+    final previous = _readyBrowser;
+    if (turn == previous) return;
+    _readyBrowser = turn;
+    // Owner release already triggers _browserChanged. A free-to-free
+    // transition only notifies the queue, e.g. when a waiter cancels.
+    if (turn == null || BunnyBrowser.state.value != null) return;
+    if (previous != null && previous.epoch != turn.epoch) return;
+    if ((turn.request == null && previous?.request != null) ||
+        turn.task == BunnyBrowser.mainOwner ||
+        _taskRequests.any((e) =>
+            e.request.sessionId == turn.task && e.request.requestId == turn.request)) {
+      _dispatchPending();
+    }
+  }
+
   String? _browserTask;
   void _browserChanged() {
     bunnyLog.browser(BunnyBrowser.state.value);
@@ -996,6 +1030,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   void dispose() {
     bunnyLog.performance.signal(this,null);
     if (widget.taskChat == null) bunnyLog.unwatchFrames();
+    BunnyBrowser.queue.removeListener(_browserQueueChanged);
     BunnyBrowser.state.removeListener(_browserChanged);
     WidgetsBinding.instance.removeObserver(this);
     _noticeTaps?.cancel();
@@ -1018,6 +1053,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     if (widget.taskChat == null || widget.client == null) client.close();
     _draftFocus.dispose();
+    draft.removeListener(_draftChanged);
+    _draftText.dispose();
+    _draftReady.dispose();
     draft.dispose();
     _mountedRows.clear();
     _rowCache.clear();
@@ -1506,10 +1544,13 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           if (!known.contains(entry.request.requestId)) _arrivals.mark('__task_request__${entry.request.requestId}');
         }
       }
-      // Pending cards use build for time-sensitive prompts. Skip only empty -> empty.
-      if (requests.isNotEmpty || _taskRequests.isNotEmpty) {
-        setState(() => _taskRequests = requests);
-      }
+      // Refresh action data even when the rendered projection is identical.
+      // Queue and card own their one-shot deadline timers.
+      final views = requests.map(_entryView).toList(growable: false);
+      final redraw = !_sameViews(_requestViews, views);
+      _taskRequests = requests;
+      _requestViews = views;
+      if (redraw) setState(() {});
       _dispatchPending();
       if (baseline == null) {
         _taskReportBaseline = signature;
@@ -1533,6 +1574,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (!_taskRequests.any((entry) => entry.request.requestId == requestId)) return;
     setState(() {
       _taskRequests = _taskRequests.where((entry) => entry.request.requestId != requestId).toList(growable: false);
+      _requestViews = _taskRequests.map(_entryView).toList(growable: false);
     });
   }
 
@@ -3807,12 +3849,12 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                     icon: Icon(bunnyPermissionIcon(mode), size: 17),
                     label: Text(bunnyPermissionShort(context, mode), maxLines:1, overflow:TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
                   ))),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: draft,
+                  ValueListenableBuilder<String>(
+                    valueListenable: _draftText,
                     builder: (_, value, _) {
-                      if (value.text.isEmpty) return const SizedBox.shrink();
+                      if (value.isEmpty) return const SizedBox.shrink();
                       final painter = TextPainter(
-                        text: TextSpan(text: value.text, style: style),
+                        text: TextSpan(text: value, style: style),
                         textDirection: Directionality.of(context),
                         textScaler: MediaQuery.textScalerOf(context),
                         maxLines: maxLines == 1 ? 1 : 2,
@@ -3849,8 +3891,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       icon: const Icon(Icons.stop_rounded),
                     )
                   else
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: draft,
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _draftReady,
                       builder: (context, value, _) => IconButton.filled(
                         key: widget.taskChat == null ? const Key('bunny.send') : const Key('bunny.task.append.send'),
                         tooltip: label('发送', 'Send'),
@@ -3860,7 +3902,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           disabledBackgroundColor: Color(theme.brightness == Brightness.dark ? 0xFF2C2C2E : 0xFFD9D9DE),
                           disabledForegroundColor: Color(theme.brightness == Brightness.dark ? 0xFFA1A1A6 : 0xFF6B6B70),
                         ),
-                        onPressed: !ready || sending || waiting || uploading || transcribing || value.text.trim().isEmpty
+                        onPressed: !ready || sending || waiting || uploading || transcribing || !value
                             ? null
                             : _sendComposer,
                         icon: sending
@@ -3901,7 +3943,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               child: Text(approvalPreview(entry.task.displayTitle(zh), zh: zh), maxLines: 1, overflow: TextOverflow.ellipsis),
             )
           else BunnyTaskRequestCard(
-            key: ValueKey('bunny.task.inbox.${entry.task.sessionId}.${request.requestId}.${request.status}'),
+            key: _ActionKey(request),
             request: request,
             interactive: true,
             pending: true,
@@ -4075,7 +4117,11 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         }
       }
       for (final entry in _taskRequests) {
-        include(entry.request);
+        // Versioned worker grants use foreground dispatch even when folded.
+        // Older hosts still rely on mounting the dispatch widget.
+        if (!liveBrowser || entry.request.version == null || entry.request.sessionId == browserTask) {
+          include(entry.request);
+        }
       }
     }
     final pendingPermissions = <ApprovalEntry>[
@@ -4091,6 +4137,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             id: entry.request.requestId,
             expires: entry.request.kind == 'ask' && entry.request.expiresAtMs == 0 ? 0 : taskDeadline(entry.request),
             child: BunnyTaskRequestCard(
+              key: _ActionKey(entry.request),
               panel: true, interactive: true, pending: true, request: entry.request,
               taskTitle: entry.task.displayTitle(Localizations.localeOf(context).languageCode == 'zh'),
               onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),
