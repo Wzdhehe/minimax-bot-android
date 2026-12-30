@@ -88,7 +88,7 @@ export function createWorkbench({db, session, invalidate, kick}) {
       if (typeof enabled !== 'boolean') throw Error('bunny_space_invalid');
       setMode.run(Number(enabled));
     }
-    return getMode.get()?.enabled===1;
+    return (getMode.get()?.enabled ?? 1)===1;
   }
   db.exec('CREATE TABLE IF NOT EXISTS bunny_ptc (singleton INTEGER PRIMARY KEY CHECK(singleton=1), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)))');
   const getPtc=db.prepare('SELECT enabled FROM bunny_ptc WHERE singleton=1');

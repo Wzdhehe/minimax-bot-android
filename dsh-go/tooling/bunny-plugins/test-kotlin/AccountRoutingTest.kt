@@ -143,11 +143,11 @@ private fun broker(code:Int,sse:Boolean=false,partial:Boolean=false,model:String
 }
 fun main(){
     val row=subscriptionRow()
-    check(row.models==listOf("MiniMax-M3.1-Flash","MiniMax-M4","ds1214"))
-    val flash=row.modelSettings.single { it.modelId=="ds1214" }
-    check(flash.enabled && !flash.supportsImageInput && !flash.toJson().has("limit"))
-    check(GuestProviderCatalog.encode(listOf(row),row.providerId,"ds1214").contains("ds1214"))
-    broker(2056,model="ds1214")
+    check(row.models==listOf("MiniMax-M3.1-Flash","MiniMax-M4","DeepSeek-Flash"))
+    val flash=row.modelSettings.single { it.modelId=="DeepSeek-Flash" }
+    check(flash.enabled && flash.supportsImageInput && flash.toJson().getJSONArray("effortOptions").getString(0)=="none" && !flash.toJson().has("limit"))
+    check(GuestProviderCatalog.encode(listOf(row),row.providerId,"DeepSeek-Flash").contains("DeepSeek-Flash"))
+    broker(2056,model="DeepSeek-Flash")
     check(BunnyMmx.credentialSource(false,null,false){"mmx-active"}=="mmx-active")
     check(BunnyMmx.credentialSource(false,"mmx-old",true){null}==null)
     check(BunnyMmx.credentialSource(false,"mmx-old",true){"mmx-active"}=="mmx-active")

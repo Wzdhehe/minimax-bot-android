@@ -96,7 +96,7 @@ test('V2-05 Skydive and PTC toggles are independent and persist across restart',
   const session = { listSpaces: async () => [{ id: 's1', name: '空间', goal: '' }] };
   const wb = createWorkbench({ db, session, invalidate: () => {}, kick: async () => {} });
   assert.equal(wb.ptc(), true, 'PTC defaults to on');
-  assert.equal(wb.skydive(), false, 'Skydive defaults to off');
+  assert.equal(wb.skydive(), true, 'Skydive defaults to on');
   assert.equal(wb.skydive(true), true);
   assert.equal(wb.ptc(), true, 'toggling Skydive never changes PTC');
   assert.equal(wb.ptc(false), false);

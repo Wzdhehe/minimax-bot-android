@@ -81,8 +81,8 @@ Map<String, dynamic>? bunnyModelEntry(Map<String, dynamic>? data, Map selection)
 }
 
 String bunnyModelName(Map selection) =>
-    selection['providerId'] == 'bunny-subscription' && selection['modelId'] == 'ds1214'
-        ? 'DeepSeek-Flash'
+    selection['providerId'] == 'bunny-subscription' && selection['modelId'] == 'DeepSeek-Flash'
+        ? 'DeepSeek V4.1 Flash 1214'
         : "${selection['modelId'] ?? ''}";
 
 /// The current model, thinking effort and context window of one role, e.g.

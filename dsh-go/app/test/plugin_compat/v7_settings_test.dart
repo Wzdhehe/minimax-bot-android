@@ -24,8 +24,8 @@ class _MarketPair extends Market {
 void main() {
   for (final role in ['assistant', 'task']) {
     testWidgets('$role alias is scoped and selector returns the original ID', (t) async {
-      const model = {'providerId': 'bunny-subscription', 'modelId': 'ds1214'};
-      expect(bunnyModelName({...model, 'providerId': 'byok'}), 'ds1214');
+      const model = {'providerId': 'bunny-subscription', 'modelId': 'DeepSeek-Flash'};
+      expect(bunnyModelName({...model, 'providerId': 'byok'}), 'DeepSeek-Flash');
       Map? result;
       await t.pumpWidget(
         MaterialApp(
@@ -48,9 +48,9 @@ void main() {
           ),
         ),
       );
-      await t.tap(find.text('DeepSeek-Flash'));
+      await t.tap(find.text('DeepSeek V4.1 Flash 1214'));
       await t.pumpAndSettle();
-      await t.tap(find.text('DeepSeek-Flash'));
+      await t.tap(find.text('DeepSeek V4.1 Flash 1214'));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('bunny.model.confirm')));
       await t.pumpAndSettle();

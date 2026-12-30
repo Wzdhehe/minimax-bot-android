@@ -271,11 +271,14 @@ internal class BunnyFileUploadTarget(val baseUrl: String, private val apiKey: St
     override fun toString() = "BunnyFileUploadTarget(REDACTED)"
 }
 
-internal val subscriptionModels = listOf("MiniMax-M3.1-Flash","MiniMax-M4","ds1214")
+internal val subscriptionModels = listOf("MiniMax-M3.1-Flash","MiniMax-M4","DeepSeek-Flash")
 internal fun subscriptionRow() = GuestProviderRow(
     "bunny-subscription", "MiniMax · 订阅账号", "anthropic-messages", true, subscriptionModels,
     GuestModelSettings.parse(subscriptionModels, subscriptionModels.map {
-        val input = if (it=="ds1214") listOf("text") else listOf("text","image")
-        mapOf("modelId" to it, "enabled" to true,
-            "modalities" to mapOf("input" to input,"output" to listOf("text")))
+        buildMap<String, Any> {
+            put("modelId", it)
+            put("enabled", true)
+            put("modalities", mapOf("input" to listOf("text", "image"), "output" to listOf("text")))
+            if (it == "DeepSeek-Flash") put("effortOptions", listOf("none"))
+        }
     }))

@@ -609,15 +609,15 @@ class _ExecutionToggleState extends State<_ExecutionToggle> {
     return SwitchListTile.adaptive(
       key: Key('bunny.preferences.${widget.op}'),
       secondary: Icon(sky ? Icons.bolt_outlined : Icons.data_object),
-      title: Text(sky ? 'Skydive' : zh ? '程序化工具调用（PTC）' : 'Programmatic tool calling (PTC)'),
+      title: Text(sky ? (zh ? 'Skydive 操控模式' : 'Skydive control mode') : zh ? '程序化工具调用（PTC）' : 'Programmatic tool calling (PTC)'),
       subtitle: failed
           ? TextButton(onPressed: read, child: Text(zh ? '读取失败，点按重试' : 'Could not load. Tap to retry'))
           : Text(sky
-              ? (zh ? '浏览器和手机操控优先合并多步操作，仍需按原规则审批'
-                    : 'Prefer grouped browser and phone steps. Existing approvals still apply.')
+              ? (zh ? '浏览器和手机操控优先连续执行多步操作。关闭后逐步操作，授权规则不变。'
+                    : 'Group browser and phone actions when possible. Turn off for single steps. Permissions stay the same.')
               : (zh ? '允许脚本批量读取已授权的数据。关闭后仍可离线计算。独立于 Skydive。'
                     : 'Let scripts batch authorized reads. Offline calculations remain available when off. Independent of Skydive.')),
-      value: value ?? false,
+      value: value ?? sky,
       onChanged: widget.locked || value == null || failed ? null : write,
     );
   }
