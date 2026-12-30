@@ -85,6 +85,10 @@ class _Lease {
   }
 }
 
+class BunnyReadCooling implements Exception {
+  const BunnyReadCooling();
+}
+
 /// A legacy callback exposes only a Future. Quarantine a timed-out result
 /// until the original settles; never deliver it to a subsequent wake. After
 /// one minute allow a fresh probe even if the host never completes.
@@ -93,7 +97,10 @@ class BunnyReadGate {
 
   Future<_Data> read(Object key, Future<_Data> Function() start) {
     final prior = _pending[key];
-    if (prior != null) return prior.result.future;
+    if (prior != null) {
+      if (prior.result.isCompleted) return Future.error(const BunnyReadCooling());
+      return prior.result.future;
+    }
     final pending = _pending[key] = _Pending();
     void remove() {
       pending.timer.cancel();
@@ -130,3 +137,6 @@ class _Pending {
   final result = Completer<_Data>();
   late Timer timer;
 }
+
+bool bunnyRetryableRead(Object? error) =>
+    error is TimeoutException || error is IOException || error is BunnyReadCooling;

@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'bunny_poll_policy.dart';
+import 'bunny_v17_reads.dart';
 
 import 'bunny_files.dart';
 import 'bunny_execution.dart';
@@ -145,9 +146,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final clock = Stopwatch()..start();
     while (end > 0 && pages.length < 200 && clock.elapsed < const Duration(seconds: 30)) {
       final after = end > 50 ? end - 50 : 0;
-      final response = await widget.call('task', {
+      final response = await _readTask({
         'sessionId': widget.sessionId, 'afterSeq': after, 'limit': end - after,
-      }).timeout(const Duration(seconds: 12));
+      });
       if (!valid() || _olderThrough != start) return;
       final parsed = bunnyParseTaskPage(response, widget.sessionId, after);
       final events = (parsed['events'] as List<BunnyData>).where((e) => e['seq'] <= end).toList();
@@ -211,6 +212,13 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   }
   bool _loading = true;
   bool _loadingMore = false;
+  final _readGate = BunnyReadGate();
+
+  Future<BunnyData> _readTask(BunnyData args) {
+    final key = (widget.client?.readEpoch, bunnyReadKey('task', args));
+    return _readGate.read(key, () => widget.call('task', args));
+  }
+
   bool _polling = false;
   Object? _error;
   Object? _moreError;
@@ -227,7 +235,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
 
   void _resumeReads() {
     if (!mounted || _hidden || _covered || _readingPage) return;
-    if (_reloadDue) {
+    if (_reloadDue || (_task == null && bunnyRetryableRead(_error))) {
       unawaited(_load());
     } else {
       _schedulePoll(immediate: true);
@@ -349,6 +357,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   void dispose() {
     BunnyBrowser.state.removeListener(_browserChanged);
     _generation++;
+    _readGate.reset();
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _clearHighlight?.cancel();
@@ -636,16 +645,16 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       });
     }
     try {
-      var response = await widget.call('task', {
+      var response = await _readTask({
         'sessionId': widget.sessionId,
         if (catchUp) 'afterSeq': _cursor,
-      }).timeout(const Duration(seconds: 12));
+      });
       if (stale()) return;
       var parsed = bunnyParseTaskPage(response, widget.sessionId, 0);
       final latest = (parsed['task'] as BunnyTaskModel).latestSeq;
       final older = parsed['hasMore'] == true && latest > 50 ? latest - 50 : 0;
       if (older > 0 && mounted && generation == _generation) {
-        response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': older}).timeout(const Duration(seconds: 12));
+        response = await _readTask({'sessionId': widget.sessionId, 'afterSeq': older});
         if (stale()) return;
         parsed = bunnyParseTaskPage(response, widget.sessionId, older);
       }
@@ -717,9 +726,9 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final after = end > 50 ? end - 50 : 0;
     setState(() { _loadingMore = true; _moreError = null; });
     try {
-      final response = await widget.call('task', {
+      final response = await _readTask({
         'sessionId': widget.sessionId, 'afterSeq': after, 'limit': end - after,
-      }).timeout(const Duration(seconds: 12));
+      });
       final parsed = bunnyParseTaskPage(response, widget.sessionId, after);
       if (!mounted || generation != _generation) return;
       if (epoch != _visibilityEpoch) return;
@@ -749,7 +758,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
       _moreError = null;
     });
     try {
-      final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor}).timeout(const Duration(seconds: 12));
+      final response = await _readTask({'sessionId': widget.sessionId, 'afterSeq': _cursor});
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       if (!mounted || generation != _generation) return;
       if (epoch != _visibilityEpoch) return;
@@ -791,6 +800,10 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
   void _schedulePoll({bool immediate = false}) {
     _pollTimer?.cancel();
     final task = _task;
+    if (mounted && !_hidden && !_covered && task == null && !_readingPage && bunnyRetryableRead(_error)) {
+      _pollTimer = Timer(const Duration(seconds: 3), _resumeReads);
+      return;
+    }
     if (!mounted || _hidden || _covered || task == null || (!_isActive(task.state) && task.review?['verdict'] != 'checking')) return;
     if (_readingPage || _loadingMore || _polling) {
       _tailDue = _tailDue || immediate;
@@ -813,7 +826,7 @@ class _BunnyTaskDetailPageState extends State<BunnyTaskDetailPage> with WidgetsB
     final epoch = _visibilityEpoch;
     _polling = true;
     try {
-      final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor}).timeout(const Duration(seconds: 12));
+      final response = await _readTask({'sessionId': widget.sessionId, 'afterSeq': _cursor});
       if (!mounted || generation != _generation || epoch != _visibilityEpoch) return;
       final parsed = bunnyParseTaskPage(response, widget.sessionId, _cursor);
       final events = parsed['events'] as List<Map<String, dynamic>>;

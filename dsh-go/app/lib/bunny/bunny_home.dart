@@ -747,6 +747,15 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final _stoppingWorkers=<String>{};
   String? _lastDetailRequest;
   Future<void> _webQueue=Future.value();
+  final _readGate = BunnyReadGate();
+  int _verifiedState = 0;
+
+  Future<BunnyData> _read(String action, [BunnyData? args]) {
+    final scope = _scopeEpoch;
+    final key = (scope, client.readEpoch, _mainSession, action == 'progress' ? _activeId : null, bunnyReadKey(action, args));
+    return _readGate.read(key, () => client.call(action, args));
+  }
+
   bool _progressInFlight = false;
   (int, String?)? _progressDue;
   bool _inboxVisible = true;
@@ -1078,6 +1087,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     pollTimer?.cancel();
     _taskInboxTimer?.cancel();
     generation++;
+    _readGate.reset();
     scroll.removeListener(_onScroll);
     _flash?.cancel();
     _titles.dispose();
@@ -1238,6 +1248,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final changed = ownerChanged || _rotated(page);
     if (changed) {
       _scopeEpoch++;
+      _readGate.reset();
+      client._reads.reset();
+      _progressDue = null;
+      _inboxTrailing = false;
       _mainApprovalEpoch++;
       _grantEpoch++;
       _resetReferences(sessionChanged: true);
@@ -1290,7 +1304,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<BunnyData> _readPage(String cursor, Set<String> visited, bool Function() valid) async {
     for (var attempt = 0; attempt < 2; attempt++) {
-      final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+      final page = await _read('history', {'before': cursor});
       if (!valid() || _differentOwner(page) || _rotated(page)) throw const FormatException();
       final next = page['nextCursor'];
       final ids = <String>{};
@@ -1316,6 +1330,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     pollTimer?.cancel();
     final id = ++generation;
     _readingState = id;
+    final owner = _scopeEpoch;
     _resumeDue = false;
     final epoch = _visibilityEpoch;
     bool discardRead() {
@@ -1342,7 +1357,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         await client.connect();
         if (!mounted || id != generation) return;
       }
-      final state = await client.call('state').timeout(const Duration(seconds: 12));
+      final state = await _read('state');
       if (discardRead()) return;
       if (state['preview'] != true) throw const FormatException();
       final changedScope = _bindOwner(state);
@@ -1436,6 +1451,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           activeId != null &&
           activeId == _activeId &&
           _sameSnapshot(data!, state)) {
+        _verifiedState++;
         data = state;
         busy = false;
         if (active['progress'] is int) _progressCount = active['progress'] as int;
@@ -1473,6 +1489,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final anchorPixels = position?.pixels;
       final anchorMax = position?.maxScrollExtent;
       setState(() {
+        _verifiedState++;
         data = state;
         _widgetDraft.value = active is Map ? active['widgetDraft'] as String? : null;
         _messages = merged.messages;
@@ -1564,15 +1581,31 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _taskInboxSeconds = 4;
         unawaited(_refreshTaskInbox());
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted && id == generation) {
+        // A transport error is not a terminal event. Keep the last verified
+        // turn (including its stop target, guidance and local file grant).
+        final track = owner == _scopeEpoch && data != null && waiting;
         setState(() {
           busy = false;
-          failed = true;
-          waiting = false;
+          failed = !track;
           loadingOlder = false;
-          _activeId = null;
+          if (!track) {
+            waiting = false;
+            _activeId = null;
+          }
         });
+        if (track) {
+          _progressPace.observe(changed: false);
+          _poll(id, _activeId);
+          if (_taskInboxTimer == null) _scheduleTaskInbox();
+        } else if (_canPoll && bunnyRetryableRead(error)) {
+          pollTimer = Timer(const Duration(seconds: 4), () {
+            if (mounted && _canPoll && id == generation && failed && !sending) {
+              unawaited(_load(reconnect: data == null));
+            }
+          });
+        }
       }
     } finally {
       if (_readingState == id) {
@@ -1637,7 +1670,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final epoch = _visibilityEpoch;
       _progressInFlight = true;
       try {
-        final progress = await client.call('progress').timeout(const Duration(seconds: 12));
+        final progress = await _read('progress');
         if (!mounted || id != generation || (!_localTurnAuthorized && epoch != _visibilityEpoch)) return;
         final active = _visibleRun(progress['active']);
         if (active is Map && active['projectCreated'] == true && active['id'] is String &&
@@ -1673,12 +1706,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (read != activeRead) setState(() => activeRead = read);
         _poll(id, turnId);
       } catch (_) {
-        if (mounted && id == generation && (_localTurnAuthorized || epoch == _visibilityEpoch)) {
-          setState(() {
-            failed = true;
-            waiting = false;
-            _activeId = null;
-          });
+        if (mounted && id == generation && waiting && (_localTurnAuthorized || epoch == _visibilityEpoch)) {
+          // A suspended legacy progress callback cannot signal completion.
+          // Check state on the normal turn clock, including local-file turns.
+          await _load(reconnect: false, refreshInbox: false, progressOnly: true);
         }
       } finally {
         _progressInFlight = false;
@@ -1713,7 +1744,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final ownerEpoch = _scopeEpoch;
     _taskInboxFetching = true;
     try {
-      final response = await client.call('task/inbox').timeout(const Duration(seconds: 12));
+      final response = await _read('task/inbox');
       if (!mounted || ownerEpoch != _scopeEpoch || !_trackInbox || epoch != _visibilityEpoch || data == null || failed) return;
       _workersActive=response['active']==true;
       final inbox = bunnyParseTaskInbox(response);
@@ -1754,8 +1785,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (baseline == null) {
         _taskReportBaseline = signature;
       } else if (changed && !sending && !busy) {
-        await _load(reconnect: false, refreshInbox: false);
-        if (mounted && !failed && inboxOwner == _scopeEpoch) _taskReportBaseline = signature;
+        // A slow report reconciliation must not hold the approval reader.
+        unawaited(_verifyReport(signature, inboxOwner));
       }
     } catch (_) {
       _confirmedIdle = 0;
@@ -1765,6 +1796,15 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _taskInboxFetching = false;
       _scheduleTaskInbox(immediate: _inboxTrailing);
       _inboxTrailing = false;
+    }
+  }
+
+  Future<void> _verifyReport(String signature, int owner) async {
+    final before = _verifiedState;
+    final ticket = generation + 1;
+    await _load(reconnect: false, refreshInbox: false);
+    if (mounted && !failed && owner == _scopeEpoch && generation == ticket && _verifiedState != before) {
+      _taskReportBaseline = signature;
     }
   }
 
@@ -2847,7 +2887,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (stopping is String) _stoppingWorkers.add(stopping);
     final BunnyData result;
     try {
-      result = await client.call(action, body);
+      final owner = _scopeEpoch;
+      result = action == 'task' ? await _read(action, body) : await client.call(action, body);
+      if (action == 'task' && (!mounted || owner != _scopeEpoch)) throw const HttpException('Stale task read');
     } on BunnyTaskException catch (error) {
       final id = body?['sessionId'];
       if (mounted && action == 'task' && id is String && error.code == 'bunny_task_not_found') {

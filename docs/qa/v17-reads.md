@@ -13,3 +13,9 @@
 修正夹具清理后红测 3 项，header peak=2、第二读结束 12153 ms，inbox peak=4，progress 直接 failed。先对真实客户端实施隔离。限定 GET state、progress、task/inbox 与 POST task、history。每个客户端独立的运行代和规范化参数键，读独占连接池租约，空闲上限 4。11 秒总期限纳入等待重连、建连、头、体，保留单段 10 秒上限。超时仅销毁本次读的 HttpClient；正常写入和上传仍走原池。I/O 失败或 401/403 后在下一次只读发现运行时，主动连接/关闭废弃在途读。未承诺取消已由 Node 接收的工作。
 
 产品首轮本地 HTTP 专项 2/2，慢头峰值 1、两次请求合计 11195 ms（含 100 ms 间隔），停体时并行 send 只执行一次，换运行代旧请求失败。测试拆出 bunny_v17_http_test.dart。下一阶段接入 UI 回调、身份和终态保护。
+
+## CHECKPOINT 3 · 页面调度
+
+主聊只读按 scopeEpoch、运行代、主会话、活动轮次及参数隔离。主聊和详情页的 callback 可能只提供不可取消的 Future，12 秒后隔离其结果，直到源结算或再过 60 秒才允许探测。后者仅适用于不可取消的旧回调，可与宿主内仍悬挂的旧操作共存，不声称服务端已停止。真实客户端在此之前按 HTTP 期限主动回收。沿用 _inboxTrailing、_progressDue、_tailDue、_reloadDue 单个尾读及原时钟。归属更新和销毁清理本页读；写请求不进入读队列。报告核对不再占用 inbox 读取，成功载入且代次未变才提交报告签名。
+
+中间复测 inbox 峰值降至 1，单次 progress 故障保留活动态。但另两项新测试复现详情尾读峰值 2，以及 progress、state 同时失效后仅等旧 progress 回来会漏掉终态。补齐 6 个 task 只读入口，恢复期间按原时钟以 state 核对，短暂失败保留 stop、steer、消息和草稿。末次专项 4 个 Widget 及 2 个 HTTP 通过，详情 30 秒含 10 次唤醒峰值 1，迟到不复活。V16 main 10 项通过，正常路径 progress/state/inbox=5/5/0。下一步补断线、授权释放与故障边界。
