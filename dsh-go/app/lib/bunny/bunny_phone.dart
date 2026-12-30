@@ -123,6 +123,30 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
     }
   }
 
+  List<Widget> pointerControls(bool animated, int speed) {
+    const speeds = {50: '0.5×', 100: '1×', 150: '1.5×', 200: '2×'};
+    return [
+      SwitchListTile.adaptive(
+        key: const Key('skydive.pointer.animation'),
+        title: Text(t('指针动画', 'Pointer animation')),
+        subtitle: Text(t('仅影响操作提示，不改变手势速度', 'Visual feedback only. Gestures are unchanged.')),
+        value: animated,
+        onChanged: busy ? null : (v) => call('phonePointer', {'animation': v, 'speed': speed}),
+      ),
+      ListTile(
+        title: Text(t('指针速度', 'Pointer speed')),
+        trailing: DropdownButton<int>(
+          key: const Key('skydive.pointer.speed'),
+          value: speeds.containsKey(speed) ? speed : 100,
+          items: [for (final e in speeds.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+          onChanged: busy || !animated ? null : (v) {
+            if (v != null) call('phonePointer', {'animation': animated, 'speed': v});
+          },
+        ),
+      ),
+    ];
+  }
+
   Future<void> confirm(bool removing) async {
     final install = !removing && state?['version'] == null;
     final ok = await showDialog<bool>(
@@ -172,6 +196,21 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
   Future<void> restrictions() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _BlockedApps()));
     if (mounted) await call('phoneState');
+  }
+
+  Widget allowedTile() {
+    final count = (state?['permitted'] as List?)?.length ?? 0;
+    return ListTile(
+      key: const Key('skydive.allowed'),
+      leading: const Icon(Icons.apps_rounded),
+      title: Text(t('允许操作的应用', 'Allowed apps')),
+      subtitle: Text(t('已添加 $count 个 · 切到未选应用时停止', '$count added · Stops outside allowed apps')),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: busy ? null : () async {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _SkyApps()));
+        if (mounted) await call('phoneState');
+      },
+    );
   }
 
   Widget blockedTile() {
@@ -257,7 +296,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
       if (state == null) {
         if (!failed) return const SizedBox.shrink();
         return ListTile(
-          title: const Text('Phone Use'),
+          title: const Text('Skydive'),
           subtitle: Text(t('暂不可用，点按重试', 'Unavailable. Tap to retry')),
           onTap: busy ? null : () => call('phoneState'),
         );
@@ -273,7 +312,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
               SwitchListTile.adaptive(
                 key: const Key('bunny.preferences.phone'),
                 secondary: const Icon(Icons.touch_app_outlined, size: 22),
-                title: const Text('Phone Use'),
+                title: Text(t('允许操作手机', 'Allow device control')),
                 subtitle: Text(
                   enabled
                       ? t('每次使用都要询问，包括完全访问', 'Always ask, even with full access')
@@ -283,11 +322,14 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                 onChanged: busy ? null : (v) => v ? confirm(false) : call('phoneEnable', {'on': false}),
               ),
               if (failed) Text(t('未能更新，请重试', 'Could not update. Try again.'), style: TextStyle(color: color.error)),
+              if (state?['pointerAnimation'] is bool && state?['pointerSpeed'] is int)
+                ...pointerControls(state!['pointerAnimation'] as bool, state!['pointerSpeed'] as int),
+              if (state?['permitted'] is List) allowedTile(),
               blockedTile(),
               if (enabled) ...[
                 ListTile(
                   leading: const Icon(Icons.apps_rounded, size: 21),
-                  title: Text(t('允许操作的应用', 'Allowed app')),
+                  title: Text(state?['permitted'] is List ? t('当前操作目标', 'Current target') : t('允许操作的应用', 'Allowed app')),
                   subtitle: Text(selected ?? t('选择一个应用', 'Choose one app')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: busy ? null : choose,
@@ -409,6 +451,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                             ),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
+                          if (state?['permitted'] is List) allowedTile(),
                           blockedTile(),
                           if (!installed) ...[
                             const SizedBox(height: 18),
@@ -422,7 +465,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                             ListTile(
                               contentPadding: EdgeInsets.zero,
                               leading: const Icon(Icons.apps_rounded),
-                              title: Text(t('允许操作的应用', 'Allowed app')),
+                              title: Text(state?['permitted'] is List ? t('当前操作目标', 'Current target') : t('允许操作的应用', 'Allowed app')),
                               subtitle: Text(selected ?? t('选择一个应用', 'Choose one app')),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: busy ? null : choose,
@@ -650,5 +693,101 @@ class _BlockedAppsState extends State<_BlockedApps> {
         ),
       ),
     );
+  }
+}
+
+class _SkyApps extends StatefulWidget {
+  const _SkyApps();
+  @override
+  State<_SkyApps> createState() => _SkyAppsState();
+}
+
+class _SkyAppsState extends State<_SkyApps> {
+  String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+  List<Map>? apps;
+  bool failed = false;
+  bool writing = false;
+  String query = '';
+  final icons = <String, Future<Uint8List?>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() => failed = false);
+    try {
+      final result = await BunnyPhone.channel.invokeListMethod<dynamic>('phoneRestrictions');
+      if (mounted) setState(() => apps = result!.cast<Map>());
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  Future<void> toggle(String pkg, bool on) async {
+    if (writing) return;
+    setState(() => writing = true);
+    try {
+      final result = await BunnyPhone.channel.invokeMapMethod<dynamic, dynamic>('phoneAllow', {'app': pkg, 'allowed': on});
+      final selected = (result!['permitted'] as List).toSet();
+      if (mounted) setState(() {
+        apps = [for (final item in apps!) {...item, 'permitted': selected.contains(item['package'])}];
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('未能保存，请重试', 'Could not save. Try again.'))));
+    } finally {
+      if (mounted) setState(() => writing = false);
+    }
+  }
+
+  Future<Uint8List?> icon(String pkg) {
+    if (icons.length >= 48 && !icons.containsKey(pkg)) icons.remove(icons.keys.first);
+    return icons.putIfAbsent(pkg, () => BunnyPhone.channel.invokeMethod<Uint8List>('phoneIcon', {'app': pkg}));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = (apps ?? []).where((a) =>
+      (a['permitted'] == true || (a['locked'] != true && a['blocked'] != true)) &&
+      '${a['name']} ${a['package']}'.toLowerCase().contains(query)).toList();
+    Widget section(bool selected) {
+      final group = rows.where((a) => (a['permitted'] == true) == selected).toList();
+      return SliverList.builder(itemCount: group.length + 1, itemBuilder: (context, i) {
+        if (i == 0) return Padding(
+          padding: const EdgeInsets.fromLTRB(18,20,18,8),
+          child: Text(selected ? t('${group.length} 个已添加','${group.length} added') : t('${group.length} 个未添加','${group.length} not added')),
+        );
+        final app = group[i-1];
+        final pkg = app['package'] as String;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Material(color: Theme.of(context).colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(i == 1 ? 20 : 0), bottom: Radius.circular(i == group.length ? 20 : 0)),
+          child: SwitchListTile.adaptive(
+            key: ValueKey('skydive.allow.$pkg'),
+            secondary: FutureBuilder<Uint8List?>(future: icon(pkg), builder: (_, s) => s.data == null
+              ? const SizedBox.square(dimension: 40, child: Icon(Icons.apps))
+              : Image.memory(s.data!, width: 40, height: 40, gaplessPlayback: true)),
+            title: Text(app['name'] as String),
+            subtitle: Text(pkg, overflow: TextOverflow.ellipsis),
+            value: selected,
+            onChanged: writing ? null : (v) => toggle(pkg, v),
+          )),
+        );
+      });
+    }
+    return PopScope(canPop: !writing, child: Scaffold(
+      appBar: AppBar(title: Text(t('允许操作的应用','Allowed apps'))),
+      body: SafeArea(child: CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: t('搜索应用或包名','Search apps or packages')),
+            onChanged: (s) => setState(() => query = s.trim().toLowerCase())))),
+        if (failed) SliverToBoxAdapter(child: TextButton(onPressed: load,child: Text(t('重试','Retry'))))
+        else if (apps == null) const SliverToBoxAdapter(child: LinearProgressIndicator())
+        else ...[section(true),section(false)],
+      ])),
+    ));
   }
 }

@@ -443,12 +443,12 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
                         action: () => open(mobileMarket(MobileAdmin(home._taskCall))),
                       ),
                       tile(
-                        'phone',
-                        Icons.phone_android_outlined,
-                        l.bunnyNavPhone,
+                        'skydiveSettings',
+                        Icons.touch_app_outlined,
+                        'Skydive',
                         action: () => open(
                           Scaffold(
-                            appBar: AppBar(title: Text(l.bunnyNavPhone)),
+                            appBar: AppBar(title: const Text('Skydive')),
                             body: SafeArea(child: ListView(children: const [BunnyPluginsPage(embedded: true)])),
                           ),
                         ),

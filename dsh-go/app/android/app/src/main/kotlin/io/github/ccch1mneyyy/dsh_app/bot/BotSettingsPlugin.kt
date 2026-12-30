@@ -73,7 +73,7 @@ class BotSettingsPlugin : FlutterPlugin {
                         } catch (_: Exception) { result.error("phone_failed","Phone Use unavailable",null) }
                     }
                     // Launcher inventory can require hundreds of PackageManager IPCs.
-                    if (call.method == "phoneApps" || call.method == "phoneRestrictions") mmx.execute(handle)
+                    if (call.method == "phoneApps" || call.method == "phoneRestrictions" || call.method == "phoneIcon") mmx.execute(handle)
                     else handle.run()
                     return@setMethodCallHandler
                 }

@@ -21,6 +21,11 @@ internal object BunnyPhoneHost {
     @Volatile var service: BunnyPhoneService? = null
         private set
     private val main by lazy { Handler(Looper.getMainLooper()) }
+    fun pointerDuration(c: Context): Long {
+        val storage = prefs(c)
+        return PhoneTrace.duration(storage.getBoolean("pointerAnimation", true), storage.getInt("pointerSpeed", 100))
+    }
+
     private fun prefs(c: Context) = c.getSharedPreferences("bunny.phone-use", Context.MODE_PRIVATE)
     private fun enabled(c: Context) = c.packageName == PREVIEW && prefs(c).getBoolean("enabled",false) &&
         prefs(c).contains("installed")
@@ -28,6 +33,9 @@ internal object BunnyPhoneHost {
         if (!enabled(c) || service == null) return null
         return prefs(c).getString("app",null)?.takeIf { allowed(c,it) }
     }
+    private fun permitted(c: Context) = prefs(c).getStringSet("permitted",emptySet()).orEmpty()
+    fun inScope(c: Context, app: String) = enabled(c) && prefs(c).getString("app",null) == app &&
+        PhoneScope.matches(app,permitted(c),blocked(c))
     private fun blocked(c: Context) = prefs(c).getStringSet("blocked",emptySet()).orEmpty()
 
     @Suppress("DEPRECATION")
@@ -41,21 +49,22 @@ internal object BunnyPhoneHost {
                 PhoneSafety.allowed(app,info.applicationInfo.loadLabel(pm).toString(),info.loadLabel(pm).toString())
         }.getOrDefault(false)
     }
-    private fun allowed(c: Context, app: String) = app !in blocked(c) && supported(c,app)
+    private fun allowed(c: Context, app: String) = PhoneScope.matches(app,permitted(c),blocked(c)) && supported(c,app)
 
     @Suppress("DEPRECATION")
     private fun apps(c: Context, all: Boolean): List<Map<String,Any>> {
         val pm = c.packageManager
         val denied = blocked(c)
+        val approved = permitted(c)
         val launchers = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
             .filter { it.activityInfo.exported }.distinctBy { it.activityInfo.packageName }
             .associate { it.activityInfo.packageName to it.loadLabel(pm).toString().take(80) }
-        return (launchers.keys + denied).mapNotNull { app ->
+        return (launchers.keys + denied + approved).mapNotNull { app ->
             val label = launchers[app] ?: app
             // Keep removed apps in the user's list so an uninstall cannot silently clear a restriction.
             val locked = app in launchers && (!supported(c,app) || !PhoneSafety.allowed(app,label,label))
-            if (!all && (locked || app in denied || app !in launchers)) null
-            else mapOf("package" to app,"name" to label,"locked" to locked,"blocked" to (app in denied))
+            if (!all && (locked || app in denied || app !in approved || app !in launchers)) null
+            else mapOf("package" to app,"name" to label,"locked" to locked,"blocked" to (app in denied),"permitted" to (app in approved))
         }.sortedBy { it["name"].toString() }
     }
 
@@ -75,7 +84,7 @@ internal object BunnyPhoneHost {
         // Recheck app eligibility per command, not under the lock on every poll.
         val selected = target(c)
         val answer = gate.handle(request, {
-            selected?.takeIf { enabled(c) && service != null && prefs(c).getString("app",null) == it && it !in blocked(c) }
+            selected?.takeIf { service != null && inScope(c,it) }
         }, { requireNotNull(service).surface() },cancelled,
             vision?.takeIf { service?.canCaptureWindow() == true })
         if (request.optString("phone") == "start" && answer.optBoolean("ok")) {
@@ -114,11 +123,40 @@ internal object BunnyPhoneHost {
             }
             "phoneUninstall" -> {
                 switch(false)
-                storage.edit().remove("installed").remove("app").apply()
+                storage.edit().remove("installed").remove("app").remove("permitted").apply()
             }
             "phoneEnable" -> { require(storage.contains("installed")); switch(args["on"] as Boolean) }
             "phoneApps" -> { require(storage.contains("installed")); return apps(c,false) }
             "phoneRestrictions" -> return apps(c,true)
+            "phoneAllow" -> {
+                val pkg = args["app"] as String
+                val on = args["allowed"] as Boolean
+                val current = permitted(c)
+                require(if (on) supported(c,pkg) && pkg !in blocked(c) else pkg in current)
+                val next = if (on) current + pkg else current - pkg
+                val editor = storage.edit().putStringSet("permitted",next)
+                if (!on && storage.getString("app",null)==pkg) {
+                    gate.stop()
+                    editor.remove("app")
+                } else if (on && storage.getString("app",null)==null) {
+                    editor.putString("app",pkg)
+                }
+                editor.apply()
+            }
+            "phoneIcon" -> {
+                val pkg = args["app"] as String
+                require(supported(c,pkg))
+                val icon = c.packageManager.getApplicationIcon(pkg)
+                val bmp = android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888)
+                try {
+                    icon.setBounds(0,0,96,96)
+                    icon.draw(android.graphics.Canvas(bmp))
+                    return java.io.ByteArrayOutputStream().use {
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+                        it.toByteArray()
+                    }
+                } finally { bmp.recycle() }
+            }
             "phoneBlock" -> {
                 val pkg = args["app"] as String
                 val deny = args["blocked"] as Boolean
@@ -127,6 +165,7 @@ internal object BunnyPhoneHost {
                 require(if (deny) supported(c,pkg) else pkg in current)
                 val updated = PhoneRestrictions(current,selected).change(pkg,deny)
                 val editor = storage.edit().putStringSet("blocked",updated.blocked)
+                if (deny) editor.putStringSet("permitted",permitted(c) - pkg)
                 if (updated.selected != selected) {
                     gate.stop()
                     editor.remove("app")
@@ -149,10 +188,23 @@ internal object BunnyPhoneHost {
             }
             "phoneRevoke" -> return gate.revoke(args["id"] as String, args["question"] as String)
             "phoneStop" -> gate.stop()
+            "phonePointer" -> {
+                val animation = args["animation"] as Boolean
+                val speed = args["speed"] as Int
+                require(speed in PhoneTrace.speeds)
+                storage.edit().putBoolean("pointerAnimation",animation).putInt("pointerSpeed",speed).apply()
+            }
             "phoneState" -> Unit
             else -> error("unknown_operation")
         }
-        return mapOf("blocked" to blocked(c).toList(), "version" to BUNDLED_VERSION.takeIf { storage.contains("installed") }, "enabled" to enabled(c),
+        return mapOf("permitted" to permitted(c).toList(), "pointerAnimation" to storage.getBoolean("pointerAnimation",true),
+            "pointerSpeed" to storage.getInt("pointerSpeed",100), "blocked" to blocked(c).toList(), "version" to BUNDLED_VERSION.takeIf { storage.contains("installed") }, "enabled" to enabled(c),
             "connected" to (service != null), "busy" to gate.busy(), "app" to storage.getString("app",null)?.takeIf { allowed(c,it) })
     }
+}
+
+
+internal object PhoneScope {
+    fun matches(app: String, permitted: Set<String>, blocked: Set<String>) =
+        app.isNotBlank() && app in permitted && app !in blocked
 }

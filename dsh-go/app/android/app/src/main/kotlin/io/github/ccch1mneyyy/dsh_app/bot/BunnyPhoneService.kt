@@ -109,6 +109,7 @@ class BunnyPhoneService : AccessibilityService() {
     }
     @Synchronized private fun snapshot(app: String): View {
         unlocked()
+        ensurePhone(BunnyPhoneHost.inScope(this,app),"app_changed")
         val root = rootInActiveWindow ?: throw PhoneStop("window_missing")
         ensurePhone(root.packageName?.toString() == app,"app_changed")
         val queue = ArrayDeque<Node>()
@@ -312,16 +313,11 @@ class BunnyPhoneService : AccessibilityService() {
             ensurePhone(accepted,"action_rejected")
             check()
             main.post { if (!closed) overlay?.mark(bounds,step) }
-            // Let the last marker finish even on a fast response. Stop invalidates it immediately.
-            val finish = SystemClock.elapsedRealtime()+PhoneTrace.DURATION
+            // The pointer is visual feedback, never a completion barrier.
             val before = view.labels()
             fun verified(after: View): List<String> {
-                while (SystemClock.elapsedRealtime() < finish) {
-                    check()
-                    requireOverlay()
-                    Thread.sleep(25)
-                }
                 check()
+                requireOverlay()
                 val latest = snapshot(app)
                 ensurePhone(after.window == latest.window,"window_changed")
                 window = latest.window

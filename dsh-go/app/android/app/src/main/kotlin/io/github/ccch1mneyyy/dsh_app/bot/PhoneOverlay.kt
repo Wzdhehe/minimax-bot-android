@@ -94,11 +94,17 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
         private val brush = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
         private val box = Rect()
         private var start = -1L
+        private var duration = 0L
         private var travel = 0f
         private var horizontal = false
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
 
         fun play(bounds: Rect, step: PhoneStep) {
+            duration = BunnyPhoneHost.pointerDuration(context)
+            if (duration == 0L) {
+                if (start >= 0L) { start = -1L; invalidate() }
+                return
+            }
             val origin = IntArray(2)
             getLocationOnScreen(origin)
             box.set(bounds)
@@ -112,7 +118,7 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
 
         override fun onDraw(canvas: Canvas) {
             if (start < 0) return
-            val t = (SystemClock.uptimeMillis()-start)/PhoneTrace.DURATION.toFloat()
+            val t = (SystemClock.uptimeMillis()-start)/duration.toFloat()
             if (t >= 1f) { start = -1; return }
             val save = canvas.save()
             if (horizontal) canvas.rotate(-90f,box.exactCenterX(),box.exactCenterY())
@@ -146,6 +152,9 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
 
 internal object PhoneTrace {
     const val DURATION = 430L
+    val speeds = setOf(50, 100, 150, 200)
+    fun duration(animated: Boolean, speed: Int): Long =
+        if (animated) DURATION * 100 / (if (speed in speeds) speed else 100) else 0L
     // Android scroll actions are semantic. Illustrate finger motion in the node.
     fun travel(step: PhoneStep, height: Float, density: Float): Float =
         if (step.op != "scroll") 0f else minOf(height * .56f,180*density) * if (step.target == "down" || step.target == "right") -1 else 1
