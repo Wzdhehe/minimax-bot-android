@@ -1,0 +1,13 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/bots/bunny_v16_ui_test.dart
+00:00 +0: stable nonempty inbox retains page and draft but report change hydrates
+00:01 +1: changed options under same id invalidate old answer
+00:02 +2: automatic queue advances without polling, queue empty=false
+00:02 +3: automatic queue advances without polling, queue empty=true
+00:02 +4: nearest deadline re-folds instead of substituting a different action
+00:03 +5: ordered snapshots retain equivalent cards and replace changed fields
+00:04 +6: browser draft stays mounted across background arrival, editing and withdrawal
+00:04 +7: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

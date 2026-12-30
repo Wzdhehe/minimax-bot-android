@@ -1,0 +1,12 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/v16fixture/v16_widget_contract_test.dart
+00:00 +0: opening a 50000-event running task loads only the latest 50 and builds one sliver list
+V16TG|WIDGET|{"case":"open_50000","dbTotalEvents":50000,"loadedEvents":50,"requests":[{"sessionId":"task-1"},{"sessionId":"task-1","afterSeq":49950}],"itemCount":53,"renderedMessageKey50000":true,"renderedMessageKey1":false}
+00:01 +1: running task appends one then eight persisted events on tail polls
+V16TG|WIDGET|{"case":"append_1_then_8","requests":[{"sessionId":"task-1"},{"sessionId":"task-1","afterSeq":10},{"sessionId":"task-1","afterSeq":60},{"sessionId":"task-1","afterSeq":61}],"itemCountOpen":53,"itemCountAfter1":54,"itemCountAfter8":62,"delta1":1,"delta8":8}
+00:02 +2: live-only thinking text keeps persisted 50 events and cursor unchanged
+V16TG|WIDGET|{"case":"live_only","itemCountOpen":53,"itemCountAfterLive1":54,"itemCountAfterLive2":54,"cursorStayedAt60":true,"pollBodiesAfterOpen":[{"sessionId":"task-1","afterSeq":60},{"sessionId":"task-1","afterSeq":60}]}
+00:03 +3: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

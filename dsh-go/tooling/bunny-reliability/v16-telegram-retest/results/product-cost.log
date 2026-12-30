@@ -1,0 +1,30 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/bots/bunny_v16_cost_test.dart
+00:00 +0: history cost append=false round=0
+COST append=false round=0 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0
+00:01 +1: history cost append=false round=1
+COST append=false round=1 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0
+00:01 +2: history cost append=false round=2
+COST append=false round=2 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0
+00:01 +3: history cost append=false round=3
+COST append=false round=3 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0
+00:02 +4: history cost append=false round=4
+COST append=false round=4 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0
+00:02 +5: history cost append=false round=5
+COST append=false round=5 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0
+00:02 +6: history cost append=true round=0
+COST append=true round=0 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0
+00:02 +7: history cost append=true round=1
+COST append=true round=1 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0
+00:03 +8: history cost append=true round=2
+COST append=true round=2 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0
+00:03 +9: history cost append=true round=3
+COST append=true round=3 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0
+00:03 +10: history cost append=true round=4
+COST append=true round=4 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0
+00:03 +11: history cost append=true round=5
+COST append=true round=5 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0
+00:04 +12: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

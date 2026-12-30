@@ -1,0 +1,142 @@
+--- a/lib/bunny/bunny_activity.dart	2026-12-30 11:59:05.255172456 +0800
++++ b/lib/bunny/bunny_activity.dart	2026-12-30 11:59:05.858776445 +0800
+@@ -1,4 +1,6 @@
+ // SPDX-License-Identifier: AGPL-3.0-only
++import 'v16_diag.dart';
++
+ typedef BunnyActivity = (String, String);
+ 
+ const _actions = <String, BunnyActivity>{
+@@ -52,8 +54,10 @@
+ 
+ // Only inspect a bounded tail on timeline updates. Never display arguments or reasoning.
+ BunnyActivity? bunnyTaskActivity(List<Map<String, dynamic>> events) {
++  v16Bump('taskActivityCalls');
+   final finished = <String>{};
+   for (final event in events.reversed.take(64)) {
++    v16Bump('taskActivityScannedEvents');
+     final type = event['type'];
+     if (const {'round.started', 'round.ended', 'task.ended', 'message.assistant', 'message.user'}.contains(type)) break;
+     final payload = event['payload'];
+--- a/lib/bunny/bunny_task_activity.dart	2026-12-30 11:59:06.559668717 +0800
++++ b/lib/bunny/bunny_task_activity.dart	2026-12-30 11:59:07.321853667 +0800
+@@ -45,6 +45,15 @@
+ 
+ // Streaming text does not change the event groups or the collapsed counts.
+ // Only a sheet displaying that exact step needs to see intermediate text.
++class _V16LiveNotifier extends ValueNotifier<BunnyTaskTimelineItem?> {
++  _V16LiveNotifier() : super(null);
++  @override
++  set value(BunnyTaskTimelineItem? newValue) {
++    if (newValue != value) v16Bump('liveNotifications');
++    super.value = newValue;
++  }
++}
++
+ class _TaskTimeline extends ValueNotifier<List<BunnyTaskTimelineItem>> {
+   _TaskTimeline() : super(const []);
+   var projection = BunnyTaskProjection();
+@@ -73,7 +82,13 @@
+     value = liveItem == null ? projection.items : projection.items.put((liveItem.seq, 0), liveItem);
+   }
+ 
+-  final live = ValueNotifier<BunnyTaskTimelineItem?>(null);
++  final live = _V16LiveNotifier();
++
++  @override
++  set value(List<BunnyTaskTimelineItem> newValue) {
++    v16Bump('timelineValueNotifications');
++    super.value = newValue;
++  }
+ 
+   @override
+   void dispose() {
+--- a/lib/bunny/bunny_task_detail.dart	2026-12-30 11:59:08.068904332 +0800
++++ b/lib/bunny/bunny_task_detail.dart	2026-12-30 11:59:09.194332444 +0800
+@@ -1,4 +1,5 @@
+ // SPDX-License-Identifier: AGPL-3.0-only
++import 'v16_diag.dart';
+ import 'dart:async';
+ import 'dart:collection';
+ import 'bunny_v16_sequence.dart';
+@@ -302,6 +303,7 @@
+   BunnyData? _live;
+ 
+   void _updateTail(BunnyData parsed, {bool eventsChanged = true, bool replace = false}) {
++    v16Bump('updateTailCalls');
+     _cursor = parsed['nextCursor'] as int;
+     _hasMore = parsed['hasMore'] as bool;
+     final hadLive = _live != null;
+@@ -317,6 +319,9 @@
+ 
+   void _rebuildTimeline([List<BunnyData>? batch]) {
+     _timeline.update(batch, _live);
++    v16Bump('rebuildTimelineCalls');
++    v16Bump('buildInputEvents', _events.length + (_live == null ? 0 : 1));
++    v16Bump('actualBatch', batch?.length ?? _events.length);
+     _taskActivity = bunnyTaskActivity(_events);
+   }
+ 
+@@ -811,6 +816,7 @@
+     if (_polling || _loadingMore || _readingPage) return;
+     final generation = _generation;
+     final epoch = _visibilityEpoch;
++    v16Bump('refreshTailCalls');
+     _polling = true;
+     try {
+       final response = await widget.call('task', {'sessionId': widget.sessionId, 'afterSeq': _cursor}).timeout(const Duration(seconds: 12));
+@@ -825,6 +831,8 @@
+       final delta = !changed && live != null &&
+           (live['payload']['text'] != _live?['payload']['text'] ||
+            live['payload']['truncated'] != _live?['payload']['truncated']);
++      if (!changed) v16Bump('refreshNoChangePolls');
++      if (delta) v16Bump('liveDeltaPolls');
+       if (delta) {
+         _live = live;
+         _timeline.live.value = bunnyBuildTaskTimeline([live]).single;
+@@ -840,6 +848,7 @@
+         }
+         return;
+       }
++      v16Bump('refreshChangedPolls');
+       final atBottom = _atBottom;
+       _unread.appendTaskEvents(events, afterSeq: _cursor, reading: _scroll.hasClients && !atBottom);
+       _markNewEvents(events, parsed['task'] as BunnyTaskModel);
+@@ -1172,6 +1181,7 @@
+       );
+     }
+     final colors = theme.colorScheme;
++    v16Bump('detailBuilds');
+     final items = _timeline.value;
+     final pending = task.pendingRequest;
+     final pinned = pending != null && pending.requestId == widget.focusRequest;
+@@ -1182,6 +1192,11 @@
+     final plan = previous != null && identical(previous.items, items) && previous.focus == focus
+         ? previous
+         : (_rows = _TaskRows(_timeline.index, _timeline.display, items, focus));
++    if (!identical(previous, plan)) {
++      v16Bump('taskRowsBuilt');
++      v16Bump('taskRowsCount', plan.length);
++      v16Bump('timelineItemCount', items.length);
++    }
+     final prefix = <Widget>[
+       if (_olderThrough > 0)
+         TextButton(
+@@ -1277,6 +1292,7 @@
+           return index == null ? edges[key] : prefix.length + index;
+         },
+         itemBuilder: (context, index) {
++          v16Bump('itemBuilderCalls');
+           if (index < prefix.length) return prefix[index];
+           if (index >= tailStart) {
+             final footer = suffix[index - tailStart];
+--- /dev/null
++++ b/lib/bunny/v16_diag.dart	2026-12-30 11:59:10.080200121 +0800
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// One-time probe instrumentation for the V16 QA retest fixture. Never part of product.
++final Map<String, int> v16Diag = <String, int>{};
++void v16Bump(String key, [int by = 1]) {
++  v16Diag[key] = (v16Diag[key] ?? 0) + by;
++}
++void v16ResetDiag() => v16Diag.clear();

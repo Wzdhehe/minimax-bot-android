@@ -1,0 +1,165 @@
+{
+  "schema": "bunny-v16-telegram-retest-probe/v1",
+  "generatedAt": "2026-12-30T04:26:10.399Z",
+  "root": "/workspace/v16-telegram-retest",
+  "work": "/workspace/.tmp-v16-retest-probe",
+  "patch": "/workspace/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/instrumentation/detail-probe.patch",
+  "patchSha256": "1a19f45b8aafa556baf59b27028f7003caf9741e7a0df9fb056ccfa156eca8f0",
+  "original": {
+    "bunny_activity.dart": "821aa986c1b51921e55fcadb3ed0b9ff8505ec8dad5eed301e510229d5579629",
+    "bunny_task_activity.dart": "84cc55e97411f2b6d09deee12ab462f20ac2a976e84b2a44d1948fe75145100a",
+    "bunny_task_detail.dart": "08ccffbee16c6caead646816c3dfb9ece2753a4c63ff8c875d5e7cbcfa009332"
+  },
+  "patched": {
+    "bunny_activity.dart": "069adfa0df11120f28d5a013d3c9040c46d36a2bedc13002f1c74b8ec8d38d63",
+    "bunny_task_activity.dart": "7ce3daaefd87c9be00fc90417c5ad5bf966f2a153929f73fee0faf205b604357",
+    "bunny_task_detail.dart": "1b6314ac3d2f4d3db54a3912312a466f9c7537fafde5a23b6c5407b1482c06ee"
+  },
+  "restored": {
+    "bunny_activity.dart": "821aa986c1b51921e55fcadb3ed0b9ff8505ec8dad5eed301e510229d5579629",
+    "bunny_task_activity.dart": "84cc55e97411f2b6d09deee12ab462f20ac2a976e84b2a44d1948fe75145100a",
+    "bunny_task_detail.dart": "08ccffbee16c6caead646816c3dfb9ece2753a4c63ff8c875d5e7cbcfa009332"
+  },
+  "events": [
+    {
+      "step": "pub-get-offline",
+      "status": 0
+    },
+    {
+      "step": "patch-apply",
+      "status": 0,
+      "stdout": "patching file lib/bunny/bunny_activity.dart\npatching file lib/bunny/bunny_task_activity.dart\npatching file lib/bunny/bunny_task_detail.dart\npatching file lib/bunny/v16_diag.dart",
+      "stderr": ""
+    },
+    {
+      "step": "patch-reverse",
+      "status": 0,
+      "stdout": "patching file lib/bunny/bunny_activity.dart\npatching file lib/bunny/bunny_task_activity.dart\npatching file lib/bunny/bunny_task_detail.dart\npatching file lib/bunny/v16_diag.dart",
+      "stderr": ""
+    }
+  ],
+  "cases": [
+    {
+      "case": "open_idle_append",
+      "open": {
+        "updateTailCalls": 1,
+        "timelineValueNotifications": 1,
+        "rebuildTimelineCalls": 1,
+        "buildInputEvents": 50,
+        "actualBatch": 50,
+        "taskActivityCalls": 1,
+        "taskActivityScannedEvents": 1,
+        "detailBuilds": 1,
+        "taskRowsBuilt": 1,
+        "taskRowsCount": 50,
+        "timelineItemCount": 50,
+        "itemBuilderCalls": 53
+      },
+      "idle30s": {
+        "polls": 32,
+        "refreshTailCalls": 32,
+        "refreshNoChangePolls": 32
+      },
+      "append1": {
+        "polls": 1,
+        "refreshTailCalls": 1,
+        "refreshChangedPolls": 1,
+        "updateTailCalls": 1,
+        "timelineValueNotifications": 1,
+        "rebuildTimelineCalls": 1,
+        "buildInputEvents": 51,
+        "actualBatch": 1,
+        "taskActivityCalls": 1,
+        "taskActivityScannedEvents": 1,
+        "detailBuilds": 1,
+        "taskRowsBuilt": 1,
+        "taskRowsCount": 51,
+        "timelineItemCount": 51,
+        "itemBuilderCalls": 23
+      },
+      "append8": {
+        "polls": 1,
+        "refreshTailCalls": 1,
+        "refreshChangedPolls": 1,
+        "updateTailCalls": 1,
+        "timelineValueNotifications": 1,
+        "rebuildTimelineCalls": 1,
+        "buildInputEvents": 59,
+        "actualBatch": 8,
+        "taskActivityCalls": 1,
+        "taskActivityScannedEvents": 1,
+        "detailBuilds": 1,
+        "taskRowsBuilt": 1,
+        "taskRowsCount": 59,
+        "timelineItemCount": 59,
+        "itemBuilderCalls": 31
+      }
+    },
+    {
+      "case": "live_only",
+      "firstLiveAppearance": {
+        "polls": 1,
+        "refreshTailCalls": 1,
+        "refreshChangedPolls": 1,
+        "updateTailCalls": 1,
+        "timelineValueNotifications": 1,
+        "rebuildTimelineCalls": 1,
+        "buildInputEvents": 51,
+        "taskActivityCalls": 1,
+        "taskActivityScannedEvents": 1,
+        "detailBuilds": 1,
+        "taskRowsBuilt": 1,
+        "taskRowsCount": 51,
+        "timelineItemCount": 51,
+        "itemBuilderCalls": 23
+      },
+      "liveTextDelta": {
+        "polls": 1,
+        "refreshTailCalls": 1,
+        "refreshNoChangePolls": 1,
+        "liveDeltaPolls": 1,
+        "liveNotifications": 1
+      },
+      "liveSameText": {
+        "polls": 1,
+        "refreshTailCalls": 1,
+        "refreshNoChangePolls": 1
+      },
+      "streaming30s": {
+        "polls": 108,
+        "perSecond": 3.6,
+        "refreshTailCalls": 108,
+        "refreshNoChangePolls": 108,
+        "liveDeltaPolls": 108,
+        "liveNotifications": 108
+      },
+      "liveIdle30s": {
+        "polls": 34,
+        "refreshTailCalls": 34,
+        "refreshNoChangePolls": 34
+      }
+    },
+    {
+      "case": "todo_metadata_only",
+      "pollsOver15s": 17,
+      "refreshTailCalls": 17,
+      "refreshNoChangePolls": 17
+    }
+  ],
+  "pubGet": {
+    "status": 0,
+    "stdout": "Resolving dependencies...\nDownloading packages...\nGot dependencies!\n",
+    "stderr": "   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n"
+  },
+  "diagCreated": true,
+  "flutter": {
+    "status": 0,
+    "signal": null,
+    "error": null,
+    "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/probe-flutter.log"
+  },
+  "restoredMatchesOriginal": true,
+  "patchedDiffersFromOriginal": true,
+  "exitCode": 0,
+  "ok": true
+}

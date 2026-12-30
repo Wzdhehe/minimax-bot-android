@@ -1,0 +1,17 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/bots/bunny_v16_main_test.dart
+00:00 +0: scope change with reused session and IDs drops stale prefix only locally
+00:01 +1: same tail retains identity and changed nested data updates
+00:01 +2: locate refuses mismatched cursor echo without splicing
+00:02 +3: five increasing progress snapshots converge
+v16 state=5 progress=5 inbox=0 bytes=30400 reused=true
+00:02 +4: partial correction keeps omitted rows and loaded cursor
+00:02 +5: epoch rotates during locate, same profile keeps draft
+00:02 +6: late inbox cannot roll owner back
+00:03 +7: new inbox owner invalidates suspended state even with reused IDs
+00:03 +8: opaque cursor retry and filtered page then midnight append
+00:03 +9: a still draining turn cannot re-enable guidance for another profile
+00:03 +10: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

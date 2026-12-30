@@ -1,0 +1,26 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/v16fixture/v16_compare_test.dart
+00:00 +0: loaded timeline including marks and row positions
+work 1000+1 reads=27042/0 nodes=26 items=652/1 rows=668/1
+us 1000+1 legacy=[7064, 7800, 7837, 10200, 41861] incremental=[66, 66, 70, 73, 269]
+work 1000+8 reads=27079/0 nodes=208 items=659/8 rows=675/8
+us 1000+8 legacy=[6240, 6411, 6484, 6545, 7687] incremental=[78, 87, 98, 101, 745]
+work 1000+10 reads=27091/0 nodes=260 items=661/10 rows=677/10
+us 1000+10 legacy=[5837, 5937, 6051, 6170, 7966] incremental=[79, 89, 93, 118, 168]
+work 10000+1 reads=323206/0 nodes=32 items=6492/1 rows=6667/1
+us 10000+1 legacy=[25385, 25439, 25848, 26351, 62318] incremental=[48, 49, 52, 56, 77]
+work 10000+8 reads=323281/0 nodes=256 items=6499/8 rows=6674/8
+us 10000+8 legacy=[25572, 25746, 26205, 28848, 35841] incremental=[67, 69, 70, 77, 105]
+work 10000+10 reads=323301/0 nodes=320 items=6501/10 rows=6676/10
+us 10000+10 legacy=[23687, 25648, 26067, 26442, 27668] incremental=[76, 81, 81, 83, 88]
+work 50000+1 reads=1746370/0 nodes=37 items=32399/1 rows=33334/1
+us 50000+1 legacy=[268788, 272811, 273845, 283143, 294180] incremental=[53, 54, 56, 59, 61]
+work 50000+8 reads=1746475/0 nodes=296 items=32406/8 rows=33341/8
+us 50000+8 legacy=[167964, 180112, 187400, 293642, 294742] incremental=[76, 78, 79, 80, 112]
+work 50000+10 reads=1746521/0 nodes=370 items=32408/10 rows=33343/10
+us 50000+10 legacy=[261269, 268962, 274184, 276193, 282981] incremental=[81, 82, 84, 91, 102]
+00:13 +1: one giant activity group, overlay and delayed old file
+00:14 +2: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

@@ -1,0 +1,8 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/bots/bunny_v16_combined_test.dart
+00:00 +0: inbox rotation isolates identical questions, pending submit=false
+00:01 +1: inbox rotation isolates identical questions, pending submit=true
+00:02 +2: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

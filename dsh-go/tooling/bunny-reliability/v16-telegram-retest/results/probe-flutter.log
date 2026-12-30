@@ -1,0 +1,12 @@
+00:00 +0: loading /workspace/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/flutter/v16_widget_probe_test.dart
+00:00 +0: probe: open 50k loads 50, idle polls rebuild nothing, append 1/8 rebuilds once
+V16TG|PROBE|{"case":"open_idle_append","open":{"updateTailCalls":1,"timelineValueNotifications":1,"rebuildTimelineCalls":1,"buildInputEvents":50,"actualBatch":50,"taskActivityCalls":1,"taskActivityScannedEvents":1,"detailBuilds":1,"taskRowsBuilt":1,"taskRowsCount":50,"timelineItemCount":50,"itemBuilderCalls":53},"idle30s":{"polls":32,"refreshTailCalls":32,"refreshNoChangePolls":32},"append1":{"polls":1,"refreshTailCalls":1,"refreshChangedPolls":1,"updateTailCalls":1,"timelineValueNotifications":1,"rebuildTimelineCalls":1,"buildInputEvents":51,"actualBatch":1,"taskActivityCalls":1,"taskActivityScannedEvents":1,"detailBuilds":1,"taskRowsBuilt":1,"taskRowsCount":51,"timelineItemCount":51,"itemBuilderCalls":23},"append8":{"polls":1,"refreshTailCalls":1,"refreshChangedPolls":1,"updateTailCalls":1,"timelineValueNotifications":1,"rebuildTimelineCalls":1,"buildInputEvents":59,"actualBatch":8,"taskActivityCalls":1,"taskActivityScannedEvents":1,"detailBuilds":1,"taskRowsBuilt":1,"taskRowsCount":59,"timelineItemCount":59,"itemBuilderCalls":31}}
+00:03 +1: probe: live-only thinking and 30s streaming cadence
+V16TG|PROBE|{"case":"live_only","firstLiveAppearance":{"polls":1,"refreshTailCalls":1,"refreshChangedPolls":1,"updateTailCalls":1,"timelineValueNotifications":1,"rebuildTimelineCalls":1,"buildInputEvents":51,"taskActivityCalls":1,"taskActivityScannedEvents":1,"detailBuilds":1,"taskRowsBuilt":1,"taskRowsCount":51,"timelineItemCount":51,"itemBuilderCalls":23},"liveTextDelta":{"polls":1,"refreshTailCalls":1,"refreshNoChangePolls":1,"liveDeltaPolls":1,"liveNotifications":1},"liveSameText":{"polls":1,"refreshTailCalls":1,"refreshNoChangePolls":1},"streaming30s":{"polls":108,"perSecond":3.6,"refreshTailCalls":108,"refreshNoChangePolls":108,"liveDeltaPolls":108,"liveNotifications":108},"liveIdle30s":{"polls":34,"refreshTailCalls":34,"refreshNoChangePolls":34}}
+00:05 +2: probe: todo and updatedAt-only polls rebuild nothing
+V16TG|PROBE|{"case":"todo_metadata_only","pollsOver15s":17,"refreshTailCalls":17,"refreshNoChangePolls":17}
+00:06 +3: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎

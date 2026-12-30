@@ -1,0 +1,2165 @@
+{
+  "schema": "bunny-v16-telegram-retest-results/v1",
+  "generatedAt": "2026-12-30T04:17:59.548Z",
+  "root": "/workspace/v16-telegram-retest",
+  "reference": {
+    "jointCommit": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+    "v15Base": "2335517184bbb50ae05b49c20772f4c023c64792",
+    "previousQa": "38ea8c4e64d1533ac29b2c55ca507e348037ae5a",
+    "previousQaTooling": "dsh-go/tooling/bunny-reliability/v16-telegram"
+  },
+  "adaptation": {
+    "branch": "qa/v16-telegram-retest (from joint commit)",
+    "changes": [
+      "Root/tooling path v16-telegram -> v16-telegram-retest; hardcoded product head gate 2335517184... -> cc5a6d9b... (V15 base and previous QA SHAs kept as explicit oracle/reference).",
+      "Oracle candidate V16IncrementalTimeline replaced by the actual joint product BunnyTaskProjection; full oracle is bunnyBuildTaskTimeline(full rebuild). Product fixture-generated oracle additionally uses the independent V15 reducer.",
+      "Probe patch regenerated for joint line/context changes: 3 existing files + new v16_diag.dart (old 4th file hunk bunny_task_rows.dart moved to bunny_task_detail.dart plan-reuse branch); all original probe assertions kept, plus actualBatch assertions.",
+      "Runner materializes a disposable git-archive copy and runs flutter pub get --offline there; the product worktree at --root stays read-only.",
+      "Added retest cases: cross-page approval, correction rollback, live first appearance then persistence, 50k loaded row-plan/focus/old-map/node checks and reader anchor."
+    ]
+  },
+  "environment": {
+    "node": "v22.19.0",
+    "platform": "linux",
+    "arch": "x64",
+    "flutterBin": "/workspace/.tools/flutter/bin/flutter",
+    "pubCache": "/workspace/.tools/pub-cache",
+    "fonts": "/workspace/.tools/fonts",
+    "flutterVersion": "Flutter 3.50.4 • channel stable • https://github.com/flutter/flutter.git | Framework • revision fd84ba6db8 (11 days ago) • 2026-12-18 15:50:26 -0800 | Engine • hash 6aa67838bbe1e919781ec2a6ce134be17d726f7e (revision 9cd60c2018) (14 days ago) • 2026-12-15 23:03:13.000Z"
+  },
+  "productCheck": {
+    "head": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+    "tree": "2f9ebe3da74d157e5dc150112a2893ab0e296b6f",
+    "branch": "qa/v16-telegram-retest",
+    "expectHead": "cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af",
+    "headMatches": true,
+    "statusShort": "?? dsh-go/tooling/bunny-reliability/v16-telegram-retest/",
+    "productTrackedStatus": "",
+    "productTrackedClean": true
+  },
+  "pubGet": {
+    "status": 0,
+    "stdout": "Resolving dependencies...\nDownloading packages...\nGot dependencies!\n",
+    "stderr": "   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n"
+  },
+  "productRegression": {
+    "task": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 69467,
+      "testFile": "test/bots/bunny_v16_task_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/product-task.log",
+      "logSha256": "767121a86f93163e9338bab469940b00442e647d848bffdf372308870c219378",
+      "records": [],
+      "costLines": [],
+      "v16StateLines": []
+    },
+    "combined": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 31033,
+      "testFile": "test/bots/bunny_v16_combined_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/product-combined.log",
+      "logSha256": "d2eaabfbaa19441bca35df4759d0054aeb3ce78d6b82f5b017c8b38adc03e49f",
+      "records": [],
+      "costLines": [],
+      "v16StateLines": []
+    },
+    "main": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 24151,
+      "testFile": "test/bots/bunny_v16_main_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/product-main.log",
+      "logSha256": "2bf6c92083b84c271dd4b62f554969cc44549f7dfe092a454ec077c03382789f",
+      "records": [],
+      "costLines": [],
+      "v16StateLines": [
+        "v16 state=5 progress=5 inbox=0 bytes=30400 reused=true"
+      ]
+    },
+    "ui": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 23033,
+      "testFile": "test/bots/bunny_v16_ui_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/product-ui.log",
+      "logSha256": "06070ffd284dbe8d8b09c43368d8e64de650a33f0ba16bab2ba9e92037aa8276",
+      "records": [],
+      "costLines": [],
+      "v16StateLines": []
+    },
+    "cost": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 23716,
+      "testFile": "test/bots/bunny_v16_cost_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/product-cost.log",
+      "logSha256": "4b23d2e7fc4e2ce223f72ab4bfda6ef021c9468988f43359863f344577b733b7",
+      "records": [],
+      "costLines": [
+        "COST append=false round=0 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0",
+        "COST append=false round=1 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0",
+        "COST append=false round=2 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0",
+        "COST append=false round=3 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0",
+        "COST append=false round=4 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0",
+        "COST append=false round=5 states=5 progress=5 inbox=0 bytes=12500 builds=0 reused=5 replacedRows=0",
+        "COST append=true round=0 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0",
+        "COST append=true round=1 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0",
+        "COST append=true round=2 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0",
+        "COST append=true round=3 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0",
+        "COST append=true round=4 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0",
+        "COST append=true round=5 states=5 progress=5 inbox=0 bytes=12500 builds=5 reused=5 replacedRows=0"
+      ],
+      "v16StateLines": []
+    }
+  },
+  "cleanRetest": {
+    "oracle": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 20191,
+      "testFile": "test/v16retest/v16_retest_oracle_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/retest-oracle.log",
+      "logSha256": "b0980de86cc03713461c48e116294c544247524db87bfbf3f4da47482e65ba64",
+      "records": [
+        {
+          "prefix": "RETEST",
+          "schema": "bunny-v16-telegram-retest-oracle/v1",
+          "mode": "random-step-compare",
+          "projection": "BunnyTaskProjection",
+          "oracle": "bunnyBuildTaskTimeline(full)",
+          "seeds": [
+            1,
+            7,
+            20261230,
+            424242,
+            99991
+          ],
+          "stepsCompared": 425,
+          "mismatches": 0,
+          "fallbacks": 325,
+          "oldCardChangesObserved": 279,
+          "droppedEventsObserved": 135,
+          "mutationExamples": [
+            {
+              "seed": 1,
+              "step": 3,
+              "key": "tool:tool-1:1013",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 3,
+              "key": "tool:tool-2:1015",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 4,
+              "key": "tool:tool-3:1018",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 7,
+              "key": "tool:tool-4:1029",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 8,
+              "key": "tool:tool-4:1029",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 10,
+              "key": "tool:tool-1:1013",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 14,
+              "key": "tool:tool-7:1054",
+              "kind": "tool"
+            },
+            {
+              "seed": 1,
+              "step": 16,
+              "key": "tool:tool-10:1072",
+              "kind": "tool"
+            }
+          ]
+        },
+        {
+          "prefix": "RETEST",
+          "schema": "bunny-v16-telegram-retest-oracle/v1",
+          "mode": "targeted-fixtures",
+          "projection": "BunnyTaskProjection",
+          "oracle": "bunnyBuildTaskTimeline(full)",
+          "targetFixture": {
+            "items": 53,
+            "tools": 2,
+            "requests": 1,
+            "mergeMatchesFull": true
+          },
+          "crossPageApproval": {
+            "requestId": "req-cross",
+            "requestStatus": "answered",
+            "permissionMessageSkipped": true,
+            "permissionRequestIdOnTool": "req-cross",
+            "lateToolStatus": "completed",
+            "lateToolArtifacts": 1,
+            "fallbacks": 0,
+            "changedCount": 4,
+            "matchesFull": true
+          },
+          "correctionRollback": {
+            "targetSeq": 3,
+            "fallbackDelta": 1,
+            "fullMatchesAfterRebuild": true,
+            "oldPublishedSnapshotUnchanged": true,
+            "fastPathRecovered": true,
+            "itemsAfterCorrection": 81
+          },
+          "livePersistence": {
+            "liveItemId": "thinking:r-live:1",
+            "liveSeq": 61,
+            "transientNotInPersistedEvents": true,
+            "persistedItemId": "thinking:r-live:1",
+            "persistedText": "落盘后的思考",
+            "persistedCreatedAtMs": 1735600000793,
+            "duplicateIdsAfterPersist": 0,
+            "fallbacks": 0,
+            "matchesFull": true
+          },
+          "default50": {
+            "events": 50,
+            "items": 32,
+            "fallbacks": 0
+          },
+          "outOfOrderAndPrepend": {
+            "fallbacks": 2,
+            "firstSeqAfterPrepend": 901,
+            "lastSeqAfterOutOfOrder": 2000,
+            "matchesFull": true
+          },
+          "activity": {
+            "scanned": 4,
+            "text": "运行脚本"
+          }
+        }
+      ],
+      "costLines": [],
+      "v16StateLines": []
+    },
+    "bench": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 25926,
+      "testFile": "test/v16retest/v16_retest_bench_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/retest-bench.log",
+      "logSha256": "75b677b86bb9ddf00d666dd71c94478c91cf63daabf0a4082f1041380353aa16",
+      "records": [
+        {
+          "prefix": "RETEST",
+          "schema": "bunny-v16-telegram-retest-bench/v1",
+          "generatedAt": "2026-12-30T04:23:06.043182Z",
+          "seed": 20261230,
+          "warmup": 2,
+          "reps": 5,
+          "n": 5,
+          "projection": "BunnyTaskProjection",
+          "note": "In-process Flutter test VM microbenchmark on synthetic maps; medians in milliseconds. Not a device frame-rate, APK or power measurement.",
+          "defaultOpen50kDb": {
+            "dbTotalEvents": 50000,
+            "loadedEvents": 50,
+            "requestWindow": "latest 50 events seq 49951..50000",
+            "timing": {
+              "id": "open_default_50k_db",
+              "n": 5,
+              "warmup": 2,
+              "medianMs": 0.601,
+              "minMs": 0.375,
+              "maxMs": 0.827,
+              "medianUs": 601,
+              "samplesMs": [
+                0.793,
+                0.827,
+                0.601,
+                0.43,
+                0.375
+              ]
+            },
+            "work": {
+              "loadedEvents": 50,
+              "copiedEvents": 0,
+              "mapReads": 792,
+              "mapContainsKey": 21,
+              "mapIterations": 0,
+              "totalMapOps": 813,
+              "outputTimelineItems": 35,
+              "fallbacks": 0,
+              "dbTotalEvents": 50000,
+              "loadedEventsFromTailWindow": 50
+            }
+          },
+          "loaded50kOpenFull": {
+            "timingProjection": {
+              "id": "open_50k_loaded_full_projection",
+              "n": 5,
+              "warmup": 2,
+              "medianMs": 118.091,
+              "minMs": 76.81,
+              "maxMs": 207.508,
+              "medianUs": 118091,
+              "samplesMs": [
+                207.508,
+                118.091,
+                76.81,
+                160.085,
+                92.091
+              ]
+            },
+            "timingLegacyFull": {
+              "id": "open_50k_loaded_legacy_full",
+              "n": 5,
+              "warmup": 2,
+              "medianMs": 92.563,
+              "minMs": 69.24,
+              "maxMs": 120.445,
+              "medianUs": 92563,
+              "samplesMs": [
+                120.445,
+                72.727,
+                115.661,
+                92.563,
+                69.24
+              ]
+            },
+            "note": "Manual/loaded 50k comparison only; default UI open loads 50 and requires 1000 earlier pages to reach 50k."
+          },
+          "loaded50kAppend": [
+            {
+              "append": 1,
+              "dbTotalEvents": 50000,
+              "loadedEvents": 50000,
+              "projectionOnly": {
+                "id": "loaded_50k_append_1_projection_only",
+                "n": 5,
+                "warmup": 2,
+                "medianMs": 0.027,
+                "minMs": 0.026,
+                "maxMs": 0.085,
+                "medianUs": 27,
+                "samplesMs": [
+                  0.085,
+                  0.043,
+                  0.027,
+                  0.027,
+                  0.026
+                ],
+                "itemsAdded": 1,
+                "itemsAfter": 32399,
+                "changed": 1,
+                "fallbacks": 0,
+                "retimeFallbacks": 0
+              },
+              "withActivity": {
+                "id": "loaded_50k_append_1_with_activity",
+                "n": 5,
+                "warmup": 2,
+                "medianMs": 0.066,
+                "minMs": 0.048,
+                "maxMs": 0.078,
+                "medianUs": 66,
+                "samplesMs": [
+                  0.066,
+                  0.048,
+                  0.066,
+                  0.078,
+                  0.055
+                ],
+                "itemsAdded": 1,
+                "itemsAfter": 32399,
+                "changed": 1,
+                "fallbacks": 0,
+                "retimeFallbacks": 0
+              },
+              "work": {
+                "loadedEvents": 50000,
+                "batch": 1,
+                "projectionOldMapReads": 0,
+                "projectionOldMapContains": 0,
+                "projectionOldMapIterations": 0,
+                "projectionOldMapTotal": 0,
+                "projectionAppendWorkMs": 0.074,
+                "legacyOldMapReads": 1724495,
+                "legacyOldMapContains": 21875,
+                "legacyOldMapIterations": 0,
+                "legacyOldMapTotal": 1746370,
+                "fallbacks": 0,
+                "changed": 1,
+                "itemsAdded": 1,
+                "itemsAfter": 32399
+              },
+              "anchor": {
+                "anchorSeq": 24977,
+                "anchorKind": "thinking",
+                "positionBefore": 16199,
+                "positionAfter": 16199,
+                "anchorIdentityPreserved": true,
+                "lastOldSeq": 50000,
+                "lastOldPositionBefore": 32397,
+                "lastOldPositionAfter": 32397,
+                "lengthBefore": 32398,
+                "lengthAfter": 32399,
+                "fallbacks": 0
+              }
+            },
+            {
+              "append": 8,
+              "dbTotalEvents": 50000,
+              "loadedEvents": 50000,
+              "projectionOnly": {
+                "id": "loaded_50k_append_8_projection_only",
+                "n": 5,
+                "warmup": 2,
+                "medianMs": 0.034,
+                "minMs": 0.033,
+                "maxMs": 0.042,
+                "medianUs": 34,
+                "samplesMs": [
+                  0.034,
+                  0.042,
+                  0.034,
+                  0.033,
+                  0.034
+                ],
+                "itemsAdded": 8,
+                "itemsAfter": 32406,
+                "changed": 8,
+                "fallbacks": 0,
+                "retimeFallbacks": 0
+              },
+              "withActivity": {
+                "id": "loaded_50k_append_8_with_activity",
+                "n": 5,
+                "warmup": 2,
+                "medianMs": 0.064,
+                "minMs": 0.06,
+                "maxMs": 0.076,
+                "medianUs": 64,
+                "samplesMs": [
+                  0.064,
+                  0.06,
+                  0.074,
+                  0.076,
+                  0.064
+                ],
+                "itemsAdded": 8,
+                "itemsAfter": 32406,
+                "changed": 8,
+                "fallbacks": 0,
+                "retimeFallbacks": 0
+              },
+              "work": {
+                "loadedEvents": 50000,
+                "batch": 8,
+                "projectionOldMapReads": 0,
+                "projectionOldMapContains": 0,
+                "projectionOldMapIterations": 0,
+                "projectionOldMapTotal": 0,
+                "projectionAppendWorkMs": 0.066,
+                "legacyOldMapReads": 1724600,
+                "legacyOldMapContains": 21875,
+                "legacyOldMapIterations": 0,
+                "legacyOldMapTotal": 1746475,
+                "fallbacks": 0,
+                "changed": 8,
+                "itemsAdded": 8,
+                "itemsAfter": 32406
+              },
+              "anchor": {
+                "anchorSeq": 24977,
+                "anchorKind": "thinking",
+                "positionBefore": 16199,
+                "positionAfter": 16199,
+                "anchorIdentityPreserved": true,
+                "lastOldSeq": 50000,
+                "lastOldPositionBefore": 32397,
+                "lastOldPositionAfter": 32397,
+                "lengthBefore": 32398,
+                "lengthAfter": 32406,
+                "fallbacks": 0
+              }
+            },
+            {
+              "append": 10,
+              "dbTotalEvents": 50000,
+              "loadedEvents": 50000,
+              "projectionOnly": {
+                "id": "loaded_50k_append_10_projection_only",
+                "n": 5,
+                "warmup": 2,
+                "medianMs": 0.035,
+                "minMs": 0.035,
+                "maxMs": 0.044,
+                "medianUs": 35,
+                "samplesMs": [
+                  0.044,
+                  0.035,
+                  0.035,
+                  0.04,
+                  0.035
+                ],
+                "itemsAdded": 10,
+                "itemsAfter": 32408,
+                "changed": 10,
+                "fallbacks": 0,
+                "retimeFallbacks": 0
+              },
+              "withActivity": {
+                "id": "loaded_50k_append_10_with_activity",
+                "n": 5,
+                "warmup": 2,
+                "medianMs": 0.061,
+                "minMs": 0.059,
+                "maxMs": 0.065,
+                "medianUs": 61,
+                "samplesMs": [
+                  0.062,
+                  0.061,
+                  0.059,
+                  0.059,
+                  0.065
+                ],
+                "itemsAdded": 10,
+                "itemsAfter": 32408,
+                "changed": 10,
+                "fallbacks": 0,
+                "retimeFallbacks": 0
+              },
+              "work": {
+                "loadedEvents": 50000,
+                "batch": 10,
+                "projectionOldMapReads": 0,
+                "projectionOldMapContains": 0,
+                "projectionOldMapIterations": 0,
+                "projectionOldMapTotal": 0,
+                "projectionAppendWorkMs": 0.071,
+                "legacyOldMapReads": 1724646,
+                "legacyOldMapContains": 21875,
+                "legacyOldMapIterations": 0,
+                "legacyOldMapTotal": 1746521,
+                "fallbacks": 0,
+                "changed": 10,
+                "itemsAdded": 10,
+                "itemsAfter": 32408
+              },
+              "anchor": {
+                "anchorSeq": 24977,
+                "anchorKind": "thinking",
+                "positionBefore": 16199,
+                "positionAfter": 16199,
+                "anchorIdentityPreserved": true,
+                "lastOldSeq": 50000,
+                "lastOldPositionBefore": 32397,
+                "lastOldPositionAfter": 32397,
+                "lengthBefore": 32398,
+                "lengthAfter": 32408,
+                "fallbacks": 0
+              }
+            }
+          ],
+          "liveOnlyBuild": {
+            "id": "live_only_build",
+            "n": 5,
+            "warmup": 2,
+            "medianMs": 0.001,
+            "minMs": 0.001,
+            "maxMs": 0.003,
+            "medianUs": 1,
+            "samplesMs": [
+              0.003,
+              0.001,
+              0.001,
+              0.001,
+              0.001
+            ]
+          },
+          "activityWorst64": {
+            "id": "activity_worst64",
+            "n": 5,
+            "warmup": 2,
+            "medianMs": 0.04,
+            "minMs": 0.038,
+            "maxMs": 0.062,
+            "medianUs": 40,
+            "samplesMs": [
+              0.04,
+              0.038,
+              0.039,
+              0.056,
+              0.062
+            ]
+          }
+        }
+      ],
+      "costLines": [],
+      "v16StateLines": []
+    },
+    "widget": {
+      "status": "PASS",
+      "exitCode": 0,
+      "timedOut": false,
+      "error": null,
+      "durationMs": 23683,
+      "testFile": "test/v16retest/v16_retest_widget_test.dart",
+      "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/retest-widget.log",
+      "logSha256": "5cd4142c6d9a05aa955cf2923fb617109c2e41052dacdbbb286e63146c2944ac",
+      "records": [
+        {
+          "prefix": "RETEST",
+          "case": "open_50000",
+          "dbTotalEvents": 50000,
+          "loadedEvents": 50,
+          "requests": [
+            {
+              "sessionId": "task-1"
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 49950
+            }
+          ],
+          "itemCount": 53,
+          "renderedMessageKey50000": true,
+          "renderedMessageKey1": false
+        },
+        {
+          "prefix": "RETEST",
+          "case": "append_1_then_8",
+          "requests": [
+            {
+              "sessionId": "task-1"
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 10
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 60
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 61
+            }
+          ],
+          "itemCountOpen": 53,
+          "itemCountAfter1": 54,
+          "itemCountAfter8": 62,
+          "delta1": 1,
+          "delta8": 8
+        },
+        {
+          "prefix": "RETEST",
+          "case": "live_then_persisted",
+          "itemCountOpen": 53,
+          "itemCountAfterLive1": 54,
+          "itemCountAfterLive2": 54,
+          "itemCountAfterPersisted": 54,
+          "liveDelta": 1,
+          "persistDelta": 0,
+          "cursorAfterPersisted": 61,
+          "pollBodies": [
+            {
+              "sessionId": "task-1",
+              "afterSeq": 60
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 60
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 60
+            },
+            {
+              "sessionId": "task-1",
+              "afterSeq": 61
+            }
+          ],
+          "lastRequestAfterSeq": 61
+        },
+        {
+          "prefix": "RETEST",
+          "case": "anchor_append_10",
+          "loadedBefore": 50,
+          "loadedAfter": 60,
+          "servedLatest": 60,
+          "itemCountBefore": 52,
+          "itemCountAfter": 62,
+          "scrollOffsetBefore": 100,
+          "scrollOffsetAfter": 100,
+          "anchorTopLeftBefore": {
+            "dx": 16,
+            "dy": 304
+          },
+          "anchorTopLeftAfter": {
+            "dx": 16,
+            "dy": 304
+          },
+          "anchorPreserved": true
+        }
+      ],
+      "costLines": [],
+      "v16StateLines": []
+    }
+  },
+  "productFixture": {
+    "generation": {
+      "status": "PASS",
+      "exitCode": 0,
+      "stdout": "product cc5a6d9b59a3cb5f691fda362499b67ffdd2d3af reference 2335517184bbb50ae05b49c20772f4c023c64792 QA 38ea8c4e64d1533ac29b2c55ca507e348037ae5a\n",
+      "stderr": "",
+      "generated": [
+        "v16_compare_test.dart",
+        "v16_oracle_test.dart",
+        "v16_support.dart",
+        "v16_widget_contract_test.dart",
+        "v16_widget_probe_test.dart"
+      ]
+    },
+    "tests": {
+      "oracle": {
+        "status": "PASS",
+        "exitCode": 0,
+        "timedOut": false,
+        "error": null,
+        "durationMs": 23032,
+        "testFile": "test/v16fixture/v16_oracle_test.dart",
+        "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/fixture-oracle.log",
+        "logSha256": "83560d272881145a5ec004664690ec314a5cb35bbfa554c321c3a45c31af298a",
+        "records": [
+          {
+            "prefix": "ORACLE",
+            "schema": "bunny-v16-telegram-oracle/v1",
+            "mode": "random-step-compare",
+            "seeds": [
+              1,
+              7,
+              20261230,
+              424242,
+              99991
+            ],
+            "stepsCompared": 425,
+            "mismatches": 0,
+            "fallbacks": 325,
+            "oldCardChangesObserved": 279,
+            "droppedEventsObserved": 135,
+            "mutationExamples": [
+              {
+                "seed": 1,
+                "step": 3,
+                "key": "tool:tool-1:1013",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 3,
+                "key": "tool:tool-2:1015",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 4,
+                "key": "tool:tool-3:1018",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 7,
+                "key": "tool:tool-4:1029",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 8,
+                "key": "tool:tool-4:1029",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 10,
+                "key": "tool:tool-1:1013",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 14,
+                "key": "tool:tool-7:1054",
+                "kind": "tool"
+              },
+              {
+                "seed": 1,
+                "step": 16,
+                "key": "tool:tool-10:1072",
+                "kind": "tool"
+              }
+            ]
+          },
+          {
+            "prefix": "ORACLE",
+            "schema": "bunny-v16-telegram-oracle/v1",
+            "mode": "targeted-fixtures",
+            "targetFixture": {
+              "items": 53,
+              "tools": 2,
+              "requests": 1,
+              "mergeMatchesFull": true
+            },
+            "default50": {
+              "events": 50,
+              "items": 32,
+              "fallbacks": 0
+            },
+            "liveOnly": {
+              "items": 1,
+              "id": "thinking:r-live:2",
+              "persistedEventsUnchanged": true
+            },
+            "outOfOrderAndPrepend": {
+              "fallbacks": 2,
+              "firstSeqAfterPrepend": 901,
+              "lastSeqAfterOutOfOrder": 2000,
+              "matchesFull": true
+            },
+            "activity": {
+              "scanned": 4,
+              "text": "运行脚本"
+            }
+          }
+        ],
+        "costLines": [],
+        "v16StateLines": []
+      },
+      "compare": {
+        "status": "PASS",
+        "exitCode": 0,
+        "timedOut": false,
+        "error": null,
+        "durationMs": 31966,
+        "testFile": "test/v16fixture/v16_compare_test.dart",
+        "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/fixture-compare.log",
+        "logSha256": "184bf1070518ae7cd6d9431735ca594b72ac5a0e7480ecd7c541ccd4a1d0becf",
+        "records": [],
+        "costLines": [],
+        "v16StateLines": [],
+        "compare": {
+          "work": {
+            "1000+1": {
+              "events": 1000,
+              "append": 1,
+              "legacyReads": 27042,
+              "incrementalReads": 0,
+              "nodeCopies": 26,
+              "itemsBefore": 652,
+              "itemsDelta": 1,
+              "rows": 668,
+              "rowWritesDelta": 1
+            },
+            "1000+8": {
+              "events": 1000,
+              "append": 8,
+              "legacyReads": 27079,
+              "incrementalReads": 0,
+              "nodeCopies": 208,
+              "itemsBefore": 659,
+              "itemsDelta": 8,
+              "rows": 675,
+              "rowWritesDelta": 8
+            },
+            "1000+10": {
+              "events": 1000,
+              "append": 10,
+              "legacyReads": 27091,
+              "incrementalReads": 0,
+              "nodeCopies": 260,
+              "itemsBefore": 661,
+              "itemsDelta": 10,
+              "rows": 677,
+              "rowWritesDelta": 10
+            },
+            "10000+1": {
+              "events": 10000,
+              "append": 1,
+              "legacyReads": 323206,
+              "incrementalReads": 0,
+              "nodeCopies": 32,
+              "itemsBefore": 6492,
+              "itemsDelta": 1,
+              "rows": 6667,
+              "rowWritesDelta": 1
+            },
+            "10000+8": {
+              "events": 10000,
+              "append": 8,
+              "legacyReads": 323281,
+              "incrementalReads": 0,
+              "nodeCopies": 256,
+              "itemsBefore": 6499,
+              "itemsDelta": 8,
+              "rows": 6674,
+              "rowWritesDelta": 8
+            },
+            "10000+10": {
+              "events": 10000,
+              "append": 10,
+              "legacyReads": 323301,
+              "incrementalReads": 0,
+              "nodeCopies": 320,
+              "itemsBefore": 6501,
+              "itemsDelta": 10,
+              "rows": 6676,
+              "rowWritesDelta": 10
+            },
+            "50000+1": {
+              "events": 50000,
+              "append": 1,
+              "legacyReads": 1746370,
+              "incrementalReads": 0,
+              "nodeCopies": 37,
+              "itemsBefore": 32399,
+              "itemsDelta": 1,
+              "rows": 33334,
+              "rowWritesDelta": 1
+            },
+            "50000+8": {
+              "events": 50000,
+              "append": 8,
+              "legacyReads": 1746475,
+              "incrementalReads": 0,
+              "nodeCopies": 296,
+              "itemsBefore": 32406,
+              "itemsDelta": 8,
+              "rows": 33341,
+              "rowWritesDelta": 8
+            },
+            "50000+10": {
+              "events": 50000,
+              "append": 10,
+              "legacyReads": 1746521,
+              "incrementalReads": 0,
+              "nodeCopies": 370,
+              "itemsBefore": 32408,
+              "itemsDelta": 10,
+              "rows": 33343,
+              "rowWritesDelta": 10
+            }
+          },
+          "us": {
+            "1000+1": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 7837,
+                "minUs": 7064,
+                "maxUs": 41861,
+                "medianMs": 7.837,
+                "minMs": 7.064,
+                "maxMs": 41.861,
+                "samplesUs": [
+                  7064,
+                  7800,
+                  7837,
+                  10200,
+                  41861
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 70,
+                "minUs": 66,
+                "maxUs": 269,
+                "medianMs": 0.07,
+                "minMs": 0.066,
+                "maxMs": 0.269,
+                "samplesUs": [
+                  66,
+                  66,
+                  70,
+                  73,
+                  269
+                ]
+              }
+            },
+            "1000+8": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 6484,
+                "minUs": 6240,
+                "maxUs": 7687,
+                "medianMs": 6.484,
+                "minMs": 6.24,
+                "maxMs": 7.687,
+                "samplesUs": [
+                  6240,
+                  6411,
+                  6484,
+                  6545,
+                  7687
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 98,
+                "minUs": 78,
+                "maxUs": 745,
+                "medianMs": 0.098,
+                "minMs": 0.078,
+                "maxMs": 0.745,
+                "samplesUs": [
+                  78,
+                  87,
+                  98,
+                  101,
+                  745
+                ]
+              }
+            },
+            "1000+10": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 6051,
+                "minUs": 5837,
+                "maxUs": 7966,
+                "medianMs": 6.051,
+                "minMs": 5.837,
+                "maxMs": 7.966,
+                "samplesUs": [
+                  5837,
+                  5937,
+                  6051,
+                  6170,
+                  7966
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 93,
+                "minUs": 79,
+                "maxUs": 168,
+                "medianMs": 0.093,
+                "minMs": 0.079,
+                "maxMs": 0.168,
+                "samplesUs": [
+                  79,
+                  89,
+                  93,
+                  118,
+                  168
+                ]
+              }
+            },
+            "10000+1": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 25848,
+                "minUs": 25385,
+                "maxUs": 62318,
+                "medianMs": 25.848,
+                "minMs": 25.385,
+                "maxMs": 62.318,
+                "samplesUs": [
+                  25385,
+                  25439,
+                  25848,
+                  26351,
+                  62318
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 52,
+                "minUs": 48,
+                "maxUs": 77,
+                "medianMs": 0.052,
+                "minMs": 0.048,
+                "maxMs": 0.077,
+                "samplesUs": [
+                  48,
+                  49,
+                  52,
+                  56,
+                  77
+                ]
+              }
+            },
+            "10000+8": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 26205,
+                "minUs": 25572,
+                "maxUs": 35841,
+                "medianMs": 26.205,
+                "minMs": 25.572,
+                "maxMs": 35.841,
+                "samplesUs": [
+                  25572,
+                  25746,
+                  26205,
+                  28848,
+                  35841
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 70,
+                "minUs": 67,
+                "maxUs": 105,
+                "medianMs": 0.07,
+                "minMs": 0.067,
+                "maxMs": 0.105,
+                "samplesUs": [
+                  67,
+                  69,
+                  70,
+                  77,
+                  105
+                ]
+              }
+            },
+            "10000+10": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 26067,
+                "minUs": 23687,
+                "maxUs": 27668,
+                "medianMs": 26.067,
+                "minMs": 23.687,
+                "maxMs": 27.668,
+                "samplesUs": [
+                  23687,
+                  25648,
+                  26067,
+                  26442,
+                  27668
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 81,
+                "minUs": 76,
+                "maxUs": 88,
+                "medianMs": 0.081,
+                "minMs": 0.076,
+                "maxMs": 0.088,
+                "samplesUs": [
+                  76,
+                  81,
+                  81,
+                  83,
+                  88
+                ]
+              }
+            },
+            "50000+1": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 273845,
+                "minUs": 268788,
+                "maxUs": 294180,
+                "medianMs": 273.845,
+                "minMs": 268.788,
+                "maxMs": 294.18,
+                "samplesUs": [
+                  268788,
+                  272811,
+                  273845,
+                  283143,
+                  294180
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 56,
+                "minUs": 53,
+                "maxUs": 61,
+                "medianMs": 0.056,
+                "minMs": 0.053,
+                "maxMs": 0.061,
+                "samplesUs": [
+                  53,
+                  54,
+                  56,
+                  59,
+                  61
+                ]
+              }
+            },
+            "50000+8": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 187400,
+                "minUs": 167964,
+                "maxUs": 294742,
+                "medianMs": 187.4,
+                "minMs": 167.964,
+                "maxMs": 294.742,
+                "samplesUs": [
+                  167964,
+                  180112,
+                  187400,
+                  293642,
+                  294742
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 79,
+                "minUs": 76,
+                "maxUs": 112,
+                "medianMs": 0.079,
+                "minMs": 0.076,
+                "maxMs": 0.112,
+                "samplesUs": [
+                  76,
+                  78,
+                  79,
+                  80,
+                  112
+                ]
+              }
+            },
+            "50000+10": {
+              "legacy": {
+                "n": 5,
+                "medianUs": 274184,
+                "minUs": 261269,
+                "maxUs": 282981,
+                "medianMs": 274.184,
+                "minMs": 261.269,
+                "maxMs": 282.981,
+                "samplesUs": [
+                  261269,
+                  268962,
+                  274184,
+                  276193,
+                  282981
+                ]
+              },
+              "incremental": {
+                "n": 5,
+                "medianUs": 84,
+                "minUs": 81,
+                "maxUs": 102,
+                "medianMs": 0.084,
+                "minMs": 0.081,
+                "maxMs": 0.102,
+                "samplesUs": [
+                  81,
+                  82,
+                  84,
+                  91,
+                  102
+                ]
+              }
+            }
+          }
+        }
+      },
+      "widget": {
+        "status": "PASS",
+        "exitCode": 0,
+        "timedOut": false,
+        "error": null,
+        "durationMs": 23342,
+        "testFile": "test/v16fixture/v16_widget_contract_test.dart",
+        "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/fixture-widget.log",
+        "logSha256": "52234a3964b068cd323deb778d67ab48791a1a2f53f6bfbd929a57b894bd86d3",
+        "records": [
+          {
+            "prefix": "WIDGET",
+            "case": "open_50000",
+            "dbTotalEvents": 50000,
+            "loadedEvents": 50,
+            "requests": [
+              {
+                "sessionId": "task-1"
+              },
+              {
+                "sessionId": "task-1",
+                "afterSeq": 49950
+              }
+            ],
+            "itemCount": 53,
+            "renderedMessageKey50000": true,
+            "renderedMessageKey1": false
+          },
+          {
+            "prefix": "WIDGET",
+            "case": "append_1_then_8",
+            "requests": [
+              {
+                "sessionId": "task-1"
+              },
+              {
+                "sessionId": "task-1",
+                "afterSeq": 10
+              },
+              {
+                "sessionId": "task-1",
+                "afterSeq": 60
+              },
+              {
+                "sessionId": "task-1",
+                "afterSeq": 61
+              }
+            ],
+            "itemCountOpen": 53,
+            "itemCountAfter1": 54,
+            "itemCountAfter8": 62,
+            "delta1": 1,
+            "delta8": 8
+          },
+          {
+            "prefix": "WIDGET",
+            "case": "live_only",
+            "itemCountOpen": 53,
+            "itemCountAfterLive1": 54,
+            "itemCountAfterLive2": 54,
+            "cursorStayedAt60": true,
+            "pollBodiesAfterOpen": [
+              {
+                "sessionId": "task-1",
+                "afterSeq": 60
+              },
+              {
+                "sessionId": "task-1",
+                "afterSeq": 60
+              }
+            ]
+          }
+        ],
+        "costLines": [],
+        "v16StateLines": []
+      },
+      "probe": {
+        "status": "PASS",
+        "exitCode": 0,
+        "timedOut": false,
+        "error": null,
+        "durationMs": 24729,
+        "testFile": "test/v16fixture/v16_widget_probe_test.dart",
+        "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/fixture-probe.log",
+        "logSha256": "4370473c70fd8ab171b4c2f7029cbb71013bcf3ecb8a5d1efaa6be6edc29719d",
+        "records": [
+          {
+            "prefix": "PROBE",
+            "case": "open_idle_append",
+            "open": {
+              "updateTailCalls": 1,
+              "timelineValueNotifications": 1,
+              "rebuildTimelineCalls": 1,
+              "buildInputEvents": 50,
+              "actualBatch": 50,
+              "taskActivityCalls": 1,
+              "detailBuilds": 1,
+              "taskRowsBuilt": 1,
+              "taskRowsCount": 50,
+              "timelineItemCount": 50,
+              "itemBuilderCalls": 53
+            },
+            "idle30s": {
+              "polls": 32,
+              "refreshTailCalls": 32,
+              "refreshNoChangePolls": 32
+            },
+            "append1": {
+              "polls": 1,
+              "refreshTailCalls": 1,
+              "refreshChangedPolls": 1,
+              "updateTailCalls": 1,
+              "timelineValueNotifications": 1,
+              "rebuildTimelineCalls": 1,
+              "buildInputEvents": 51,
+              "actualBatch": 1,
+              "taskActivityCalls": 1,
+              "detailBuilds": 1,
+              "taskRowsBuilt": 1,
+              "taskRowsCount": 51,
+              "timelineItemCount": 51,
+              "itemBuilderCalls": 23
+            },
+            "append8": {
+              "polls": 1,
+              "refreshTailCalls": 1,
+              "refreshChangedPolls": 1,
+              "updateTailCalls": 1,
+              "timelineValueNotifications": 1,
+              "rebuildTimelineCalls": 1,
+              "buildInputEvents": 59,
+              "actualBatch": 8,
+              "taskActivityCalls": 1,
+              "detailBuilds": 1,
+              "taskRowsBuilt": 1,
+              "taskRowsCount": 59,
+              "timelineItemCount": 59,
+              "itemBuilderCalls": 31
+            }
+          },
+          {
+            "prefix": "PROBE",
+            "case": "live_only",
+            "firstLiveAppearance": {
+              "polls": 1,
+              "refreshTailCalls": 1,
+              "refreshChangedPolls": 1,
+              "updateTailCalls": 1,
+              "timelineValueNotifications": 1,
+              "rebuildTimelineCalls": 1,
+              "buildInputEvents": 51,
+              "taskActivityCalls": 1,
+              "detailBuilds": 1,
+              "taskRowsBuilt": 1,
+              "taskRowsCount": 51,
+              "timelineItemCount": 51,
+              "itemBuilderCalls": 23
+            },
+            "liveTextDelta": {
+              "polls": 1,
+              "refreshTailCalls": 1,
+              "refreshNoChangePolls": 1,
+              "liveDeltaPolls": 1,
+              "liveNotifications": 1
+            },
+            "liveSameText": {
+              "polls": 1,
+              "refreshTailCalls": 1,
+              "refreshNoChangePolls": 1
+            },
+            "streaming30s": {
+              "polls": 108,
+              "perSecond": 3.6,
+              "refreshTailCalls": 108,
+              "refreshNoChangePolls": 108,
+              "liveDeltaPolls": 108,
+              "liveNotifications": 108
+            },
+            "liveIdle30s": {
+              "polls": 34,
+              "refreshTailCalls": 34,
+              "refreshNoChangePolls": 34
+            }
+          },
+          {
+            "prefix": "PROBE",
+            "case": "todo_metadata_only",
+            "pollsOver15s": 17,
+            "refreshTailCalls": 17,
+            "refreshNoChangePolls": 17
+          }
+        ],
+        "costLines": [],
+        "v16StateLines": []
+      }
+    },
+    "compare": {
+      "work": {
+        "1000+1": {
+          "events": 1000,
+          "append": 1,
+          "legacyReads": 27042,
+          "incrementalReads": 0,
+          "nodeCopies": 26,
+          "itemsBefore": 652,
+          "itemsDelta": 1,
+          "rows": 668,
+          "rowWritesDelta": 1
+        },
+        "1000+8": {
+          "events": 1000,
+          "append": 8,
+          "legacyReads": 27079,
+          "incrementalReads": 0,
+          "nodeCopies": 208,
+          "itemsBefore": 659,
+          "itemsDelta": 8,
+          "rows": 675,
+          "rowWritesDelta": 8
+        },
+        "1000+10": {
+          "events": 1000,
+          "append": 10,
+          "legacyReads": 27091,
+          "incrementalReads": 0,
+          "nodeCopies": 260,
+          "itemsBefore": 661,
+          "itemsDelta": 10,
+          "rows": 677,
+          "rowWritesDelta": 10
+        },
+        "10000+1": {
+          "events": 10000,
+          "append": 1,
+          "legacyReads": 323206,
+          "incrementalReads": 0,
+          "nodeCopies": 32,
+          "itemsBefore": 6492,
+          "itemsDelta": 1,
+          "rows": 6667,
+          "rowWritesDelta": 1
+        },
+        "10000+8": {
+          "events": 10000,
+          "append": 8,
+          "legacyReads": 323281,
+          "incrementalReads": 0,
+          "nodeCopies": 256,
+          "itemsBefore": 6499,
+          "itemsDelta": 8,
+          "rows": 6674,
+          "rowWritesDelta": 8
+        },
+        "10000+10": {
+          "events": 10000,
+          "append": 10,
+          "legacyReads": 323301,
+          "incrementalReads": 0,
+          "nodeCopies": 320,
+          "itemsBefore": 6501,
+          "itemsDelta": 10,
+          "rows": 6676,
+          "rowWritesDelta": 10
+        },
+        "50000+1": {
+          "events": 50000,
+          "append": 1,
+          "legacyReads": 1746370,
+          "incrementalReads": 0,
+          "nodeCopies": 37,
+          "itemsBefore": 32399,
+          "itemsDelta": 1,
+          "rows": 33334,
+          "rowWritesDelta": 1
+        },
+        "50000+8": {
+          "events": 50000,
+          "append": 8,
+          "legacyReads": 1746475,
+          "incrementalReads": 0,
+          "nodeCopies": 296,
+          "itemsBefore": 32406,
+          "itemsDelta": 8,
+          "rows": 33341,
+          "rowWritesDelta": 8
+        },
+        "50000+10": {
+          "events": 50000,
+          "append": 10,
+          "legacyReads": 1746521,
+          "incrementalReads": 0,
+          "nodeCopies": 370,
+          "itemsBefore": 32408,
+          "itemsDelta": 10,
+          "rows": 33343,
+          "rowWritesDelta": 10
+        }
+      },
+      "us": {
+        "1000+1": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 7837,
+            "minUs": 7064,
+            "maxUs": 41861,
+            "medianMs": 7.837,
+            "minMs": 7.064,
+            "maxMs": 41.861,
+            "samplesUs": [
+              7064,
+              7800,
+              7837,
+              10200,
+              41861
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 70,
+            "minUs": 66,
+            "maxUs": 269,
+            "medianMs": 0.07,
+            "minMs": 0.066,
+            "maxMs": 0.269,
+            "samplesUs": [
+              66,
+              66,
+              70,
+              73,
+              269
+            ]
+          }
+        },
+        "1000+8": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 6484,
+            "minUs": 6240,
+            "maxUs": 7687,
+            "medianMs": 6.484,
+            "minMs": 6.24,
+            "maxMs": 7.687,
+            "samplesUs": [
+              6240,
+              6411,
+              6484,
+              6545,
+              7687
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 98,
+            "minUs": 78,
+            "maxUs": 745,
+            "medianMs": 0.098,
+            "minMs": 0.078,
+            "maxMs": 0.745,
+            "samplesUs": [
+              78,
+              87,
+              98,
+              101,
+              745
+            ]
+          }
+        },
+        "1000+10": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 6051,
+            "minUs": 5837,
+            "maxUs": 7966,
+            "medianMs": 6.051,
+            "minMs": 5.837,
+            "maxMs": 7.966,
+            "samplesUs": [
+              5837,
+              5937,
+              6051,
+              6170,
+              7966
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 93,
+            "minUs": 79,
+            "maxUs": 168,
+            "medianMs": 0.093,
+            "minMs": 0.079,
+            "maxMs": 0.168,
+            "samplesUs": [
+              79,
+              89,
+              93,
+              118,
+              168
+            ]
+          }
+        },
+        "10000+1": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 25848,
+            "minUs": 25385,
+            "maxUs": 62318,
+            "medianMs": 25.848,
+            "minMs": 25.385,
+            "maxMs": 62.318,
+            "samplesUs": [
+              25385,
+              25439,
+              25848,
+              26351,
+              62318
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 52,
+            "minUs": 48,
+            "maxUs": 77,
+            "medianMs": 0.052,
+            "minMs": 0.048,
+            "maxMs": 0.077,
+            "samplesUs": [
+              48,
+              49,
+              52,
+              56,
+              77
+            ]
+          }
+        },
+        "10000+8": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 26205,
+            "minUs": 25572,
+            "maxUs": 35841,
+            "medianMs": 26.205,
+            "minMs": 25.572,
+            "maxMs": 35.841,
+            "samplesUs": [
+              25572,
+              25746,
+              26205,
+              28848,
+              35841
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 70,
+            "minUs": 67,
+            "maxUs": 105,
+            "medianMs": 0.07,
+            "minMs": 0.067,
+            "maxMs": 0.105,
+            "samplesUs": [
+              67,
+              69,
+              70,
+              77,
+              105
+            ]
+          }
+        },
+        "10000+10": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 26067,
+            "minUs": 23687,
+            "maxUs": 27668,
+            "medianMs": 26.067,
+            "minMs": 23.687,
+            "maxMs": 27.668,
+            "samplesUs": [
+              23687,
+              25648,
+              26067,
+              26442,
+              27668
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 81,
+            "minUs": 76,
+            "maxUs": 88,
+            "medianMs": 0.081,
+            "minMs": 0.076,
+            "maxMs": 0.088,
+            "samplesUs": [
+              76,
+              81,
+              81,
+              83,
+              88
+            ]
+          }
+        },
+        "50000+1": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 273845,
+            "minUs": 268788,
+            "maxUs": 294180,
+            "medianMs": 273.845,
+            "minMs": 268.788,
+            "maxMs": 294.18,
+            "samplesUs": [
+              268788,
+              272811,
+              273845,
+              283143,
+              294180
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 56,
+            "minUs": 53,
+            "maxUs": 61,
+            "medianMs": 0.056,
+            "minMs": 0.053,
+            "maxMs": 0.061,
+            "samplesUs": [
+              53,
+              54,
+              56,
+              59,
+              61
+            ]
+          }
+        },
+        "50000+8": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 187400,
+            "minUs": 167964,
+            "maxUs": 294742,
+            "medianMs": 187.4,
+            "minMs": 167.964,
+            "maxMs": 294.742,
+            "samplesUs": [
+              167964,
+              180112,
+              187400,
+              293642,
+              294742
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 79,
+            "minUs": 76,
+            "maxUs": 112,
+            "medianMs": 0.079,
+            "minMs": 0.076,
+            "maxMs": 0.112,
+            "samplesUs": [
+              76,
+              78,
+              79,
+              80,
+              112
+            ]
+          }
+        },
+        "50000+10": {
+          "legacy": {
+            "n": 5,
+            "medianUs": 274184,
+            "minUs": 261269,
+            "maxUs": 282981,
+            "medianMs": 274.184,
+            "minMs": 261.269,
+            "maxMs": 282.981,
+            "samplesUs": [
+              261269,
+              268962,
+              274184,
+              276193,
+              282981
+            ]
+          },
+          "incremental": {
+            "n": 5,
+            "medianUs": 84,
+            "minUs": 81,
+            "maxUs": 102,
+            "medianMs": 0.084,
+            "minMs": 0.081,
+            "maxMs": 0.102,
+            "samplesUs": [
+              81,
+              82,
+              84,
+              91,
+              102
+            ]
+          }
+        }
+      }
+    }
+  },
+  "retestPlan": {
+    "status": "PASS",
+    "exitCode": 0,
+    "timedOut": false,
+    "error": null,
+    "durationMs": 27726,
+    "testFile": "test/v16retest/v16_retest_anchor_plan_test.dart",
+    "log": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/retest-anchor-plan.log",
+    "logSha256": "7da5ede62c10ebd691d94e35fdeeaebb756059872e75f232a8eba9bd013c3e3a",
+    "records": [
+      {
+        "prefix": "RETEST-PLAN",
+        "schema": "bunny-v16-telegram-retest-plan/v1",
+        "seed": 20261230,
+        "warmup": 2,
+        "reps": 5,
+        "n": 5,
+        "loadedEvents": 50000,
+        "rowsAtLoad": 33333,
+        "itemsAtLoad": 32398,
+        "focusRequestId": "req-1",
+        "scenarios": [
+          {
+            "append": 1,
+            "timing": {
+              "n": 5,
+              "warmup": 2,
+              "medianMs": 0.038,
+              "minMs": 0.031,
+              "maxMs": 0.123,
+              "samplesMs": [
+                0.123,
+                0.031,
+                0.033,
+                0.043,
+                0.038
+              ],
+              "rowsBefore": 33333,
+              "rowsAfter": 33334,
+              "rowWritesDelta": 1,
+              "changed": 1,
+              "nodeCopies": 37,
+              "fallbacks": 0
+            },
+            "oldMapReads": 0,
+            "oldMapContains": 0,
+            "oldMapIterations": 0,
+            "oldMapTotal": 0,
+            "nodeCopies": 37,
+            "rowWritesDelta": 1,
+            "rowPlanVerified": true,
+            "focusRequestId": "req-1",
+            "focusVerified": true
+          },
+          {
+            "append": 8,
+            "timing": {
+              "n": 5,
+              "warmup": 2,
+              "medianMs": 0.053,
+              "minMs": 0.053,
+              "maxMs": 0.078,
+              "samplesMs": [
+                0.078,
+                0.053,
+                0.053,
+                0.071,
+                0.053
+              ],
+              "rowsBefore": 33333,
+              "rowsAfter": 33341,
+              "rowWritesDelta": 8,
+              "changed": 8,
+              "nodeCopies": 296,
+              "fallbacks": 0
+            },
+            "oldMapReads": 0,
+            "oldMapContains": 0,
+            "oldMapIterations": 0,
+            "oldMapTotal": 0,
+            "nodeCopies": 296,
+            "rowWritesDelta": 8,
+            "rowPlanVerified": true,
+            "focusRequestId": "req-1",
+            "focusVerified": true
+          },
+          {
+            "append": 10,
+            "timing": {
+              "n": 5,
+              "warmup": 2,
+              "medianMs": 0.077,
+              "minMs": 0.059,
+              "maxMs": 0.097,
+              "samplesMs": [
+                0.078,
+                0.097,
+                0.059,
+                0.067,
+                0.077
+              ],
+              "rowsBefore": 33333,
+              "rowsAfter": 33343,
+              "rowWritesDelta": 10,
+              "changed": 10,
+              "nodeCopies": 370,
+              "fallbacks": 0
+            },
+            "oldMapReads": 0,
+            "oldMapContains": 0,
+            "oldMapIterations": 0,
+            "oldMapTotal": 0,
+            "nodeCopies": 370,
+            "rowWritesDelta": 10,
+            "rowPlanVerified": true,
+            "focusRequestId": "req-1",
+            "focusVerified": true
+          }
+        ],
+        "note": "Actual product _TaskRows/_TaskRowIndex via disposable fixture augmentation; synthetic host VM only."
+      }
+    ],
+    "costLines": [],
+    "v16StateLines": []
+  },
+  "probe": {
+    "status": "PASS",
+    "exitCode": 0,
+    "out": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/results-v16-retest-probe.json",
+    "stdout": "{\n  \"ok\": true,\n  \"exitCode\": 0,\n  \"out\": \"/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v16-telegram-retest/dsh-go/tooling/bunny-reliability/v16-telegram-retest/results/results-v16-retest-probe.json\",\n  \"cases\": 3,\n  \"restoredMatchesOriginal\": true,\n  \"patchedDiffersFromOriginal\": true,\n  \"error\": null\n}\n",
+    "stderr": "",
+    "ok": true,
+    "restoredMatchesOriginal": true,
+    "patchedDiffersFromOriginal": true,
+    "patchSha256": "1a19f45b8aafa556baf59b27028f7003caf9741e7a0df9fb056ccfa156eca8f0",
+    "cases": [
+      {
+        "case": "open_idle_append",
+        "open": {
+          "updateTailCalls": 1,
+          "timelineValueNotifications": 1,
+          "rebuildTimelineCalls": 1,
+          "buildInputEvents": 50,
+          "actualBatch": 50,
+          "taskActivityCalls": 1,
+          "taskActivityScannedEvents": 1,
+          "detailBuilds": 1,
+          "taskRowsBuilt": 1,
+          "taskRowsCount": 50,
+          "timelineItemCount": 50,
+          "itemBuilderCalls": 53
+        },
+        "idle30s": {
+          "polls": 32,
+          "refreshTailCalls": 32,
+          "refreshNoChangePolls": 32
+        },
+        "append1": {
+          "polls": 1,
+          "refreshTailCalls": 1,
+          "refreshChangedPolls": 1,
+          "updateTailCalls": 1,
+          "timelineValueNotifications": 1,
+          "rebuildTimelineCalls": 1,
+          "buildInputEvents": 51,
+          "actualBatch": 1,
+          "taskActivityCalls": 1,
+          "taskActivityScannedEvents": 1,
+          "detailBuilds": 1,
+          "taskRowsBuilt": 1,
+          "taskRowsCount": 51,
+          "timelineItemCount": 51,
+          "itemBuilderCalls": 23
+        },
+        "append8": {
+          "polls": 1,
+          "refreshTailCalls": 1,
+          "refreshChangedPolls": 1,
+          "updateTailCalls": 1,
+          "timelineValueNotifications": 1,
+          "rebuildTimelineCalls": 1,
+          "buildInputEvents": 59,
+          "actualBatch": 8,
+          "taskActivityCalls": 1,
+          "taskActivityScannedEvents": 1,
+          "detailBuilds": 1,
+          "taskRowsBuilt": 1,
+          "taskRowsCount": 59,
+          "timelineItemCount": 59,
+          "itemBuilderCalls": 31
+        }
+      },
+      {
+        "case": "live_only",
+        "firstLiveAppearance": {
+          "polls": 1,
+          "refreshTailCalls": 1,
+          "refreshChangedPolls": 1,
+          "updateTailCalls": 1,
+          "timelineValueNotifications": 1,
+          "rebuildTimelineCalls": 1,
+          "buildInputEvents": 51,
+          "taskActivityCalls": 1,
+          "taskActivityScannedEvents": 1,
+          "detailBuilds": 1,
+          "taskRowsBuilt": 1,
+          "taskRowsCount": 51,
+          "timelineItemCount": 51,
+          "itemBuilderCalls": 23
+        },
+        "liveTextDelta": {
+          "polls": 1,
+          "refreshTailCalls": 1,
+          "refreshNoChangePolls": 1,
+          "liveDeltaPolls": 1,
+          "liveNotifications": 1
+        },
+        "liveSameText": {
+          "polls": 1,
+          "refreshTailCalls": 1,
+          "refreshNoChangePolls": 1
+        },
+        "streaming30s": {
+          "polls": 108,
+          "perSecond": 3.6,
+          "refreshTailCalls": 108,
+          "refreshNoChangePolls": 108,
+          "liveDeltaPolls": 108,
+          "liveNotifications": 108
+        },
+        "liveIdle30s": {
+          "polls": 34,
+          "refreshTailCalls": 34,
+          "refreshNoChangePolls": 34
+        }
+      },
+      {
+        "case": "todo_metadata_only",
+        "pollsOver15s": 17,
+        "refreshTailCalls": 17,
+        "refreshNoChangePolls": 17
+      }
+    ],
+    "events": [
+      {
+        "step": "pub-get-offline",
+        "status": 0
+      },
+      {
+        "step": "patch-apply",
+        "status": 0,
+        "stdout": "patching file lib/bunny/bunny_activity.dart\npatching file lib/bunny/bunny_task_activity.dart\npatching file lib/bunny/bunny_task_detail.dart\npatching file lib/bunny/v16_diag.dart",
+        "stderr": ""
+      },
+      {
+        "step": "patch-reverse",
+        "status": 0,
+        "stdout": "patching file lib/bunny/bunny_activity.dart\npatching file lib/bunny/bunny_task_activity.dart\npatching file lib/bunny/bunny_task_detail.dart\npatching file lib/bunny/v16_diag.dart",
+        "stderr": ""
+      }
+    ]
+  },
+  "notes": [
+    "All events/tasks are synthetic; fixtures never touch accounts, models, network services or a device.",
+    "Timings are Flutter test VM wall-clock samples from synthetic maps; they are not device frame rate, APK or power measurements.",
+    "Default open of a 50k-event library loads only the latest 50 events; loaded-50k append benchmarks are pure/plan host measurements, separately labelled.",
+    "Old-map access is counted with fixture Map wrappers; product files in the worktree are never modified.",
+    "Probe counters come from a throwaway copy patched with instrumentation/detail-probe.patch; the copy is removed and the patch reversed (hashes recorded)."
+  ],
+  "ok": true
+}

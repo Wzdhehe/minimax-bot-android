@@ -1,0 +1,14 @@
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v16-retest/scratch/dsh-go/app/test/v16retest/v16_retest_widget_test.dart
+00:00 +0: opening a 50000-event running task loads only the latest 50
+V16TG|RETEST|{"case":"open_50000","dbTotalEvents":50000,"loadedEvents":50,"requests":[{"sessionId":"task-1"},{"sessionId":"task-1","afterSeq":49950}],"itemCount":53,"renderedMessageKey50000":true,"renderedMessageKey1":false}
+00:01 +1: running task appends one then eight persisted events on tail polls
+V16TG|RETEST|{"case":"append_1_then_8","requests":[{"sessionId":"task-1"},{"sessionId":"task-1","afterSeq":10},{"sessionId":"task-1","afterSeq":60},{"sessionId":"task-1","afterSeq":61}],"itemCountOpen":53,"itemCountAfter1":54,"itemCountAfter8":62,"delta1":1,"delta8":8}
+00:02 +2: live appearance is transient then persisted row replaces it once
+V16TG|RETEST|{"case":"live_then_persisted","itemCountOpen":53,"itemCountAfterLive1":54,"itemCountAfterLive2":54,"itemCountAfterPersisted":54,"liveDelta":1,"persistDelta":0,"cursorAfterPersisted":61,"pollBodies":[{"sessionId":"task-1","afterSeq":60},{"sessionId":"task-1","afterSeq":60},{"sessionId":"task-1","afterSeq":60},{"sessionId":"task-1","afterSeq":61}],"lastRequestAfterSeq":61}
+00:02 +3: reader keeps visible message and scroll offset when a poll appends ten
+V16TG|RETEST|{"case":"anchor_append_10","loadedBefore":50,"loadedAfter":60,"servedLatest":60,"itemCountBefore":52,"itemCountAfter":62,"scrollOffsetBefore":100.0,"scrollOffsetAfter":100.0,"anchorTopLeftBefore":{"dx":16.0,"dy":304.0},"anchorTopLeftAfter":{"dx":16.0,"dy":304.0},"anchorPreserved":true}
+00:02 +4: All tests passed!
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
