@@ -13,3 +13,9 @@
 d72b194 首阶段 Node 手机、订阅、专项 34/34。接入 POST /bunny/skydive，登录代次来自 historyIdentity，稳定 owner 分隔选择，失效目录不回退付费来源。状态仅活动时单个 watch 挂起，闲置无轮询。新输入取消旧只读规划，保留手机批次。工具端只接受完整单个调用。control.wait 保留提问，暂停、取消和新动作分开。占用设备时不以 status 的 busy 代替目标权限。先验证前台，再由用户核对原始问题，Android phoneApprove 后 PhoneGate 复核。串行提交等设备安全点，未知步骤交还用户。已授权视觉只传 mbot_phone_frame 一次性引用，使用原生 OCR，不取原图。
 
 以真实 createContextStore 和 createContextCompactor 做 85 轮 SQLite 内存夹具。第一次合成摘要错误用了主聊五段，task 解析按预期拒绝。修正替身按 TASK_HEADINGS 八段输出，断言保留最新修正、目标、隔离另一任务及拒绝超预算。12 项专项通过。复用 preview 的 context.prepareTurn / abort 和预算，临时命名空间仅开放给当前窗口，切换任务与关闭时撤销，收据只含步骤类型与结果，不记节点和视觉。异常杀进程无恢复执行，孤立摘要清理仍需主控覆盖。后台预压缩与硬预算走已有服务。
+
+## CHECKPOINT 3
+
+Flutter 3.47.9、Dart 3.13.7，使用合成通道替身。独立回归 48/48，包含 7 项新增测试，100 次开合、15 秒虚拟按住、乱序转写、重复提交、stopped / unknown / stale、撤权及设置选择。初跑缺 package_graph、临时空间不足和字体路径缺失均未算通过，改在独立内存文件系统复用已安装的同项目依赖，指定 DSH_TEST_FONT_DIR 后重跑。未改原断言。独立设置入口 showBunnySkydiveModel(context, controller) 复用现有排序，模型选择不要求打开窗。未接真实录音或原生窗。
+
+Linux Preview 使用 test-bunny-store --preview 及 test-bunny-skydive-preview.py。真实 socketpair、SQLite、startPreview，模型和手机 FD 是合成替身。运行三次进程，验证助手和独立配置、观察待授权、不污染主聊、保存选择、重启不恢复窗口和旧会话失败。原 phone-chain 也通过。
