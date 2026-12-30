@@ -3,11 +3,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-typedef _Data = Map<String, dynamic>;
+typedef BunnyReadData = Map<String, dynamic>;
 
 // These routes accept flat, scalar read arguments. Never put a credential,
 // payload of a mutation, or a result in a process-wide cache.
-String bunnyReadKey(String action, _Data? body) {
+String bunnyReadKey(String action, BunnyReadData? body) {
   if (body == null) return action;
   final fields = body.keys.toList()..sort();
   return jsonEncode([
@@ -24,7 +24,12 @@ class BunnyReadTransport {
   final _pending = <String, _Lease>{};
   int epoch = 0;
 
-  Future<_Data> run(String action, _Data? body, Duration remaining, Future<_Data> Function(HttpClient) work) {
+  Future<BunnyReadData> run(
+    String action,
+    BunnyReadData? body,
+    Duration remaining,
+    Future<BunnyReadData> Function(HttpClient) work,
+  ) {
     if (remaining <= Duration.zero) return Future.error(TimeoutException("Bunny read"));
     final key = bunnyReadKey(action, body);
     final found = _pending[key];
@@ -77,7 +82,7 @@ class _Lease {
   _Lease(this.http);
   final HttpClient http;
   late final Timer timer;
-  final result = Completer<_Data>();
+  final result = Completer<BunnyReadData>();
   void abort(Object error, [StackTrace? stack]) {
     timer.cancel();
     http.close(force: true);
@@ -95,7 +100,7 @@ class BunnyReadCooling implements Exception {
 class BunnyReadGate {
   final _pending = <Object, _Pending>{};
 
-  Future<_Data> read(Object key, Future<_Data> Function() start) {
+  Future<BunnyReadData> read(Object key, Future<BunnyReadData> Function() start) {
     final prior = _pending[key];
     if (prior != null) {
       if (prior.result.isCompleted) return Future.error(const BunnyReadCooling());
@@ -134,7 +139,7 @@ class BunnyReadGate {
 }
 
 class _Pending {
-  final result = Completer<_Data>();
+  final result = Completer<BunnyReadData>();
   late Timer timer;
 }
 
