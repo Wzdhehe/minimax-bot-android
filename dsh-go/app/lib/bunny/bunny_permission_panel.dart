@@ -13,11 +13,13 @@ typedef ApprovalEntry = ({String id, int expires, Widget child});
 typedef ApprovalMap = Map<String, dynamic>;
 typedef ApprovalCall = Future<ApprovalMap> Function(String, ApprovalMap);
 
+typedef ApprovalKey = (String, String);
+
 /// Both routes share a request latch. Only IDs are retained, never parameters.
 class ApprovalLedger extends ChangeNotifier {
   ApprovalLedger({this.submitLimit = const Duration(seconds: 10), this.readLimit = const Duration(seconds: 5)});
   final Duration submitLimit, readLimit;
-  void _close(String id, ApprovalMap receipt) {
+  void _close(ApprovalKey key, ApprovalMap receipt) {
     final tag = receipt['approval'];
     if (tag is int && tag >= 0 && tag <= 0xffffffff) {
       final elapsed = Stopwatch()..start();
@@ -25,39 +27,46 @@ class ApprovalLedger extends ChangeNotifier {
         bunnyLog.record('approvalFrame', 'ok', approval: tag, ms: elapsed.elapsedMilliseconds);
       });
     }
-    _closed.add(id);
+    _closed.add(key);
     if (_closed.length > 512) _closed.remove(_closed.first);
   }
 
   static final shared = ApprovalLedger();
-  final _inflight = <String>{}, _closed = <String>{}, _unknown = <String, ApprovalMap>{};
-  bool closed(String id) => _closed.contains(id);
-  bool busy(String id) => _inflight.contains(id);
-  bool uncertain(String id) => _unknown.containsKey(id);
+  // Both routes follow the active profile. Capture the key before awaiting
+  // so an old receipt never changes the new profile's latch.
+  String _scope = '';
+  void bindScope(String scope) => _scope = scope;
+  ApprovalKey keyFor(String id) => (_scope, id);
+  final _inflight = <ApprovalKey>{}, _closed = <ApprovalKey>{}, _unknown = <ApprovalKey, ApprovalMap>{};
+  bool closed(String id) => _closed.contains(keyFor(id));
+  bool busy(String id) => _inflight.contains(keyFor(id));
+  bool uncertain(String id) => _unknown.containsKey(keyFor(id));
   Future<void> refresh(ApprovalCall call, String id) async {
-    final owner = _unknown[id];
-    if (owner == null || !_inflight.add(id)) return;
+    final key = keyFor(id);
+    final owner = _unknown[key];
+    if (owner == null || !_inflight.add(key)) return;
     notifyListeners();
     try {
       final reply = await call('permission', {'op': 'receipt', ...owner}).timeout(readLimit);
       if (reply['requestId'] != id) return;
       if (reply['accepted'] == true || reply['outcome'] == 'expired') {
-        _close(id, reply);
+        _close(key, reply);
       } else if (reply['outcome'] != 'pending') {
         return;
       }
-      _unknown.remove(id);
+      _unknown.remove(key);
     } catch (_) {
       // Keep the latch until the host confirms a terminal or pending state.
     } finally {
-      _inflight.remove(id);
+      _inflight.remove(key);
       notifyListeners();
     }
   }
 
   Future<ApprovalMap> decide(ApprovalCall call, String action, ApprovalMap body, ApprovalMap owner) async {
     final id = owner['requestId'] as String;
-    if (closed(id) || !_inflight.add(id)) throw StateError('permission_closed');
+    final key = keyFor(id);
+    if (closed(id) || !_inflight.add(key)) throw StateError('permission_closed');
     notifyListeners();
     try {
       ApprovalMap reply;
@@ -69,24 +78,25 @@ class ApprovalLedger extends ChangeNotifier {
         if (action == 'task/permission' && (reply['requestId'] != id || reply['status'] != 'answered'))
           throw StateError('missing_receipt');
       } catch (_) {
-        _unknown[id] = owner;
+        _unknown[key] = owner;
+        if (key != keyFor(id)) throw StateError('stale_approval');
         reply = await call('permission', {'op': 'receipt', ...owner}).timeout(readLimit);
         if (reply['requestId'] != id) throw StateError('missing_receipt');
         if (reply['outcome'] == 'pending') {
-          _unknown.remove(id);
+          _unknown.remove(key);
           throw StateError('approval_pending');
         }
         if (reply['accepted'] != true && reply['outcome'] != 'expired') throw StateError('missing_receipt');
       }
-      _unknown.remove(id);
-      _close(id, reply);
+      _unknown.remove(key);
+      _close(key, reply);
       // Expiry has no decision. Reconcile without starting an approved turn.
       if (reply['outcome'] == 'expired') return reply;
       final wanted = body['decision'] ?? body['permission']?['decision'];
       if (reply['decision'] != wanted) throw StateError('permission_changed');
       return reply;
     } finally {
-      _inflight.remove(id);
+      _inflight.remove(key);
       notifyListeners();
     }
   }

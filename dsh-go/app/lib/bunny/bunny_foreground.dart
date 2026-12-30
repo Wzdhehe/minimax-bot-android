@@ -115,10 +115,12 @@ extension _ForegroundApprovals on BunnyHomeState {
     if (!web && !ubuntu && !automaticGeneration(mode, r.permissionAction ?? '', q)) return;
     final epoch = _grantEpoch;
     final ledger = ApprovalLedger.shared;
+    final key = ledger.keyFor(id);
     bool valid() =>
         _foreground &&
         !failed &&
         epoch == _grantEpoch &&
+        key == ledger.keyFor(id) &&
         permission == mode &&
         !ledger.closed(id) &&
         !ledger.busy(id) &&
@@ -129,7 +131,7 @@ extension _ForegroundApprovals on BunnyHomeState {
                 (BunnyBrowser.state.value?['task'] == null ||
                     BunnyBrowser.state.value?['task'] == r.sessionId))) &&
         current();
-    if (_attemptedGrants.contains(id) || !valid() || !_granting.add(id)) return;
+    if (_attemptedGrants.contains(key) || !valid() || !_granting.add(key)) return;
     // No chat send lock or cross-tool queue. Native BrowserLease is exclusive.
     Future<void> grant() async {
       try {
@@ -139,18 +141,18 @@ extension _ForegroundApprovals on BunnyHomeState {
           final prefs = await BunnyBrowser.channel.invokeMapMethod('browserSettings');
           if (!valid()) return;
           if (prefs?['enabled'] != true || prefs?['publicAuto'] != true) {
-            _rememberAttempt(id);
+            _rememberAttempt(key);
             return;
           }
         }
         if (!valid()) return;
-        _rememberAttempt(id);
+        _rememberAttempt(key);
         if (web) {
           try {
             await BunnyBrowser.approve(r.sessionId, id, q, valid, submit, automatic: true);
           } on BunnyBrowserOccupied {
             // Reconsider on the next owner change or normal inbox update.
-            _attemptedGrants.remove(id);
+            _attemptedGrants.remove(key);
           }
         } else if (ubuntu) {
           await tryUbuntuGrant(r.sessionId, id, mode, valid, submit);
@@ -169,9 +171,9 @@ extension _ForegroundApprovals on BunnyHomeState {
       } catch (_) {
         // Never replay an uncertain native grant. Leave explicit controls and
         // the existing receipt reconciler available.
-        _rememberAttempt(id);
+        _rememberAttempt(key);
       } finally {
-        _granting.remove(id);
+        _granting.remove(key);
         _grantRevision.value++;
       }
     }
@@ -183,12 +185,12 @@ extension _ForegroundApprovals on BunnyHomeState {
     }
   }
 
-  void _rememberAttempt(String id) {
+  void _rememberAttempt((String, String) id) {
     _attemptedGrants.add(id);
     if (_attemptedGrants.length > 512) _attemptedGrants.remove(_attemptedGrants.first);
   }
 }
 
-final _granting = <String>{};
-final _attemptedGrants = <String>{};
+final _granting = <(String, String)>{};
+final _attemptedGrants = <(String, String)>{};
 final _grantRevision = ValueNotifier(0);

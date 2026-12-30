@@ -418,7 +418,7 @@ class BunnyHome extends StatefulWidget {
 
   static Widget grantControls(String id, Widget fallback) => ValueListenableBuilder(
     valueListenable: _grantRevision, child: fallback,
-    builder: (_, _, child) => _granting.contains(id) ? const SizedBox.shrink() : child!,
+    builder: (_, _, child) => _granting.contains(ApprovalLedger.shared.keyFor(id)) ? const SizedBox.shrink() : child!,
   );
 
   static String mediaMode(BuildContext context) =>
@@ -1246,6 +1246,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   bool _bindOwner(BunnyData page) {
     final session = page['mainSessionId'];
     final owner = page['historyScope'];
+    if (widget.taskChat == null && owner is String && owner.isNotEmpty) {
+      ApprovalLedger.shared.bindScope(owner);
+    }
     final ownerChanged = _differentOwner(page);
     final changed = ownerChanged || _rotated(page);
     if (changed) {
@@ -2906,7 +2909,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _stoppingWorkers.remove(stopping);
         if(mounted) {
           for(final e in _taskRequests.where((e)=>e.task.sessionId==stopping)) {
-            _rememberAttempt(e.request.requestId);
+            _rememberAttempt(ApprovalLedger.shared.keyFor(e.request.requestId));
           }
           unawaited(_refreshTaskInbox());
         }
