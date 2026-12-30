@@ -208,7 +208,7 @@ class BunnyPhoneService : AccessibilityService() {
             it.label to Rect().also(it.node::getBoundsInWindow)
         }
 
-        override fun screenshot(app: String, check: () -> Unit): ByteArray? {
+        override fun observeFrame(app: String, check: () -> Unit, labels: (List<String>) -> Unit): ByteArray? {
             captured = null
             if (Build.VERSION.SDK_INT < 34 || !canCaptureWindow()) return null
             fun verified(): View {
@@ -225,13 +225,23 @@ class BunnyPhoneService : AccessibilityService() {
                 width = w
                 height = h
             }
-            val after = verified()
-            if (!after.safeForImage || before.labels() != after.labels() || positions != layout(after)) {
-                bytes?.fill(0)
-                return null
+            if (bytes == null) return null
+            var delivered = false
+            try {
+                check()
+                val nodes = before.labels()
+                val extra = if (PhoneOcrPolicy.needed(nodes)) {
+                    PhoneOcrPolicy.filter(nodes, PhoneOcr.read(bytes)) ?: return null
+                } else emptyList()
+                val after = verified()
+                if (!after.safeForImage || nodes != after.labels() || positions != layout(after)) return null
+                labels(extra)
+                captured = positions
+                delivered = true
+                return bytes
+            } finally {
+                if (!delivered) bytes.fill(0)
             }
-            if (bytes != null) captured = positions
-            return bytes
         }
 
         override fun inspect(app: String, check: () -> Unit): List<String> {

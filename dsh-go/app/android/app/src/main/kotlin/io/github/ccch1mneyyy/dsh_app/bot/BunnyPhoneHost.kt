@@ -77,8 +77,8 @@ internal object BunnyPhoneHost {
     fun stop() = gate.stop()
     fun stop(owner: PhoneSurface) = gate.stop(owner)
 
-    fun capture(c: Context, ref: String, vision: String, cancelled: () -> Boolean): ByteArray? =
-        gate.capture(ref,vision,{ target(c) },cancelled)
+    fun capture(c: Context, ref: String, vision: String, cancelled: () -> Boolean, labels: (List<String>) -> Unit = {}): ByteArray? =
+        gate.capture(ref,vision,{ target(c) },cancelled,labels)
 
     fun command(c: Context, request: JSONObject, vision: String?, cancelled: () -> Boolean): JSONObject {
         // Recheck app eligibility per command, not under the lock on every poll.

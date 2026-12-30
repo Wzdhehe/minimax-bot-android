@@ -140,7 +140,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                     browserFrame = if (preview) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser::capture else null,
                     browser = if (preview) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser::command else null,
                     phone = if (preview) { body, vision, cancelled -> BunnyPhoneHost.command(context,body,vision,cancelled) } else null,
-                    phoneFrame = if (preview) { ref, vision, cancelled -> BunnyPhoneHost.capture(context,ref,vision,cancelled) } else null,
+                    phoneFrame = if (preview) { ref, vision, cancelled, labels -> BunnyPhoneHost.capture(context,ref,vision,cancelled,labels) } else null,
                     web = if (preview) BunnyWeb { io.github.ccch1mneyyy.dsh_app.model.BunnySearchSettings.read(context) } else null, mmx = if (preview) BunnyMmx.gate else null,
                     searchProvider = { BunnyMmx.search(context,it) }
                 ).also { broker = it }

@@ -45,7 +45,7 @@ internal class NativeModelBroker(
     private val ubuntu: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val browser: ((JSONObject, () -> Boolean) -> JSONObject)? = null,
     private val phone: ((JSONObject, String?, () -> Boolean) -> JSONObject)? = null,
-    private val phoneFrame: ((String, String, () -> Boolean) -> ByteArray?)? = null,
+    private val phoneFrame: ((String, String, () -> Boolean, (List<String>) -> Unit) -> ByteArray?)? = null,
     private val searchProvider: (NativeProvider) -> NativeProvider = { it },
     private val browserFrame: ((String, String, () -> Boolean) -> ByteArray?)? = null,
     private val logger: (ModelBrokerCode) -> Unit = {},
@@ -204,13 +204,14 @@ internal class NativeModelBroker(
             var original: NativeModelRequest? = null
             val call = if (webRequest != null) web!!.open(webRequest) else {
                 val upstream = if (request.payload != null) {
-                    provider.preparePayload(request.modelId, request.payload, browserCapture = { ref ->
+                    val labels = mutableListOf<String>()
+                    provider.preparePayload(request.modelId, request.payload, phoneLabels = labels, browserCapture = { ref ->
                         require(current.supportsImageInput && request.web == null)
                         requireNotNull(browserFrame)(ref, "${request.providerId} / ${request.modelId}") {
                             cancellation.cancelled.get()
                         }
                     }) { ref ->
-                        requireNotNull(phoneFrame)(ref,requireNotNull(vision)) { cancellation.cancelled.get() }
+                        requireNotNull(phoneFrame)(ref,requireNotNull(vision), { cancellation.cancelled.get() }) { labels.addAll(it) }
                     }
                 } else provider.prepare(request.modelId, request.messages!!)
                 if (cancellation.cancelled.get()) return

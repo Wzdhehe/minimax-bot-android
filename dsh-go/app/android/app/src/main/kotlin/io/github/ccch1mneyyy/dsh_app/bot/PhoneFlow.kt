@@ -88,6 +88,7 @@ internal interface PhoneSurface {
     fun begin(app: String, check: () -> Unit): List<String>
     fun inspect(app: String, check: () -> Unit): List<String>
     fun step(app: String, step: PhoneStep, check: () -> Unit): List<String>
+    fun observeFrame(app: String, check: () -> Unit, labels: (List<String>) -> Unit) = screenshot(app,check)
     fun screenshot(app: String, check: () -> Unit): ByteArray? = null
     fun close()
 }
@@ -162,7 +163,7 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
 
     // The isolated task only gets a single-use reference. Pixels go straight
     // into the approved model request in Main, never through tool events.
-    fun capture(key: String, vision: String, app: () -> String?, cancelled: () -> Boolean): ByteArray? =
+    fun capture(key: String, vision: String, app: () -> String?, cancelled: () -> Boolean, labels: (List<String>) -> Unit = {}): ByteArray? =
         synchronized(serial) {
             val owner = synchronized(this) {
                 expire()
@@ -180,7 +181,7 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
             }
             try {
                 check()
-                val data = owner.surface.screenshot(owner.plan.app,check)
+                val data = owner.surface.observeFrame(owner.plan.app,check,labels)
                 check()
                 if (!owner.plan.select) stop(owner.surface)
                 data
