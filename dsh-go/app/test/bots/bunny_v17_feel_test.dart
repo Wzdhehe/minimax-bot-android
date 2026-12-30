@@ -54,8 +54,9 @@ void main() {
       client.handler = (name, args) async {
         final op = args?['op'];
         if (name == 'spaces' && pending.containsKey(op)) return pending[op]!.future;
-        if (name == 'spaces' && op == 'list')
+        if (name == 'spaces' && op == 'list') {
           return {'__handled__': true, 'revision': 1, 'slots': 2, 'childLimit': 2, 'autoReview': false};
+        }
         return {};
       };
       const channel = MethodChannel('minimax/bot-settings');
@@ -119,7 +120,7 @@ void main() {
         final k = e.$2?['op']?.toString() ?? e.$1;
         counts[k] = (counts[k] ?? 0) + 1;
       }
-      print(
+      debugPrint(
         'FEEL cold=$cold $all late=[$late] calls=$counts status=$status ms=${t.binding.clock.now().difference(start).inMilliseconds}',
       );
       if (!cold) await back();
@@ -174,7 +175,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       drift = (at - h.scroll.offset).abs();
     });
-    print('FEEL mixed $m calls=${client.calls.length} peak=$peak drift=$drift end=${h.scroll.offset}');
+    debugPrint('FEEL mixed $m calls=${client.calls.length} peak=$peak drift=$drift end=${h.scroll.offset}');
     expect(peak, greaterThan(500));
     expect(drift, 0);
     expect(m.parses, greaterThan(0));
@@ -248,7 +249,7 @@ void main() {
         await t.pumpAndSettle();
         expect(h.messages, hasLength(40));
         shift = (t.getTopLeft(target).dy - y).abs();
-        print("FEEL settlement=${y - initial} response=$shift");
+        debugPrint("FEEL settlement=${y - initial} response=$shift");
         expect(shift, lessThan(1));
         expect(h.draft.value, edit);
         c.state['messages'] = [...c.state['messages'], row('one'), row('two')];
@@ -258,7 +259,7 @@ void main() {
         expect(t.widget<BunnyApprovalQueue>(find.byType(BunnyApprovalQueue)).entries, hasLength(2));
         expect(h.draft.value, edit, reason: 'two blocking approvals');
       });
-      print('FEEL prepend $m shift=$shift calls=${c.calls.map((e) => e.$1)}');
+      debugPrint('FEEL prepend $m shift=$shift calls=${c.calls.map((e) => e.$1)}');
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       expect(t.binding.transientCallbackCount, 0);
