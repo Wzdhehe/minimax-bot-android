@@ -1,0 +1,49 @@
+diff --git a/dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs b/dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs
+index da64113d..e3649a14 100644
+--- a/dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs
++++ b/dsh-go/runtime/minimax-bot-host/bunny-task-reports.mjs
+@@ -283,15 +283,18 @@ export function createBunnyTaskReports({
+       WHERE main_session_id = ? AND delivered_at_ms IS NULL ORDER BY created_at_ms ASC, report_key ASC`);
+     listUndelivered = rawDb.prepare(`SELECT * FROM ${TASK_REPORT_TABLE}
+       WHERE main_session_id = ? AND delivered_at_ms IS NOT NULL AND model_delivered = 0
+       ORDER BY created_at_ms ASC, report_key ASC LIMIT ? OFFSET ?`);
+-    statsStmt = rawDb.prepare(`SELECT COUNT(*) AS total, COALESCE(MAX(delivered_at_ms), 0) AS latest_at_ms
+-      FROM ${TASK_REPORT_TABLE} WHERE main_session_id = ? AND delivered_at_ms IS NOT NULL`);
++    // V17 candidate (same-scope read merge): delivered total/max and pending count
++    // come from one aggregate scan instead of two separate prepared statements.
++    statsStmt = rawDb.prepare(`SELECT
++      COALESCE(SUM(CASE WHEN delivered_at_ms IS NOT NULL THEN 1 ELSE 0 END), 0) AS total,
++      COALESCE(MAX(CASE WHEN delivered_at_ms IS NOT NULL THEN delivered_at_ms END), 0) AS latest_at_ms,
++      COALESCE(SUM(CASE WHEN delivered_at_ms IS NULL THEN 1 ELSE 0 END), 0) AS pending
++      FROM ${TASK_REPORT_TABLE} WHERE main_session_id = ?`);
+   } catch {
+     throw failure('bunny_task_unavailable');
+   }
+-  const pendingStmt = rawDb.prepare(`SELECT COUNT(*) AS total FROM ${TASK_REPORT_TABLE}
+-    WHERE main_session_id = ? AND delivered_at_ms IS NULL`);
+   const inflight = new Map();
+ 
+   function rowToRecord(row) {
+     if (!row) return undefined;
+@@ -480,19 +483,18 @@ export function createBunnyTaskReports({
+     return updated;
+   }
+ 
+   function stats() {
+-    let row, pendingRow;
++    let row;
+     try {
+       row = statsStmt.get(mainSessionId);
+-      pendingRow = pendingStmt.get(mainSessionId);
+     } catch {
+       throw failure('bunny_task_unavailable');
+     }
+     return {
+       total: Number(row?.total ?? 0),
+       latestAtMs: Number(row?.latest_at_ms ?? 0),
+-      pending: Number(pendingRow?.total ?? 0),
++      pending: Number(row?.pending ?? 0),
+     };
+   }
+ 
+   return Object.freeze({

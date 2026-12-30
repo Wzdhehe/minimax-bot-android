@@ -1,0 +1,3641 @@
+{
+  "tool": "v17-phase3-node",
+  "variant": "baseline",
+  "root": "D:\\Bunny-V17\\MCode01\\dsh-go",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "seed": 1717,
+  "warmup": 1,
+  "repeats": 5,
+  "clock": "DB statement/row/byte counts deterministic; durationMs is host wall time only",
+  "realModules": [
+    "runtime/minimax-bot-host/bunny-task-reports.mjs createBunnyTaskReports (or candidate copy)",
+    "runtime/minimax-bot-host/bunny-history.mjs createBunnyHistory + bunny-history-directory.mjs",
+    "runtime/minimax-bot-host/bunny-task-events.mjs createBunnyTaskEventStore/createBunnyTaskQuery",
+    "tooling/android-node-probe/bunny-chief-wake.mjs createChiefWake"
+  ],
+  "replicas": [
+    "bunny-preview.mjs state()/history()/progress()/taskInbox() route shells: full preview cannot load on Windows without re2js and Android native descriptor; route bodies replay exact call order/source lines 2017-2035, 1133-1180, 2529-2532",
+    "state session.history(limit:30) is a single SELECT replica on local_runtime_message_rows (official lazy store unavailable); steering.history SQL matches bunny-main-steering.mjs",
+    "task scheduler adapter executes the scheduler SQL subset for waiting/active/expired requests/request lookup/pending+held inputs (source bunny-task-scheduler.mjs lines 141-225, 2047-2052)",
+    "state top-level envelope is a minimal replica; tool catalog/settings reads are excluded from DB counts (actual state cost >= reported)"
+  ],
+  "fixtures": {
+    "mainMessages": 30,
+    "previewMetaRows": 30,
+    "deliveredReports": 1,
+    "waitingRequests": 0,
+    "chiefReplies": 1
+  },
+  "summary": {
+    "single": {
+      "progress": {
+        "statements": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "rows": {
+          "n": 5,
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "bytes": {
+          "n": 5,
+          "min": 15,
+          "median": 15,
+          "max": 15
+        },
+        "durationMs": {
+          "n": 5,
+          "min": 0.0007000000000232376,
+          "median": 0.0009000000000014552,
+          "max": 0.0010000000000331966
+        },
+        "byTable": {},
+        "byKind": {
+          "get": 0,
+          "all": 0,
+          "run": 0,
+          "iterate": 0,
+          "exec": 0,
+          "prepare": 0
+        },
+        "prepares": 0,
+        "result": {
+          "active": null
+        }
+      },
+      "taskInboxIdleFirst": {
+        "statements": {
+          "n": 5,
+          "min": 8,
+          "median": 8,
+          "max": 8
+        },
+        "rows": {
+          "n": 5,
+          "min": 3,
+          "median": 3,
+          "max": 3
+        },
+        "bytes": {
+          "n": 5,
+          "min": 177,
+          "median": 177,
+          "max": 177
+        },
+        "durationMs": {
+          "n": 5,
+          "min": 0.11579999999997881,
+          "median": 0.12259999999997717,
+          "max": 0.12520000000000664
+        },
+        "byTable": {
+          "bunny_chief_queue": {
+            "statements": 1,
+            "rows": 1
+          },
+          "bunny_history_rules": {
+            "statements": 1,
+            "rows": 0
+          },
+          "bunny_task_reports": {
+            "statements": 3,
+            "rows": 2
+          },
+          "bunny_task_requests": {
+            "statements": 1,
+            "rows": 0
+          },
+          "bunny_task_runtime": {
+            "statements": 2,
+            "rows": 0
+          }
+        },
+        "byKind": {
+          "get": 5,
+          "all": 3,
+          "run": 0,
+          "iterate": 0,
+          "exec": 0,
+          "prepare": 0
+        },
+        "prepares": 0,
+        "result": {
+          "mainSessionId": "main",
+          "historyScope": "acct-a",
+          "historyEpoch": "epoch-v17",
+          "active": false,
+          "requests": [],
+          "reports": {
+            "total": 1,
+            "latestAtMs": 1800000000000,
+            "pending": 0,
+            "replies": 1
+          }
+        }
+      },
+      "taskInboxIdleSteady": {
+        "statements": {
+          "n": 5,
+          "min": 7,
+          "median": 7,
+          "max": 7
+        },
+        "rows": {
+          "n": 5,
+          "min": 3,
+          "median": 3,
+          "max": 3
+        },
+        "bytes": {
+          "n": 5,
+          "min": 177,
+          "median": 177,
+          "max": 177
+        },
+        "durationMs": {
+          "n": 5,
+          "min": 0.019800000000032014,
+          "median": 0.020699999999976626,
+          "max": 0.04860000000002174
+        },
+        "byTable": {
+          "bunny_chief_queue": {
+            "statements": 1,
+            "rows": 1
+          },
+          "bunny_task_reports": {
+            "statements": 3,
+            "rows": 2
+          },
+          "bunny_task_requests": {
+            "statements": 1,
+            "rows": 0
+          },
+          "bunny_task_runtime": {
+            "statements": 2,
+            "rows": 0
+          }
+        },
+        "byKind": {
+          "get": 4,
+          "all": 3,
+          "run": 0,
+          "iterate": 0,
+          "exec": 0,
+          "prepare": 0
+        },
+        "prepares": 0,
+        "result": {
+          "mainSessionId": "main",
+          "historyScope": "acct-a",
+          "historyEpoch": "epoch-v17",
+          "active": false,
+          "requests": [],
+          "reports": {
+            "total": 1,
+            "latestAtMs": 1800000000000,
+            "pending": 0,
+            "replies": 1
+          }
+        }
+      },
+      "taskInboxWaiting": {
+        "statements": {
+          "n": 5,
+          "min": 14,
+          "median": 14,
+          "max": 14
+        },
+        "rows": {
+          "n": 5,
+          "min": 8,
+          "median": 8,
+          "max": 8
+        },
+        "bytes": {
+          "n": 5,
+          "min": 777,
+          "median": 777,
+          "max": 777
+        },
+        "durationMs": {
+          "n": 5,
+          "min": 0.25970000000000937,
+          "median": 0.3131000000000199,
+          "max": 0.40440000000000964
+        },
+        "byTable": {
+          "bunny_chief_queue": {
+            "statements": 1,
+            "rows": 1
+          },
+          "bunny_history_rules": {
+            "statements": 1,
+            "rows": 0
+          },
+          "bunny_task_events": {
+            "statements": 1,
+            "rows": 1
+          },
+          "bunny_task_inputs": {
+            "statements": 2,
+            "rows": 0
+          },
+          "bunny_task_reports": {
+            "statements": 3,
+            "rows": 2
+          },
+          "bunny_task_requests": {
+            "statements": 3,
+            "rows": 1
+          },
+          "bunny_task_runtime": {
+            "statements": 3,
+            "rows": 3
+          }
+        },
+        "byKind": {
+          "get": 8,
+          "all": 6,
+          "run": 0,
+          "iterate": 0,
+          "exec": 0,
+          "prepare": 0
+        },
+        "prepares": 0,
+        "result": {
+          "mainSessionId": "main",
+          "historyScope": "acct-a",
+          "historyEpoch": "epoch-v17",
+          "active": true,
+          "requests": [
+            {
+              "task": {
+                "sessionId": "task-wait",
+                "title": "等待审批的后台任务",
+                "state": "waiting_approval",
+                "updatedAtMs": 1799999997000,
+                "latestSeq": 2
+              },
+              "request": {
+                "requestId": "req-v17-waiting",
+                "sessionId": "task-wait",
+                "kind": "permission",
+                "status": "pending",
+                "turnId": "turn-wait",
+                "messageId": "msg-wait",
+                "createdAtMs": 1799999997500,
+                "expiresAtMs": 1800003600000,
+                "version": 3,
+                "steps": [
+                  {
+                    "question": "任务 B 请求写入输出文件",
+                    "multiple": false,
+                    "options": []
+                  }
+                ],
+                "question": "任务 B 请求写入输出文件",
+                "permission": {
+                  "requestId": "req-v17-waiting",
+                  "action": "write_file",
+                  "risk": "high",
+                  "expiresAt": 1800003600000
+                }
+              }
+            }
+          ],
+          "reports": {
+            "total": 1,
+            "latestAtMs": 1800000000000,
+            "pending": 0,
+            "replies": 1
+          }
+        }
+      },
+      "stateActive": {
+        "statements": {
+          "n": 5,
+          "min": 33,
+          "median": 33,
+          "max": 33
+        },
+        "rows": {
+          "n": 5,
+          "min": 61,
+          "median": 61,
+          "max": 61
+        },
+        "bytes": {
+          "n": 5,
+          "min": 6200,
+          "median": 6200,
+          "max": 6200
+        },
+        "durationMs": {
+          "n": 5,
+          "min": 0.18779999999998154,
+          "median": 0.20910000000003492,
+          "max": 0.22999999999998977
+        },
+        "byTable": {
+          "bunny_chief_queue": {
+            "statements": 1,
+            "rows": 1
+          },
+          "bunny_main_steering": {
+            "statements": 1,
+            "rows": 0
+          },
+          "local_runtime_message_rows": {
+            "statements": 1,
+            "rows": 30
+          },
+          "preview_messages": {
+            "statements": 30,
+            "rows": 30
+          }
+        },
+        "byKind": {
+          "get": 32,
+          "all": 1,
+          "run": 0,
+          "iterate": 0,
+          "exec": 0,
+          "prepare": 3
+        },
+        "prepares": 3
+      }
+    },
+    "scenarios": {
+      "idle60s": {
+        "calls": 6,
+        "byRoute": {
+          "progress": {
+            "calls": 0,
+            "statements": 0,
+            "rows": 0,
+            "bytes": 0
+          },
+          "state": {
+            "calls": 0,
+            "statements": 0,
+            "rows": 0,
+            "bytes": 0
+          },
+          "taskInbox": {
+            "calls": 6,
+            "statements": 43,
+            "rows": 18,
+            "bytes": 1062
+          }
+        },
+        "totals": {
+          "statements": {
+            "n": 5,
+            "min": 43,
+            "median": 43,
+            "max": 43
+          },
+          "rows": {
+            "n": 5,
+            "min": 18,
+            "median": 18,
+            "max": 18
+          },
+          "bytes": {
+            "n": 5,
+            "min": 1062,
+            "median": 1062,
+            "max": 1062
+          },
+          "elapsedMs": {
+            "n": 5,
+            "min": 0.1891000000000247,
+            "median": 0.1927000000000021,
+            "max": 0.19819999999987203
+          }
+        }
+      },
+      "waitingApproval60s": {
+        "calls": 16,
+        "byRoute": {
+          "progress": {
+            "calls": 0,
+            "statements": 0,
+            "rows": 0,
+            "bytes": 0
+          },
+          "state": {
+            "calls": 0,
+            "statements": 0,
+            "rows": 0,
+            "bytes": 0
+          },
+          "taskInbox": {
+            "calls": 16,
+            "statements": 209,
+            "rows": 128,
+            "bytes": 12432
+          }
+        },
+        "totals": {
+          "statements": {
+            "n": 5,
+            "min": 209,
+            "median": 209,
+            "max": 209
+          },
+          "rows": {
+            "n": 5,
+            "min": 128,
+            "median": 128,
+            "max": 128
+          },
+          "bytes": {
+            "n": 5,
+            "min": 12432,
+            "median": 12432,
+            "max": 12432
+          },
+          "elapsedMs": {
+            "n": 5,
+            "min": 1.0970999999998412,
+            "median": 1.1089000000000055,
+            "max": 1.322999999999979
+          }
+        }
+      },
+      "continuousOutput60s": {
+        "calls": 358,
+        "byRoute": {
+          "progress": {
+            "calls": 171,
+            "statements": 0,
+            "rows": 0,
+            "bytes": 18531
+          },
+          "state": {
+            "calls": 171,
+            "statements": 5643,
+            "rows": 10431,
+            "bytes": 1060434
+          },
+          "taskInbox": {
+            "calls": 16,
+            "statements": 113,
+            "rows": 48,
+            "bytes": 2832
+          }
+        },
+        "totals": {
+          "statements": {
+            "n": 5,
+            "min": 5756,
+            "median": 5756,
+            "max": 5756
+          },
+          "rows": {
+            "n": 5,
+            "min": 10479,
+            "median": 10479,
+            "max": 10479
+          },
+          "bytes": {
+            "n": 5,
+            "min": 1081797,
+            "median": 1081797,
+            "max": 1081797
+          },
+          "elapsedMs": {
+            "n": 5,
+            "min": 28.837600000001032,
+            "median": 30.310599999999113,
+            "max": 31.85099999999943
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "single": {
+        "progress": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "bytes": 15,
+          "durationMs": 0.0007000000000232376,
+          "result": {
+            "active": null
+          }
+        },
+        "taskInboxIdleFirst": {
+          "statements": 8,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 5,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.089,
+          "bytes": 177,
+          "durationMs": 0.12219999999999231,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxIdleSteady": {
+          "statements": 7,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 4,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0103,
+          "bytes": 177,
+          "durationMs": 0.024400000000014188,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxWaiting": {
+          "statements": 14,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 8,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_inputs": {
+              "statements": 2,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 3,
+              "rows": 1
+            },
+            "bunny_task_runtime": {
+              "statements": 3,
+              "rows": 3
+            }
+          },
+          "byKind": {
+            "get": 8,
+            "all": 6,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.3089,
+          "bytes": 777,
+          "durationMs": 0.40440000000000964,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": true,
+            "requests": [
+              {
+                "task": {
+                  "sessionId": "task-wait",
+                  "title": "等待审批的后台任务",
+                  "state": "waiting_approval",
+                  "updatedAtMs": 1799999997000,
+                  "latestSeq": 2
+                },
+                "request": {
+                  "requestId": "req-v17-waiting",
+                  "sessionId": "task-wait",
+                  "kind": "permission",
+                  "status": "pending",
+                  "turnId": "turn-wait",
+                  "messageId": "msg-wait",
+                  "createdAtMs": 1799999997500,
+                  "expiresAtMs": 1800003600000,
+                  "version": 3,
+                  "steps": [
+                    {
+                      "question": "任务 B 请求写入输出文件",
+                      "multiple": false,
+                      "options": []
+                    }
+                  ],
+                  "question": "任务 B 请求写入输出文件",
+                  "permission": {
+                    "requestId": "req-v17-waiting",
+                    "action": "write_file",
+                    "risk": "high",
+                    "expiresAt": 1800003600000
+                  }
+                }
+              }
+            ],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "stateActive": {
+          "statements": 33,
+          "prepares": 3,
+          "execs": 0,
+          "rows": 61,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_main_steering": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 1,
+              "rows": 30
+            },
+            "preview_messages": {
+              "statements": 30,
+              "rows": 30
+            }
+          },
+          "byKind": {
+            "get": 32,
+            "all": 1,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 3
+          },
+          "elapsedMs": 0.0859,
+          "bytes": 6200,
+          "durationMs": 0.22220000000001505,
+          "messageCount": 30
+        }
+      },
+      "scenarios": {
+        "idle60s": {
+          "scenario": "idle60s",
+          "virtualWindowMs": 60000,
+          "calls": 6,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 6,
+              "statements": 43,
+              "rows": 18,
+              "bytes": 1062
+            }
+          },
+          "totals": {
+            "statements": 43,
+            "rows": 18,
+            "bytes": 1062,
+            "elapsedMs": 0.1893000000000029
+          }
+        },
+        "waitingApproval60s": {
+          "scenario": "waitingApproval60s",
+          "virtualWindowMs": 60000,
+          "calls": 16,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 209,
+              "rows": 128,
+              "bytes": 12432
+            }
+          },
+          "totals": {
+            "statements": 209,
+            "rows": 128,
+            "bytes": 12432,
+            "elapsedMs": 1.1089000000000055
+          }
+        },
+        "continuousOutput60s": {
+          "scenario": "continuousOutput60s",
+          "virtualWindowMs": 60000,
+          "calls": 358,
+          "byRoute": {
+            "progress": {
+              "calls": 171,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 18531
+            },
+            "state": {
+              "calls": 171,
+              "statements": 5643,
+              "rows": 10431,
+              "bytes": 1060434
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 113,
+              "rows": 48,
+              "bytes": 2832
+            }
+          },
+          "totals": {
+            "statements": 5756,
+            "rows": 10479,
+            "bytes": 1081797,
+            "elapsedMs": 31.85099999999943
+          }
+        }
+      },
+      "sweeps": {
+        "expiry0First": {
+          "statements": 1,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 1,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.001,
+          "cleared": 0
+        },
+        "expiry0Second": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "cleared": 0
+        },
+        "expiry7ExpiredFirst": {
+          "statements": 52,
+          "prepares": 44,
+          "execs": 2,
+          "rows": 27,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 3,
+              "rows": 0
+            },
+            "bunny_children": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_commit_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_context_cost_v3": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_effect_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_origins_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_plan_v4": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_progress_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_review_runs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_reviews": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_input_extras": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_inputs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 2
+            },
+            "bunny_todos_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_usage_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_verdict_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 4,
+              "rows": 3
+            },
+            "other": {
+              "statements": 2,
+              "rows": 0
+            },
+            "preview_messages": {
+              "statements": 3,
+              "rows": 2
+            },
+            "sqlite_master": {
+              "statements": 16,
+              "rows": 16
+            }
+          },
+          "byKind": {
+            "get": 25,
+            "all": 2,
+            "run": 21,
+            "iterate": 2,
+            "exec": 4,
+            "prepare": 44
+          },
+          "elapsedMs": 0.2805,
+          "rowsBefore": 1,
+          "rowsAfter": 0
+        },
+        "expiry7ExpiredSecond": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "rowsBefore": 0,
+          "rowsAfter": 0
+        },
+        "expiry7Fresh": {
+          "statements": 4,
+          "prepares": 1,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 1
+            }
+          },
+          "byKind": {
+            "get": 2,
+            "all": 2,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 1
+          },
+          "elapsedMs": 0.0454,
+          "rowsAfter": 1
+        }
+      },
+      "retry": {
+        "statsBefore": {
+          "total": 0,
+          "latestAtMs": 0,
+          "pending": 1
+        },
+        "firstInbox": {
+          "statements": 11,
+          "rows": 6,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterFirst": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "secondInbox": {
+          "statements": 7,
+          "rows": 3,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterSecond": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "postCalls": 2,
+        "onDeliveredCalls": 1,
+        "annotatedCalls": 1,
+        "officialReportCalls": 1,
+        "deliveredKeys": [
+          "tr_b3dbd3b7794694590f8c36dc21dedf8cdeee56a2"
+        ]
+      }
+    },
+    {
+      "single": {
+        "progress": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "bytes": 15,
+          "durationMs": 0.0009000000000014552,
+          "result": {
+            "active": null
+          }
+        },
+        "taskInboxIdleFirst": {
+          "statements": 8,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 5,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0939,
+          "bytes": 177,
+          "durationMs": 0.1244999999999834,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxIdleSteady": {
+          "statements": 7,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 4,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0209,
+          "bytes": 177,
+          "durationMs": 0.04860000000002174,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxWaiting": {
+          "statements": 14,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 8,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_inputs": {
+              "statements": 2,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 3,
+              "rows": 1
+            },
+            "bunny_task_runtime": {
+              "statements": 3,
+              "rows": 3
+            }
+          },
+          "byKind": {
+            "get": 8,
+            "all": 6,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.2139,
+          "bytes": 777,
+          "durationMs": 0.3131000000000199,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": true,
+            "requests": [
+              {
+                "task": {
+                  "sessionId": "task-wait",
+                  "title": "等待审批的后台任务",
+                  "state": "waiting_approval",
+                  "updatedAtMs": 1799999997000,
+                  "latestSeq": 2
+                },
+                "request": {
+                  "requestId": "req-v17-waiting",
+                  "sessionId": "task-wait",
+                  "kind": "permission",
+                  "status": "pending",
+                  "turnId": "turn-wait",
+                  "messageId": "msg-wait",
+                  "createdAtMs": 1799999997500,
+                  "expiresAtMs": 1800003600000,
+                  "version": 3,
+                  "steps": [
+                    {
+                      "question": "任务 B 请求写入输出文件",
+                      "multiple": false,
+                      "options": []
+                    }
+                  ],
+                  "question": "任务 B 请求写入输出文件",
+                  "permission": {
+                    "requestId": "req-v17-waiting",
+                    "action": "write_file",
+                    "risk": "high",
+                    "expiresAt": 1800003600000
+                  }
+                }
+              }
+            ],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "stateActive": {
+          "statements": 33,
+          "prepares": 3,
+          "execs": 0,
+          "rows": 61,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_main_steering": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 1,
+              "rows": 30
+            },
+            "preview_messages": {
+              "statements": 30,
+              "rows": 30
+            }
+          },
+          "byKind": {
+            "get": 32,
+            "all": 1,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 3
+          },
+          "elapsedMs": 0.0954,
+          "bytes": 6200,
+          "durationMs": 0.22999999999998977,
+          "messageCount": 30
+        }
+      },
+      "scenarios": {
+        "idle60s": {
+          "scenario": "idle60s",
+          "virtualWindowMs": 60000,
+          "calls": 6,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 6,
+              "statements": 43,
+              "rows": 18,
+              "bytes": 1062
+            }
+          },
+          "totals": {
+            "statements": 43,
+            "rows": 18,
+            "bytes": 1062,
+            "elapsedMs": 0.1891000000000247
+          }
+        },
+        "waitingApproval60s": {
+          "scenario": "waitingApproval60s",
+          "virtualWindowMs": 60000,
+          "calls": 16,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 209,
+              "rows": 128,
+              "bytes": 12432
+            }
+          },
+          "totals": {
+            "statements": 209,
+            "rows": 128,
+            "bytes": 12432,
+            "elapsedMs": 1.1080000000000325
+          }
+        },
+        "continuousOutput60s": {
+          "scenario": "continuousOutput60s",
+          "virtualWindowMs": 60000,
+          "calls": 358,
+          "byRoute": {
+            "progress": {
+              "calls": 171,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 18531
+            },
+            "state": {
+              "calls": 171,
+              "statements": 5643,
+              "rows": 10431,
+              "bytes": 1060434
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 113,
+              "rows": 48,
+              "bytes": 2832
+            }
+          },
+          "totals": {
+            "statements": 5756,
+            "rows": 10479,
+            "bytes": 1081797,
+            "elapsedMs": 29.53809999999956
+          }
+        }
+      },
+      "sweeps": {
+        "expiry0First": {
+          "statements": 1,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 1,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0019,
+          "cleared": 0
+        },
+        "expiry0Second": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "cleared": 0
+        },
+        "expiry7ExpiredFirst": {
+          "statements": 52,
+          "prepares": 44,
+          "execs": 2,
+          "rows": 27,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 3,
+              "rows": 0
+            },
+            "bunny_children": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_commit_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_context_cost_v3": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_effect_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_origins_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_plan_v4": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_progress_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_review_runs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_reviews": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_input_extras": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_inputs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 2
+            },
+            "bunny_todos_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_usage_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_verdict_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 4,
+              "rows": 3
+            },
+            "other": {
+              "statements": 2,
+              "rows": 0
+            },
+            "preview_messages": {
+              "statements": 3,
+              "rows": 2
+            },
+            "sqlite_master": {
+              "statements": 16,
+              "rows": 16
+            }
+          },
+          "byKind": {
+            "get": 25,
+            "all": 2,
+            "run": 21,
+            "iterate": 2,
+            "exec": 4,
+            "prepare": 44
+          },
+          "elapsedMs": 0.3706,
+          "rowsBefore": 1,
+          "rowsAfter": 0
+        },
+        "expiry7ExpiredSecond": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "rowsBefore": 0,
+          "rowsAfter": 0
+        },
+        "expiry7Fresh": {
+          "statements": 4,
+          "prepares": 1,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 1
+            }
+          },
+          "byKind": {
+            "get": 2,
+            "all": 2,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 1
+          },
+          "elapsedMs": 0.0506,
+          "rowsAfter": 1
+        }
+      },
+      "retry": {
+        "statsBefore": {
+          "total": 0,
+          "latestAtMs": 0,
+          "pending": 1
+        },
+        "firstInbox": {
+          "statements": 11,
+          "rows": 6,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterFirst": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "secondInbox": {
+          "statements": 7,
+          "rows": 3,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterSecond": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "postCalls": 2,
+        "onDeliveredCalls": 1,
+        "annotatedCalls": 1,
+        "officialReportCalls": 1,
+        "deliveredKeys": [
+          "tr_b3dbd3b7794694590f8c36dc21dedf8cdeee56a2"
+        ]
+      }
+    },
+    {
+      "single": {
+        "progress": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "bytes": 15,
+          "durationMs": 0.0010000000000331966,
+          "result": {
+            "active": null
+          }
+        },
+        "taskInboxIdleFirst": {
+          "statements": 8,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 5,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0891,
+          "bytes": 177,
+          "durationMs": 0.12259999999997717,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxIdleSteady": {
+          "statements": 7,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 4,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0081,
+          "bytes": 177,
+          "durationMs": 0.020699999999976626,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxWaiting": {
+          "statements": 14,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 8,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_inputs": {
+              "statements": 2,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 3,
+              "rows": 1
+            },
+            "bunny_task_runtime": {
+              "statements": 3,
+              "rows": 3
+            }
+          },
+          "byKind": {
+            "get": 8,
+            "all": 6,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.2029,
+          "bytes": 777,
+          "durationMs": 0.3815999999999917,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": true,
+            "requests": [
+              {
+                "task": {
+                  "sessionId": "task-wait",
+                  "title": "等待审批的后台任务",
+                  "state": "waiting_approval",
+                  "updatedAtMs": 1799999997000,
+                  "latestSeq": 2
+                },
+                "request": {
+                  "requestId": "req-v17-waiting",
+                  "sessionId": "task-wait",
+                  "kind": "permission",
+                  "status": "pending",
+                  "turnId": "turn-wait",
+                  "messageId": "msg-wait",
+                  "createdAtMs": 1799999997500,
+                  "expiresAtMs": 1800003600000,
+                  "version": 3,
+                  "steps": [
+                    {
+                      "question": "任务 B 请求写入输出文件",
+                      "multiple": false,
+                      "options": []
+                    }
+                  ],
+                  "question": "任务 B 请求写入输出文件",
+                  "permission": {
+                    "requestId": "req-v17-waiting",
+                    "action": "write_file",
+                    "risk": "high",
+                    "expiresAt": 1800003600000
+                  }
+                }
+              }
+            ],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "stateActive": {
+          "statements": 33,
+          "prepares": 3,
+          "execs": 0,
+          "rows": 61,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_main_steering": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 1,
+              "rows": 30
+            },
+            "preview_messages": {
+              "statements": 30,
+              "rows": 30
+            }
+          },
+          "byKind": {
+            "get": 32,
+            "all": 1,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 3
+          },
+          "elapsedMs": 0.0815,
+          "bytes": 6200,
+          "durationMs": 0.18779999999998154,
+          "messageCount": 30
+        }
+      },
+      "scenarios": {
+        "idle60s": {
+          "scenario": "idle60s",
+          "virtualWindowMs": 60000,
+          "calls": 6,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 6,
+              "statements": 43,
+              "rows": 18,
+              "bytes": 1062
+            }
+          },
+          "totals": {
+            "statements": 43,
+            "rows": 18,
+            "bytes": 1062,
+            "elapsedMs": 0.19779999999997244
+          }
+        },
+        "waitingApproval60s": {
+          "scenario": "waitingApproval60s",
+          "virtualWindowMs": 60000,
+          "calls": 16,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 209,
+              "rows": 128,
+              "bytes": 12432
+            }
+          },
+          "totals": {
+            "statements": 209,
+            "rows": 128,
+            "bytes": 12432,
+            "elapsedMs": 1.1588000000000989
+          }
+        },
+        "continuousOutput60s": {
+          "scenario": "continuousOutput60s",
+          "virtualWindowMs": 60000,
+          "calls": 358,
+          "byRoute": {
+            "progress": {
+              "calls": 171,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 18531
+            },
+            "state": {
+              "calls": 171,
+              "statements": 5643,
+              "rows": 10431,
+              "bytes": 1060434
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 113,
+              "rows": 48,
+              "bytes": 2832
+            }
+          },
+          "totals": {
+            "statements": 5756,
+            "rows": 10479,
+            "bytes": 1081797,
+            "elapsedMs": 31.29620000000068
+          }
+        }
+      },
+      "sweeps": {
+        "expiry0First": {
+          "statements": 1,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 1,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0011,
+          "cleared": 0
+        },
+        "expiry0Second": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "cleared": 0
+        },
+        "expiry7ExpiredFirst": {
+          "statements": 52,
+          "prepares": 44,
+          "execs": 2,
+          "rows": 27,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 3,
+              "rows": 0
+            },
+            "bunny_children": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_commit_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_context_cost_v3": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_effect_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_origins_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_plan_v4": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_progress_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_review_runs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_reviews": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_input_extras": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_inputs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 2
+            },
+            "bunny_todos_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_usage_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_verdict_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 4,
+              "rows": 3
+            },
+            "other": {
+              "statements": 2,
+              "rows": 0
+            },
+            "preview_messages": {
+              "statements": 3,
+              "rows": 2
+            },
+            "sqlite_master": {
+              "statements": 16,
+              "rows": 16
+            }
+          },
+          "byKind": {
+            "get": 25,
+            "all": 2,
+            "run": 21,
+            "iterate": 2,
+            "exec": 4,
+            "prepare": 44
+          },
+          "elapsedMs": 0.3206,
+          "rowsBefore": 1,
+          "rowsAfter": 0
+        },
+        "expiry7ExpiredSecond": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "rowsBefore": 0,
+          "rowsAfter": 0
+        },
+        "expiry7Fresh": {
+          "statements": 4,
+          "prepares": 1,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 1
+            }
+          },
+          "byKind": {
+            "get": 2,
+            "all": 2,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 1
+          },
+          "elapsedMs": 0.0546,
+          "rowsAfter": 1
+        }
+      },
+      "retry": {
+        "statsBefore": {
+          "total": 0,
+          "latestAtMs": 0,
+          "pending": 1
+        },
+        "firstInbox": {
+          "statements": 11,
+          "rows": 6,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterFirst": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "secondInbox": {
+          "statements": 7,
+          "rows": 3,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterSecond": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "postCalls": 2,
+        "onDeliveredCalls": 1,
+        "annotatedCalls": 1,
+        "officialReportCalls": 1,
+        "deliveredKeys": [
+          "tr_b3dbd3b7794694590f8c36dc21dedf8cdeee56a2"
+        ]
+      }
+    },
+    {
+      "single": {
+        "progress": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "bytes": 15,
+          "durationMs": 0.0009000000000014552,
+          "result": {
+            "active": null
+          }
+        },
+        "taskInboxIdleFirst": {
+          "statements": 8,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 5,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0882,
+          "bytes": 177,
+          "durationMs": 0.12520000000000664,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxIdleSteady": {
+          "statements": 7,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 4,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0077,
+          "bytes": 177,
+          "durationMs": 0.020600000000001728,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxWaiting": {
+          "statements": 14,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 8,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_inputs": {
+              "statements": 2,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 3,
+              "rows": 1
+            },
+            "bunny_task_runtime": {
+              "statements": 3,
+              "rows": 3
+            }
+          },
+          "byKind": {
+            "get": 8,
+            "all": 6,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.182,
+          "bytes": 777,
+          "durationMs": 0.25970000000000937,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": true,
+            "requests": [
+              {
+                "task": {
+                  "sessionId": "task-wait",
+                  "title": "等待审批的后台任务",
+                  "state": "waiting_approval",
+                  "updatedAtMs": 1799999997000,
+                  "latestSeq": 2
+                },
+                "request": {
+                  "requestId": "req-v17-waiting",
+                  "sessionId": "task-wait",
+                  "kind": "permission",
+                  "status": "pending",
+                  "turnId": "turn-wait",
+                  "messageId": "msg-wait",
+                  "createdAtMs": 1799999997500,
+                  "expiresAtMs": 1800003600000,
+                  "version": 3,
+                  "steps": [
+                    {
+                      "question": "任务 B 请求写入输出文件",
+                      "multiple": false,
+                      "options": []
+                    }
+                  ],
+                  "question": "任务 B 请求写入输出文件",
+                  "permission": {
+                    "requestId": "req-v17-waiting",
+                    "action": "write_file",
+                    "risk": "high",
+                    "expiresAt": 1800003600000
+                  }
+                }
+              }
+            ],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "stateActive": {
+          "statements": 33,
+          "prepares": 3,
+          "execs": 0,
+          "rows": 61,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_main_steering": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 1,
+              "rows": 30
+            },
+            "preview_messages": {
+              "statements": 30,
+              "rows": 30
+            }
+          },
+          "byKind": {
+            "get": 32,
+            "all": 1,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 3
+          },
+          "elapsedMs": 0.0841,
+          "bytes": 6200,
+          "durationMs": 0.20910000000003492,
+          "messageCount": 30
+        }
+      },
+      "scenarios": {
+        "idle60s": {
+          "scenario": "idle60s",
+          "virtualWindowMs": 60000,
+          "calls": 6,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 6,
+              "statements": 43,
+              "rows": 18,
+              "bytes": 1062
+            }
+          },
+          "totals": {
+            "statements": 43,
+            "rows": 18,
+            "bytes": 1062,
+            "elapsedMs": 0.1927000000000021
+          }
+        },
+        "waitingApproval60s": {
+          "scenario": "waitingApproval60s",
+          "virtualWindowMs": 60000,
+          "calls": 16,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 209,
+              "rows": 128,
+              "bytes": 12432
+            }
+          },
+          "totals": {
+            "statements": 209,
+            "rows": 128,
+            "bytes": 12432,
+            "elapsedMs": 1.322999999999979
+          }
+        },
+        "continuousOutput60s": {
+          "scenario": "continuousOutput60s",
+          "virtualWindowMs": 60000,
+          "calls": 358,
+          "byRoute": {
+            "progress": {
+              "calls": 171,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 18531
+            },
+            "state": {
+              "calls": 171,
+              "statements": 5643,
+              "rows": 10431,
+              "bytes": 1060434
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 113,
+              "rows": 48,
+              "bytes": 2832
+            }
+          },
+          "totals": {
+            "statements": 5756,
+            "rows": 10479,
+            "bytes": 1081797,
+            "elapsedMs": 28.837600000001032
+          }
+        }
+      },
+      "sweeps": {
+        "expiry0First": {
+          "statements": 1,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 1,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0013,
+          "cleared": 0
+        },
+        "expiry0Second": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "cleared": 0
+        },
+        "expiry7ExpiredFirst": {
+          "statements": 52,
+          "prepares": 44,
+          "execs": 2,
+          "rows": 27,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 3,
+              "rows": 0
+            },
+            "bunny_children": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_commit_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_context_cost_v3": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_effect_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_origins_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_plan_v4": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_progress_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_review_runs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_reviews": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_input_extras": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_inputs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 2
+            },
+            "bunny_todos_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_usage_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_verdict_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 4,
+              "rows": 3
+            },
+            "other": {
+              "statements": 2,
+              "rows": 0
+            },
+            "preview_messages": {
+              "statements": 3,
+              "rows": 2
+            },
+            "sqlite_master": {
+              "statements": 16,
+              "rows": 16
+            }
+          },
+          "byKind": {
+            "get": 25,
+            "all": 2,
+            "run": 21,
+            "iterate": 2,
+            "exec": 4,
+            "prepare": 44
+          },
+          "elapsedMs": 0.275,
+          "rowsBefore": 1,
+          "rowsAfter": 0
+        },
+        "expiry7ExpiredSecond": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "rowsBefore": 0,
+          "rowsAfter": 0
+        },
+        "expiry7Fresh": {
+          "statements": 4,
+          "prepares": 1,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 1
+            }
+          },
+          "byKind": {
+            "get": 2,
+            "all": 2,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 1
+          },
+          "elapsedMs": 0.0272,
+          "rowsAfter": 1
+        }
+      },
+      "retry": {
+        "statsBefore": {
+          "total": 0,
+          "latestAtMs": 0,
+          "pending": 1
+        },
+        "firstInbox": {
+          "statements": 11,
+          "rows": 6,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterFirst": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "secondInbox": {
+          "statements": 7,
+          "rows": 3,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterSecond": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "postCalls": 2,
+        "onDeliveredCalls": 1,
+        "annotatedCalls": 1,
+        "officialReportCalls": 1,
+        "deliveredKeys": [
+          "tr_b3dbd3b7794694590f8c36dc21dedf8cdeee56a2"
+        ]
+      }
+    },
+    {
+      "single": {
+        "progress": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "bytes": 15,
+          "durationMs": 0.0007999999999697138,
+          "result": {
+            "active": null
+          }
+        },
+        "taskInboxIdleFirst": {
+          "statements": 8,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 5,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0893,
+          "bytes": 177,
+          "durationMs": 0.11579999999997881,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxIdleSteady": {
+          "statements": 7,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 2,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 4,
+            "all": 3,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0081,
+          "bytes": 177,
+          "durationMs": 0.019800000000032014,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "taskInboxWaiting": {
+          "statements": 14,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 8,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_task_inputs": {
+              "statements": 2,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_requests": {
+              "statements": 3,
+              "rows": 1
+            },
+            "bunny_task_runtime": {
+              "statements": 3,
+              "rows": 3
+            }
+          },
+          "byKind": {
+            "get": 8,
+            "all": 6,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.2021,
+          "bytes": 777,
+          "durationMs": 0.29590000000001737,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": true,
+            "requests": [
+              {
+                "task": {
+                  "sessionId": "task-wait",
+                  "title": "等待审批的后台任务",
+                  "state": "waiting_approval",
+                  "updatedAtMs": 1799999997000,
+                  "latestSeq": 2
+                },
+                "request": {
+                  "requestId": "req-v17-waiting",
+                  "sessionId": "task-wait",
+                  "kind": "permission",
+                  "status": "pending",
+                  "turnId": "turn-wait",
+                  "messageId": "msg-wait",
+                  "createdAtMs": 1799999997500,
+                  "expiresAtMs": 1800003600000,
+                  "version": 3,
+                  "steps": [
+                    {
+                      "question": "任务 B 请求写入输出文件",
+                      "multiple": false,
+                      "options": []
+                    }
+                  ],
+                  "question": "任务 B 请求写入输出文件",
+                  "permission": {
+                    "requestId": "req-v17-waiting",
+                    "action": "write_file",
+                    "risk": "high",
+                    "expiresAt": 1800003600000
+                  }
+                }
+              }
+            ],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 1
+            }
+          }
+        },
+        "stateActive": {
+          "statements": 33,
+          "prepares": 3,
+          "execs": 0,
+          "rows": 61,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 1,
+              "rows": 1
+            },
+            "bunny_main_steering": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 1,
+              "rows": 30
+            },
+            "preview_messages": {
+              "statements": 30,
+              "rows": 30
+            }
+          },
+          "byKind": {
+            "get": 32,
+            "all": 1,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 3
+          },
+          "elapsedMs": 0.0815,
+          "bytes": 6200,
+          "durationMs": 0.19990000000001373,
+          "messageCount": 30
+        }
+      },
+      "scenarios": {
+        "idle60s": {
+          "scenario": "idle60s",
+          "virtualWindowMs": 60000,
+          "calls": 6,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 6,
+              "statements": 43,
+              "rows": 18,
+              "bytes": 1062
+            }
+          },
+          "totals": {
+            "statements": 43,
+            "rows": 18,
+            "bytes": 1062,
+            "elapsedMs": 0.19819999999987203
+          }
+        },
+        "waitingApproval60s": {
+          "scenario": "waitingApproval60s",
+          "virtualWindowMs": 60000,
+          "calls": 16,
+          "byRoute": {
+            "progress": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "state": {
+              "calls": 0,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 0
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 209,
+              "rows": 128,
+              "bytes": 12432
+            }
+          },
+          "totals": {
+            "statements": 209,
+            "rows": 128,
+            "bytes": 12432,
+            "elapsedMs": 1.0970999999998412
+          }
+        },
+        "continuousOutput60s": {
+          "scenario": "continuousOutput60s",
+          "virtualWindowMs": 60000,
+          "calls": 358,
+          "byRoute": {
+            "progress": {
+              "calls": 171,
+              "statements": 0,
+              "rows": 0,
+              "bytes": 18531
+            },
+            "state": {
+              "calls": 171,
+              "statements": 5643,
+              "rows": 10431,
+              "bytes": 1060434
+            },
+            "taskInbox": {
+              "calls": 16,
+              "statements": 113,
+              "rows": 48,
+              "bytes": 2832
+            }
+          },
+          "totals": {
+            "statements": 5756,
+            "rows": 10479,
+            "bytes": 1081797,
+            "elapsedMs": 30.310599999999113
+          }
+        }
+      },
+      "sweeps": {
+        "expiry0First": {
+          "statements": 1,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {
+            "bunny_history_rules": {
+              "statements": 1,
+              "rows": 0
+            }
+          },
+          "byKind": {
+            "get": 1,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0.0014,
+          "cleared": 0
+        },
+        "expiry0Second": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "cleared": 0
+        },
+        "expiry7ExpiredFirst": {
+          "statements": 52,
+          "prepares": 44,
+          "execs": 2,
+          "rows": 27,
+          "byTable": {
+            "bunny_chief_queue": {
+              "statements": 3,
+              "rows": 0
+            },
+            "bunny_children": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_commit_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_context_cost_v3": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_effect_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_origins_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_plan_v4": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_progress_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_review_runs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_reviews": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_events": {
+              "statements": 3,
+              "rows": 2
+            },
+            "bunny_task_input_extras": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_inputs": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_reports": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_requests": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 2
+            },
+            "bunny_todos_v12": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_usage_v2": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_verdict_receipts": {
+              "statements": 1,
+              "rows": 0
+            },
+            "local_runtime_message_rows": {
+              "statements": 4,
+              "rows": 3
+            },
+            "other": {
+              "statements": 2,
+              "rows": 0
+            },
+            "preview_messages": {
+              "statements": 3,
+              "rows": 2
+            },
+            "sqlite_master": {
+              "statements": 16,
+              "rows": 16
+            }
+          },
+          "byKind": {
+            "get": 25,
+            "all": 2,
+            "run": 21,
+            "iterate": 2,
+            "exec": 4,
+            "prepare": 44
+          },
+          "elapsedMs": 0.3411,
+          "rowsBefore": 1,
+          "rowsAfter": 0
+        },
+        "expiry7ExpiredSecond": {
+          "statements": 0,
+          "prepares": 0,
+          "execs": 0,
+          "rows": 0,
+          "byTable": {},
+          "byKind": {
+            "get": 0,
+            "all": 0,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 0
+          },
+          "elapsedMs": 0,
+          "rowsBefore": 0,
+          "rowsAfter": 0
+        },
+        "expiry7Fresh": {
+          "statements": 4,
+          "prepares": 1,
+          "execs": 0,
+          "rows": 3,
+          "byTable": {
+            "bunny_history_names": {
+              "statements": 1,
+              "rows": 0
+            },
+            "bunny_history_rules": {
+              "statements": 2,
+              "rows": 2
+            },
+            "bunny_task_runtime": {
+              "statements": 1,
+              "rows": 1
+            }
+          },
+          "byKind": {
+            "get": 2,
+            "all": 2,
+            "run": 0,
+            "iterate": 0,
+            "exec": 0,
+            "prepare": 1
+          },
+          "elapsedMs": 0.0471,
+          "rowsAfter": 1
+        }
+      },
+      "retry": {
+        "statsBefore": {
+          "total": 0,
+          "latestAtMs": 0,
+          "pending": 1
+        },
+        "firstInbox": {
+          "statements": 11,
+          "rows": 6,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterFirst": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "secondInbox": {
+          "statements": 7,
+          "rows": 3,
+          "bytes": 177,
+          "result": {
+            "mainSessionId": "main",
+            "historyScope": "acct-a",
+            "historyEpoch": "epoch-v17",
+            "active": false,
+            "requests": [],
+            "reports": {
+              "total": 1,
+              "latestAtMs": 1800000000000,
+              "pending": 0,
+              "replies": 0
+            }
+          }
+        },
+        "statsAfterSecond": {
+          "total": 1,
+          "latestAtMs": 1800000000000,
+          "pending": 0
+        },
+        "postCalls": 2,
+        "onDeliveredCalls": 1,
+        "annotatedCalls": 1,
+        "officialReportCalls": 1,
+        "deliveredKeys": [
+          "tr_b3dbd3b7794694590f8c36dc21dedf8cdeee56a2"
+        ]
+      }
+    }
+  ]
+}

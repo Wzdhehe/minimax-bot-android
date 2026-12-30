@@ -1,0 +1,310 @@
+{
+  "tool": "v17-phase3-compare",
+  "baselineVariant": "baseline",
+  "candidateVariant": "candidate",
+  "baselineRepeats": 5,
+  "candidateRepeats": 5,
+  "ok": true,
+  "failed": [],
+  "checks": [
+    {
+      "name": "result_identical.taskInboxIdleFirst",
+      "ok": true
+    },
+    {
+      "name": "bytes_identical.taskInboxIdleFirst",
+      "ok": true,
+      "detail": {
+        "baseline": 177,
+        "candidate": 177
+      }
+    },
+    {
+      "name": "result_identical.taskInboxIdleSteady",
+      "ok": true
+    },
+    {
+      "name": "bytes_identical.taskInboxIdleSteady",
+      "ok": true,
+      "detail": {
+        "baseline": 177,
+        "candidate": 177
+      }
+    },
+    {
+      "name": "result_identical.taskInboxWaiting",
+      "ok": true
+    },
+    {
+      "name": "bytes_identical.taskInboxWaiting",
+      "ok": true,
+      "detail": {
+        "baseline": 777,
+        "candidate": 777
+      }
+    },
+    {
+      "name": "statements_reduced.taskInboxIdleFirst",
+      "ok": true,
+      "detail": {
+        "baseline": 8,
+        "candidate": 7
+      }
+    },
+    {
+      "name": "statements_reduced.taskInboxIdleSteady",
+      "ok": true,
+      "detail": {
+        "baseline": 7,
+        "candidate": 6
+      }
+    },
+    {
+      "name": "statements_reduced.taskInboxWaiting",
+      "ok": true,
+      "detail": {
+        "baseline": 14,
+        "candidate": 13
+      }
+    },
+    {
+      "name": "state_unchanged",
+      "ok": true
+    },
+    {
+      "name": "progress_unchanged",
+      "ok": true
+    },
+    {
+      "name": "scenario_calls_identical.idle60s",
+      "ok": true
+    },
+    {
+      "name": "scenario_bytes_identical.idle60s",
+      "ok": true
+    },
+    {
+      "name": "scenario_statements_reduced.idle60s",
+      "ok": true,
+      "detail": {
+        "baseline": 43,
+        "candidate": 37
+      }
+    },
+    {
+      "name": "scenario_polls_saved.idle60s",
+      "ok": true,
+      "detail": {
+        "taskInboxPolls": 6
+      }
+    },
+    {
+      "name": "scenario_calls_identical.waitingApproval60s",
+      "ok": true
+    },
+    {
+      "name": "scenario_bytes_identical.waitingApproval60s",
+      "ok": true
+    },
+    {
+      "name": "scenario_statements_reduced.waitingApproval60s",
+      "ok": true,
+      "detail": {
+        "baseline": 209,
+        "candidate": 193
+      }
+    },
+    {
+      "name": "scenario_polls_saved.waitingApproval60s",
+      "ok": true,
+      "detail": {
+        "taskInboxPolls": 16
+      }
+    },
+    {
+      "name": "scenario_calls_identical.continuousOutput60s",
+      "ok": true
+    },
+    {
+      "name": "scenario_bytes_identical.continuousOutput60s",
+      "ok": true
+    },
+    {
+      "name": "scenario_statements_reduced.continuousOutput60s",
+      "ok": true,
+      "detail": {
+        "baseline": 5756,
+        "candidate": 5740
+      }
+    },
+    {
+      "name": "scenario_polls_saved.continuousOutput60s",
+      "ok": true,
+      "detail": {
+        "taskInboxPolls": 16
+      }
+    },
+    {
+      "name": "retry_preserved.statsBefore",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.statsAfterFirst",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.statsAfterSecond",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.postCalls",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.onDeliveredCalls",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.annotatedCalls",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.officialReportCalls",
+      "ok": true
+    },
+    {
+      "name": "retry_preserved.deliveredKeys",
+      "ok": true
+    },
+    {
+      "name": "retry_stats_identical",
+      "ok": true
+    },
+    {
+      "name": "retry_statements_reduced",
+      "ok": true,
+      "detail": {
+        "baseline": 7,
+        "candidate": 6
+      }
+    },
+    {
+      "name": "retry_delivered_once",
+      "ok": true
+    },
+    {
+      "name": "sweep_preserved.expiry0First",
+      "ok": true,
+      "detail": {
+        "baseline": {
+          "statements": 1,
+          "rows": 0
+        },
+        "candidate": {
+          "statements": 1,
+          "rows": 0
+        }
+      }
+    },
+    {
+      "name": "sweep_preserved.expiry0Second",
+      "ok": true,
+      "detail": {
+        "baseline": {
+          "statements": 0,
+          "rows": 0
+        },
+        "candidate": {
+          "statements": 0,
+          "rows": 0
+        }
+      }
+    },
+    {
+      "name": "sweep_preserved.expiry7ExpiredFirst",
+      "ok": true,
+      "detail": {
+        "baseline": {
+          "statements": 52,
+          "rows": 27,
+          "rowsAfter": 0
+        },
+        "candidate": {
+          "statements": 52,
+          "rows": 27,
+          "rowsAfter": 0
+        }
+      }
+    },
+    {
+      "name": "sweep_preserved.expiry7ExpiredSecond",
+      "ok": true,
+      "detail": {
+        "baseline": {
+          "statements": 0,
+          "rows": 0,
+          "rowsAfter": 0
+        },
+        "candidate": {
+          "statements": 0,
+          "rows": 0,
+          "rowsAfter": 0
+        }
+      }
+    },
+    {
+      "name": "sweep_preserved.expiry7Fresh",
+      "ok": true,
+      "detail": {
+        "baseline": {
+          "statements": 4,
+          "rows": 3,
+          "rowsAfter": 1
+        },
+        "candidate": {
+          "statements": 4,
+          "rows": 3,
+          "rowsAfter": 1
+        }
+      }
+    },
+    {
+      "name": "sweep_expired_deleted",
+      "ok": true
+    },
+    {
+      "name": "sweep_fresh_kept",
+      "ok": true
+    }
+  ],
+  "delta": {
+    "singleTaskInboxIdleSteadyStatements": {
+      "baseline": 7,
+      "candidate": 6
+    },
+    "singleTaskInboxWaitingStatements": {
+      "baseline": 14,
+      "candidate": 13
+    },
+    "scenarios": {
+      "idle60s": {
+        "baselineStatements": 43,
+        "candidateStatements": 37,
+        "saved": 6,
+        "bytes": 1062
+      },
+      "waitingApproval60s": {
+        "baselineStatements": 209,
+        "candidateStatements": 193,
+        "saved": 16,
+        "bytes": 12432
+      },
+      "continuousOutput60s": {
+        "baselineStatements": 5756,
+        "candidateStatements": 5740,
+        "saved": 16,
+        "bytes": 1081797
+      }
+    }
+  }
+}

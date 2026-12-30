@@ -1,0 +1,6 @@
+00:00 +0: loading D:/Bunny-V17/MCode01/dsh-go/tooling/bunny-reliability/v17-sync/phase3_ui_cost_test.dart
+00:00 +0: phase3 ui: identical waiting inbox poll causes no home rebuild
+Shell: V17_JSON {"type":"phase3_ui_inbox_no_change","clock":"virtual","inboxPolls":3,"stateCalls":0,"progressCalls":0,"bytes":2220,"homeRebuilds":0,"cardStillVisible":true,"messages":30}
+00:01 +1: phase3 ui: continuous output state refresh rebuilds home per progress step
+Shell: V17_JSON {"type":"phase3_ui_continuous_output","clock":"virtual","progressCalls":5,"stateCalls":5,"inboxCalls":0,"bytes":13285,"homeRebuilds":0,"messagesReused":true,"messageCount":30,"lastMessageId":"m29"}
+00:01 +2: All tests passed!
