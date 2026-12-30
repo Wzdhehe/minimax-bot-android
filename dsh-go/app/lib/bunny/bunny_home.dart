@@ -229,6 +229,8 @@ class BunnyClient {
         // Some hosts have no Android clock bridge.
       }
     }
+    // Pair the descriptor and credential before openUrl yields to a reconnect.
+    final auth = _auth!;
     final request = await (reader ?? _http)
         .openUrl(body == null ? 'GET' : 'POST', _base!.resolve('/bunny/$action'))
         .timeout(const Duration(seconds: 10));
@@ -237,7 +239,7 @@ class BunnyClient {
       throw const HttpException('Stale read');
     }
     request.followRedirects = false;
-    request.headers.set('Authorization', _auth!);
+    request.headers.set('Authorization', auth);
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
@@ -1361,6 +1363,20 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (discardRead()) return;
       if (state['preview'] != true) throw const FormatException();
       final changedScope = _bindOwner(state);
+      // The authoritative run has already ended. Optional history repair can
+      // wait on many pages and must never extend a local file grant.
+      final active = _visibleRun(state['active']);
+      final activeId = active is Map ? active['id'] as String? : null;
+      final terminal = state['terminal'] as String?;
+      if (terminal == 'completed' || terminal == 'aborted') {
+        _lastPayload = null;
+        _payloads.clear();
+      }
+      if (_localTurnAuthorized && activeId == null) {
+        _localTurnAuthorized = false;
+        await localFiles?.endTurn();
+        if (!mounted || id != generation) return;
+      }
       final incoming = (state['messages'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -1384,7 +1400,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           final BunnyData page;
           try {
             page = await _readPage(cursor, visited, () => !discardRead());
-          } on FormatException {
+          } catch (error) {
+            if (error is! FormatException && !bunnyRetryableRead(error)) rethrow;
             if (discardRead()) return;
             // A bad bridge must not suppress a terminal state. Keep the
             // last verified cursor available for manual paging.
@@ -1418,18 +1435,6 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         latestCursor = cursor;
       }
       final bridgedWithoutOverlap = latest != incoming && !overlaps(latest);
-      final active = _visibleRun(state['active']);
-      final activeId = active is Map ? active['id'] as String? : null;
-      final terminal = state['terminal'] as String?;
-      if (terminal == 'completed' || terminal == 'aborted') {
-        _lastPayload = null;
-        _payloads.clear();
-      }
-      if (_localTurnAuthorized && activeId == null) {
-        _localTurnAuthorized = false;
-        await localFiles?.endTurn();
-        if (!mounted || id != generation) return;
-      }
       final followLatest = !_seeking && scroll.hasClients && scroll.position.extentBefore <= 1;
       final overlap = identical(_history, index) ? index.tailOverlap(messages, latest) : null;
       final unchanged = overlap != null && overlap == latest.length;
@@ -1802,7 +1807,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _verifyReport(String signature, int owner) async {
     final before = _verifiedState;
     final ticket = generation + 1;
-    await _load(reconnect: false, refreshInbox: false);
+    await _load(reconnect: false, refreshInbox: false, progressOnly: waiting);
     if (mounted && !failed && owner == _scopeEpoch && generation == ticket && _verifiedState != before) {
       _taskReportBaseline = signature;
     }

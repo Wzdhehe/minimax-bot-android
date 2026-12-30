@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
 
+import 'package:dsh_app/bunny/bunny_attachments.dart';
+
+import 'bunny_local_files_test.dart' show FakeLocalFiles;
+
 import 'package:dsh_app/bunny/bunny_home.dart';
 import 'package:dsh_app/bunny/bunny_task_detail.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'bunny_performance_test.dart' show count, mount, visibility, page;
+import 'bunny_performance_test.dart' show count, mount, visibility, page, pending;
 import 'bunny_test_support.dart';
 
 void main() {
@@ -144,6 +148,155 @@ void main() {
     expect(count(c, 'stop'), 1);
     expect(c.sentBodies, isEmpty);
     expect(h.draft.text, 'synthetic');
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('verified terminal releases local grant before suspended history bridge', (t) async {
+    final c = FakeBunnyClient();
+    final local = FakeLocalFiles()
+      ..pickQueue.add(
+        BunnyAttachment(
+          name: 'report.pdf',
+          mime: 'application/pdf',
+          kind: BunnyAttachmentKind.file,
+          size: 2048,
+          localFileId: 'lf_Abcdefgh_1234',
+          seekable: true,
+        ),
+      );
+    c.state['messages'] = [
+      {'id': 'first', 'role': 'assistant', 'text': 'initial'},
+    ];
+    await t.pumpWidget(bunnyApp(BunnyHome(client: c, localFiles: local, settings: await memorySettings())));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('bunny.attach')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('bunny.attach.file')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('bunny.draft')), 'sample');
+    await t.pump();
+    await t.tap(find.byKey(const Key('bunny.send')));
+    await t.pump();
+    await t.pump();
+    expect(c.sentBodies.length, 1);
+    final history = Completer<BunnyData>();
+    c.handler = (a, b) async => a == 'history' ? history.future : {};
+    c.state.addAll({
+      'active': null,
+      'terminal': 'completed',
+      'messages': [
+        {'id': 'last', 'role': 'assistant', 'text': 'done'},
+      ],
+      'nextCursor': 'older',
+    });
+    c.failAction = 'progress';
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(count(c, 'history'), 1);
+    expect(local.calls.where((x) => x.$1 == 'endTurn').length, 1);
+    history.complete({'__handled__': true, 'messages': [], 'nextCursor': null});
+    await t.pump();
+    await t.pumpWidget(const SizedBox());
+    expect(local.calls.where((x) => x.$1 == 'endTurn').length, 1);
+    expect(c.sentBodies.length, 1);
+  });
+
+  testWidgets('initial task timeout recovers on screen then stops at terminal', (t) async {
+    int reads = 0;
+    await t.pumpWidget(
+      bunnyApp(
+        BunnyTaskDetailPage(
+          sessionId: 'job',
+          call: (a, [b]) async {
+            if (a != 'task') return {};
+            if (++reads == 1) throw TimeoutException('synthetic');
+            final p = page('job');
+            p['task']['state'] = 'completed';
+            return p;
+          },
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    await t.pump(const Duration(seconds: 30));
+    expect(reads, 2);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('uncancellable old host permits replacement after bounded isolation and ignores late owner', (t) async {
+    final c = FakeBunnyClient()..state['historyScope'] = 'current';
+    final old = Completer<BunnyData>();
+    int reads = 0;
+    c.handler = (a, b) async {
+      if (a == 'task/inbox' && ++reads == 1) return old.future;
+      return {};
+    };
+    await mount(t, c);
+    final home = t.state<BunnyHomeState>(find.byType(BunnyHome));
+    home.draft.text = 'new';
+    for (int i = 0; i < 73; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(reads, 2);
+    old.complete({'__handled__': true, 'historyScope': 'old', 'requests': []});
+    await t.pump();
+    expect(home.draft.text, 'new');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 90));
+    expect(reads, 2);
+  });
+  testWidgets('a slow report state read cannot hold the approval reader', (t) async {
+    final c = FakeBunnyClient();
+    await mount(t, c);
+    final slow = Completer<void>();
+    c.handler = (a, b) async {
+      if (a == 'state') await slow.future;
+      return {};
+    };
+    c.state['inbox']['reports']['total'] = 1;
+    await t.pump(const Duration(seconds: 4));
+    await t.pump();
+    expect(count(c, 'state'), 2);
+    c.state['inbox'] = pending(1);
+    await t.pump(const Duration(seconds: 4));
+    await t.pump();
+    expect(find.byKey(const Key('bunny.task.request.allow.p0')), findsOneWidget);
+    slow.complete();
+    await t.pump();
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a full terminal snapshot invalidates an earlier tail after cursor zero', (t) async {
+    int reads = 0;
+    final old = Completer<BunnyData>();
+    await t.pumpWidget(
+      bunnyApp(
+        BunnyTaskDetailPage(
+          sessionId: 'job',
+          call: (a, [b]) async {
+            if (a != 'task') return {};
+            if (++reads == 2) return old.future;
+            final p = page('job');
+            if (reads > 2) p['task']['state'] = 'completed';
+            return p;
+          },
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 650));
+    expect(reads, 2);
+    final refresh = t.widget<RefreshIndicator>(find.byType(RefreshIndicator).first);
+    unawaited(refresh.onRefresh());
+    await t.pump();
+    expect(reads, 3);
+    old.complete(page('job'));
+    await t.pump();
+    for (int i = 0; i < 5; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(reads, 3);
     await t.pumpWidget(const SizedBox());
   });
 }

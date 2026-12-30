@@ -159,4 +159,51 @@ void main() {
       }
     }, _RealHttp());
   }, timeout: const Timeout(Duration(minutes: 1)));
+  test('runtime changes port after disconnect, next read discovers it without replaying send', () async {
+    await HttpOverrides.runWithHttpOverrides(() async {
+      final first = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final next = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var port = first.port;
+      int starts = 0, writes = 0, reads = 0;
+      const channel = MethodChannel('minimax/bot-runtime');
+      final messenger = binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (m) async {
+        if (m.method == 'start') starts++;
+        return m.method == 'descriptor' ? {'token': 'b' * 64, 'baseUrl': 'http://127.0.0.1:$port'} : null;
+      });
+      void serve(HttpServer server) {
+        server.listen((req) async {
+          await req.drain<void>();
+          if (req.method == 'POST') {
+            writes++;
+          } else {
+            reads++;
+          }
+          req.response.write('{"ok":true}');
+          await req.response.close();
+        });
+      }
+
+      serve(first);
+      serve(next);
+      final c = BunnyClient();
+      try {
+        await c.connect();
+        await c.call('send', {'text': 'synthetic'});
+        await first.close(force: true);
+        port = next.port;
+        await expectLater(c.call('progress'), throwsA(isA<IOException>()));
+        final clock = Stopwatch()..start();
+        expect((await c.call('state'))['ok'], true);
+        debugPrint('rediscoveryMs=${clock.elapsedMilliseconds} starts=$starts writes=$writes reads=$reads');
+        expect(starts, 2);
+        expect(writes, 1);
+        expect(reads, 1);
+      } finally {
+        c.close();
+        await next.close(force: true);
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+    }, _RealHttp());
+  });
 }
