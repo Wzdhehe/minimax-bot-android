@@ -54,7 +54,7 @@ Object _entryView(BunnyTaskInboxEntry entry) {
 // Reset custom answers and any in-flight card state on semantic replacement.
 // Do not include question text or permission details in diagnostic key strings.
 class _ActionKey extends ValueKey<Object> {
-  _ActionKey(BunnyTaskRequest request) : super(_actionView(request));
+  _ActionKey(BunnyTaskRequest request, int epoch) : super((epoch, _actionView(request)));
 
   @override
   String toString() => '[inbox action]';

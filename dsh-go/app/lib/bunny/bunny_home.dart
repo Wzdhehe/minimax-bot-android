@@ -1211,6 +1211,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       loadingOlder = false;
       _paging = null;
       _taskRequests = const [];
+      _requestViews = const [];
       _handledTaskRequests.clear();
       _taskReportBaseline = null;
       _lastDetailRequest = null;
@@ -1739,8 +1740,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _answerTaskRequest(String requestId, String text) async {
+    final ownerEpoch = _scopeEpoch;
     await client.call('task/answer', {'requestId': requestId, 'text': text});
-    if (!mounted) return;
+    if (!mounted || ownerEpoch != _scopeEpoch) return;
     _removeTaskRequest(requestId);
     await _refreshTaskInbox();
   }
@@ -1748,8 +1750,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _resolveTaskPermissionRequest(String requestId, String decision,{String? automaticMode}) async {
     final request = _taskRequests.where((entry) => entry.request.requestId == requestId).firstOrNull?.request;
     if (request == null) throw StateError('permission_closed');
+    final ownerEpoch = _scopeEpoch;
     await decideTaskPermission(client.call, request, decision,automaticMode:automaticMode);
-    if (!mounted) return;
+    if (!mounted || ownerEpoch != _scopeEpoch) return;
     _removeTaskRequest(requestId);
     unawaited(_refreshTaskInbox());
   }
@@ -4104,7 +4107,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               child: Text(approvalPreview(entry.task.displayTitle(zh), zh: zh), maxLines: 1, overflow: TextOverflow.ellipsis),
             )
           else BunnyTaskRequestCard(
-            key: _ActionKey(request),
+            key: _ActionKey(request, _scopeEpoch),
             request: request,
             interactive: true,
             pending: true,
@@ -4298,7 +4301,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             id: entry.request.requestId,
             expires: entry.request.kind == 'ask' && entry.request.expiresAtMs == 0 ? 0 : taskDeadline(entry.request),
             child: BunnyTaskRequestCard(
-              key: _ActionKey(entry.request),
+              key: _ActionKey(entry.request, _scopeEpoch),
               panel: true, interactive: true, pending: true, request: entry.request,
               taskTitle: entry.task.displayTitle(Localizations.localeOf(context).languageCode == 'zh'),
               onAnswer: (text) => _answerTaskRequest(entry.request.requestId, text),

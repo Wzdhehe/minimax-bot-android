@@ -3,6 +3,16 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V16 联合候选（fix/v16-combined）
+
+基于 V15 23355171 整合 A 4b69fe11、B d0185472 和 C a355af59。C 通过 ZIP 校验和、bundle 校验及 tree 核对。专项说明和原始对照见 docs/qa/v16-task.md、v16-main.md、v16-ui.md。三个 qa/v16-* 研究分支仅供独立复验。
+
+正常尾部追加使用增量任务投影，乱序和历史补页允许回退。主聊复用相同窗口和索引，进度变化仍读取 state，收件箱由独立调度维护。稳定非空审批列表避免整页重建。保留设备共享历史行为，切换身份不删除本地历史。联合接线同步清请求展示快照，提问及审批卡片键包含作用域代次，旧代次提交完成不得移除新卡。新增 bunny_v16_combined_test.dart 验证切换归属后同 ID 同内容问题不会继承旧自定义回答，迟到回执不会移除新问题。
+
+Linux Preview 真进程和 SQLite 配合模拟数据通过 v16-main、permissions、chat、main-browser、dispatch-browser、chief、workbench 七组。主聊 5 次进度递增、窗口相同，实测 progress/state/inbox 为 5/5/0，主聊构建 0 次。Flutter 模拟回归见下。未构建 APK、未测手机功耗、真实 IME 或 WebView。真机优先检查大幅快滑、输入时后台审批、账号切换、长历史补页和定位。宿主时延不可外推真机。
+
+首次联合 Flutter Preview 26 文件 271/271；主控补修后新增组合用例 2/2，七文件定向复跑 61 通过、1 失败（审批短期限在挂载前已开始计时）。将测试的 600 ms 起点移至短期限设置前，保留断言及生产逻辑，独立重跑整个 bunny_v16_ui_test.dart 7/7。未再次运行全部 26 文件。主控改动的三个 Dart 文件分析 0 错误、0 警告、2 条 material 导入提示。
+
 ## V15 联合候选（fix/v15-combined）
 
 从 V14 f411d72f 合入 A 24735e45、B cd81292a、C 379b9851（已核对 ZIP、bundle 与提交树）。联合接线保留账号代次、审批归属、派工权限、分批汇报和空闲唤醒。协议、矩阵与浏览器边界见 docs/qa/v15-orchestration.md、v15-permissions.md、v15-browser.md。

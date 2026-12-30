@@ -130,7 +130,6 @@ void main() {
   }
   testWidgets('nearest deadline re-folds instead of substituting a different action', (t) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final end = now + 600;
     Widget panel(int expires) => bunnyApp(
       Scaffold(
         body: BunnyApprovalQueue(
@@ -149,6 +148,8 @@ void main() {
     await t.tap(restore);
     await t.pump();
     expect(find.text('first action'), findsOneWidget);
+    // Start the short deadline after mount and expansion, which use real wall time.
+    final end = DateTime.now().millisecondsSinceEpoch + 600;
     await t.pumpWidget(panel(end));
     expect(find.text('first action'), findsOneWidget);
     await t.runAsync(() async {
