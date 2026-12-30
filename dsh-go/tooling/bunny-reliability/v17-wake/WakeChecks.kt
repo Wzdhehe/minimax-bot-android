@@ -104,6 +104,63 @@ class WakeChecks {
         } finally { Handler.accept=true }
     }
 
+    @Test fun settledHistoryHasNoConsumerButUnacknowledgedSchedulesStillRetry() = server { _ ->
+        val history="""{"events":[{"sessionId":"B","kind":"completed","id":"report"}],"pending":[],"wake":{}}"""
+        val reminder=history.replace("completed","reminder")
+        repeat(6) { sample ->
+            val reader=BunnyNotifications(Context())
+            val start=Handler.posts
+            val before=reads.get()
+            val sync=BunnyBackground.plans.size
+            val posted=ChatNotifier.shown
+            try {
+                body=history
+                MainActivity.inForeground=true
+                repeat(48) { i ->
+                    if(i==24) MainActivity.inForeground=false
+                    checkNotNull(reader.poll(i==30))
+                }
+                assertEquals(posted,ChatNotifier.shown)
+                assertEquals(48,reads.get()-before)
+                assertEquals(48,BunnyBackground.plans.size-sync)
+                println("HISTORY $sample posts=${Handler.posts-start}")
+                body=reminder
+                MainActivity.inForeground=true
+                val edge=Handler.posts
+                repeat(2) { checkNotNull(reader.poll(false)) } // no foreground receiver
+                MainActivity.inForeground=false
+                repeat(2) { checkNotNull(reader.poll(false)) }
+                assertEquals(edge+4,Handler.posts)
+                assertEquals(posted+1,ChatNotifier.shown)
+                body=ask
+                assertTrue(checkNotNull(reader.poll(false)).pending)
+                assertEquals(posted+2,ChatNotifier.shown)
+                body=empty
+                checkNotNull(reader.poll(false))
+            } finally { reader.close(false) }
+        }
+        assertEquals(6*(1+4+2),Handler.posts)
+    }
+
+    @Test fun sameWorstPhaseAndKnownDeadlines() {
+        // No signal and no I/O cost. An unannounced request arrives 1 ms
+        // after a settled read. A known deadline is a separate case.
+        for(active in listOf(false,true)) {
+            val cadence=BunnyPollCadence()
+            val plan=BunnyWakePlan(0,0,active)
+            var now=1000L
+            repeat(8) { now+=cadence.next(now,plan,false,false,false) }
+            val wait=cadence.next(now,plan,false,false,false)
+            val deadline=now+137
+            val expiry=cadence.next(now,plan.withExpiry(deadline),false,false,true)
+            assertEquals(if(active) 4999L else 29999L,wait-1)
+            assertEquals(137L,expiry)
+            assertEquals(37L,cadence.next(now+100,null,false,false,false))
+            assertEquals(2000L,cadence.next(deadline,plan,true,false,false))
+            println("DELAY active=$active unsignalled=${wait-1} known=${now+expiry-deadline} confirmation=2000")
+        }
+    }
+
     @Test fun retryAllocationScalesLinearly() {
         val bean=ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
         val id=Thread.currentThread().id

@@ -12,6 +12,6 @@ tests=("$src"/test/kotlin/${pkg//.//}/Bunny*Test.kt)
 java -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-reflect -no-stdlib -jvm-target 17 \
   -classpath "$CP" -d "$out" "$fixtures"/*.kt "${tests[@]}" \
   "$src"/main/kotlin/${pkg//.//}/{BunnyNotifications,BunnyNoticeLedger,BunnyPolling,BunnyWakePlan}.kt
-classes=("$pkg.WakeChecks")
+classes=("$pkg.WakeChecks" "$pkg.BunnyWakeDeliveryTest")
 for f in "${tests[@]}"; do n=${f##*/}; classes+=("$pkg.${n%.kt}"); done
 java -Xmx512m -cp "$out:$CP" org.junit.runner.JUnitCore "${classes[@]}"
