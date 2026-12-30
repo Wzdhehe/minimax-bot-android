@@ -1,0 +1,6 @@
+00:00 +0: loading D:/Bunny-V17/MCode01/dsh-go/tooling/bunny-reliability/v17-sync/home_timeout_test.dart
+00:00 +0: task inbox timeout retries after 4s and late response writes no UI
+Shell: V17_JSON {"type":"home_inbox_timeout","clock":"virtual","inboxCalls":3,"gap1Ms":16000,"gap2Ms":16000,"timeoutConfiguredMs":12000,"retryAfterTimeoutMs":4000,"lateResponseUiBuilds":0,"lateRequestVisible":false,"failedAfterLate":false}
+00:01 +1: progress timeout clears waiting/steer UI without killing runtime; retry restores stop and steer
+Shell: V17_JSON {"type":"home_progress_timeout","clock":"virtual","progressCallsBeforeRetry":1,"progressCallsAfter5s":1,"stateCallsAfterRetry":2,"failedDuringTimeout":true,"waitingDuringTimeout":false,"stopVisibleDuringTimeout":false,"steerVisibleDuringTimeout":false,"reconnectVisibleDuringTimeout":true,"lateResponseUiBuilds":0,"failedAfterLateCompletion":true,"stopVisibleAfterLateCompletion":false,"runtimeActiveFacts":"state.active != null; stopCallsBeforeRetry=0; sendCallsBeforeRetry=0","stateActiveNotNull":true,"stopCalls":1,"sendCalls":1,"manualRetryRestoredControls":true,"stopAndSteerUsableAfterRetry":true}
+00:01 +2: All tests passed!

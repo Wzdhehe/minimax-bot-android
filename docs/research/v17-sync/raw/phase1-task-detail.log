@@ -1,0 +1,14 @@
+00:00 +0: loading D:/Bunny-V17/MCode01/dsh-go/tooling/bunny-reliability/v17-sync/task_detail_timeout_test.dart
+00:00 +0: task detail initial load 12s timeout shows retry and ignores late response
+Shell: V17_JSON {"type":"task_detail_initial_timeout","clock":"virtual","initialTaskCalls":1,"timeoutMs":12000,"errorVisibleBeforeRetry":true,"errorVisibleAfterRetry":false,"autoRetryCallsAfter20s":1,"lateUiBuilds":0,"manualRetryTaskCalls":2,"recovered":true}
+00:01 +1: task detail tail refresh timeout keeps last state and reschedules poll
+Shell: V17_JSON {"type":"task_detail_tail_timeout","clock":"virtual","initialTaskCalls":1,"tailCallAtMs":650,"timeoutMs":12000,"taskCallsAtTimeout":2,"taskCallsAfterReschedule":3,"reschedulePumpMs":650,"lastGoodTimelineKept":true,"errorBannerShown":false}
+00:01 +2: task detail explicit refresh 12s timeout shows retained-state error
+Shell: V17_JSON {"type":"task_detail_refresh_timeout","clock":"virtual","refreshTimeoutMs":12000,"refreshCalls":2,"retainedStateErrorVisible":true,"lastGoodTimelineKept":true}
+00:02 +3: task detail stop 12s timeout sends stop once and reloads
+Shell: V17_JSON {"type":"task_detail_stop_timeout","clock":"virtual","stopTimeoutMs":12000,"stopCalls":1,"actionErrorVisible":true,"reloadTriggered":true,"reloadTaskReads":26}
+00:02 +4: task detail append 15s timeout sends append once and restores composer error
+Shell: V17_JSON {"type":"task_detail_append_timeout","clock":"virtual","appendTimeoutMs":15000,"appendCalls":1,"actionErrorVisible":true}
+00:02 +5: task detail loadMore 12s timeout shows load-more error and resumes poll
+Shell: V17_JSON {"type":"task_detail_loadmore_timeout","clock":"virtual","loadMoreTimeoutMs":12000,"taskCallsBeforeLoadMore":3,"loadMoreErrorVisible":true,"callsAfterPoll":4,"pollResumed":true}
+00:03 +6: All tests passed!
