@@ -31,6 +31,7 @@ class BunnyTaskSidebar extends StatefulWidget {
     this.onCreate,
     this.onSettings,
     this.onChat,
+    this.onSkydive,
     this.onPlugins,
     this.onHistory,
     this.onSpaces,
@@ -45,7 +46,7 @@ class BunnyTaskSidebar extends StatefulWidget {
   final VoidCallback? onHome;
   final VoidCallback? onSchedules;
   final ValueChanged<String>? onProject;
-  final VoidCallback? onCreate, onSettings, onChat, onPlugins, onHistory;
+  final VoidCallback? onCreate, onSettings, onChat, onSkydive, onPlugins, onHistory;
   final VoidCallback? onSpaces;
 
   @override
@@ -488,6 +489,8 @@ class BunnyTaskSidebarState extends State<BunnyTaskSidebar> with WidgetsBindingO
                       icon: Icons.schedule_rounded,
                     ),
                     row('bunny.drawer.library', l.bunnyNavAssets, _openLibrary, icon: Icons.folder_open_outlined),
+                    if (widget.onSkydive != null)
+                      row('bunny.drawer.skydive', 'Skydive', widget.onSkydive, icon: Icons.touch_app_outlined),
                     row('bunny.drawer.plugins', l.bunnyNavPlugins, widget.onPlugins, icon: Icons.extension_outlined),
                     heading(
                       l.bunnyNavProjects,

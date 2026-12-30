@@ -64,7 +64,14 @@ class BunnyPhoneService : AccessibilityService() {
         super.onDestroy()
     }
     @Volatile private var foreground: WindowSession? = null
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        SkydiveBridge.reconfigure()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && SkydiveBridge.opened)
+            SkydiveBridge.foreground(rootInActiveWindow?.packageName?.toString())
         val owner = foreground ?: return
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -107,9 +114,18 @@ class BunnyPhoneService : AccessibilityService() {
             (Build.VERSION.SDK_INT < 28 || !PhoneSafety.protected(node.paneTitle)) &&
             node.className?.toString() != "android.webkit.WebView","protected_screen")
     }
+    // Resume only checks the active root. Full traversal still requires a fresh PhoneGate plan.
+    internal fun safeForResume(app: String): Boolean = runCatching {
+        unlocked()
+        val root = requireNotNull(rootInActiveWindow)
+        ensurePhone(root.packageName?.toString()==app && BunnyPhoneHost.inScope(this,app),"app_changed")
+        guard(root)
+        root.childCount>0
+    }.getOrDefault(false)
+
     @Synchronized private fun snapshot(app: String): View {
         unlocked()
-        ensurePhone(BunnyPhoneHost.inScope(this,app),"app_changed")
+        ensurePhone(SkydiveBridge.allowed(app) && BunnyPhoneHost.inScope(this,app),"app_changed")
         val root = rootInActiveWindow ?: throw PhoneStop("window_missing")
         ensurePhone(root.packageName?.toString() == app,"app_changed")
         val queue = ArrayDeque<Node>()
@@ -152,7 +168,7 @@ class BunnyPhoneService : AccessibilityService() {
                 ensurePhone(!closed,"phone_stopped")
                 val ui = PhoneOverlay(this@BunnyPhoneService) { BunnyPhoneHost.stop(this) }
                 overlay = ui
-                ui.show()
+                ui.show(SkydiveBridge.opened)
                 ui
             }
             main.post(future)
@@ -161,6 +177,10 @@ class BunnyPhoneService : AccessibilityService() {
                 check()
                 requireOverlay()
                 unlocked()
+                if (SkydiveBridge.opened) {
+                    ensurePhone(SkydiveBridge.allowed(app),"app_changed")
+                    return@FutureTask
+                }
                 val launch = packageManager.getLaunchIntentForPackage(app) ?: throw PhoneStop("app_missing")
                 ensurePhone(launch.component?.packageName == app,"app_changed")
                 startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -309,16 +329,19 @@ class BunnyPhoneService : AccessibilityService() {
             ensurePhone(!bounds.isEmpty,"stale_target")
             requireOverlay()
             check()
-            val accepted = when (step.op) {
-                "tap" -> node.isClickable && node.performAction(Node.ACTION_CLICK)
-                "long_press" -> !node.isEditable && node.isLongClickable && node.performAction(Node.ACTION_LONG_CLICK)
-                "input" -> node.isEditable && node.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
-                    putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.value)
-                })
-                "scroll" -> node.isScrollable && (horizontalAction(step.target)?.let { action ->
-                    node.actionList.contains(action) && node.performAction(action.id)
-                } ?: node.performAction(if (step.target=="down") Node.ACTION_SCROLL_FORWARD else Node.ACTION_SCROLL_BACKWARD))
-                else -> false
+            val accepted = SkydiveBridge.execute(app) {
+                check()
+                when (step.op) {
+                    "tap" -> node.isClickable && node.performAction(Node.ACTION_CLICK)
+                    "long_press" -> !node.isEditable && node.isLongClickable && node.performAction(Node.ACTION_LONG_CLICK)
+                    "input" -> node.isEditable && node.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
+                        putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.value)
+                    })
+                    "scroll" -> node.isScrollable && (horizontalAction(step.target)?.let { action ->
+                        node.actionList.contains(action) && node.performAction(action.id)
+                    } ?: node.performAction(if (step.target=="down") Node.ACTION_SCROLL_FORWARD else Node.ACTION_SCROLL_BACKWARD))
+                    else -> false
+                }
             }
             ensurePhone(accepted,"action_rejected")
             check()

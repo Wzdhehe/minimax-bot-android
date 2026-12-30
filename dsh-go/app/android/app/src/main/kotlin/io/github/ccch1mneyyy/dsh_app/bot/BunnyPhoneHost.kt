@@ -29,7 +29,7 @@ internal object BunnyPhoneHost {
     private fun prefs(c: Context) = c.getSharedPreferences("bunny.phone-use", Context.MODE_PRIVATE)
     private fun enabled(c: Context) = c.packageName == PREVIEW && prefs(c).getBoolean("enabled",false) &&
         prefs(c).contains("installed")
-    private fun target(c: Context): String? {
+    fun target(c: Context): String? {
         if (!enabled(c) || service == null) return null
         return prefs(c).getString("app",null)?.takeIf { allowed(c,it) }
     }
@@ -72,19 +72,25 @@ internal object BunnyPhoneHost {
         if (enabled(value)) service = value else value.disableSelf()
     }
     fun disconnected(value: BunnyPhoneService) {
-        if (service === value) { service = null; gate.stop() }
+        if (service === value) { service = null; stop() }
     }
-    fun stop() = gate.stop()
+    fun busy() = gate.busy()
+    fun haltBatch() = gate.stop()
+    fun stop() { SkydiveBridge.shutdown(); haltBatch() }
+    fun clearTarget(c: Context) {
+        haltBatch()
+        prefs(c).edit().remove("app").apply()
+    }
     fun stop(owner: PhoneSurface) = gate.stop(owner)
 
     fun capture(c: Context, ref: String, vision: String, cancelled: () -> Boolean, labels: (List<String>) -> Unit = {}): ByteArray? =
-        gate.capture(ref,vision,{ target(c) },cancelled,labels)
+        gate.capture(ref,vision,{ target(c)?.takeIf { SkydiveBridge.allowed(it) } },cancelled,labels)
 
     fun command(c: Context, request: JSONObject, vision: String?, cancelled: () -> Boolean): JSONObject {
         // Recheck app eligibility per command, not under the lock on every poll.
         val selected = target(c)
         val answer = gate.handle(request, {
-            selected?.takeIf { service != null && inScope(c,it) }
+            selected?.takeIf { SkydiveBridge.allowed(it) && service != null && inScope(c,it) }
         }, { requireNotNull(service).surface() },cancelled,
             vision?.takeIf { service?.canCaptureWindow() == true })
         if (request.optString("phone") == "start" && answer.optBoolean("ok")) {
@@ -101,6 +107,7 @@ internal object BunnyPhoneHost {
         fun switch(on: Boolean) {
             gate.stop()
             if (!on) {
+                SkydiveBridge.shutdown()
                 storage.edit().putBoolean("enabled",false).apply()
                 service?.disableSelf()
                 service = null
@@ -136,10 +143,8 @@ internal object BunnyPhoneHost {
                 val next = if (on) current + pkg else current - pkg
                 val editor = storage.edit().putStringSet("permitted",next)
                 if (!on && storage.getString("app",null)==pkg) {
-                    gate.stop()
+                    stop()
                     editor.remove("app")
-                } else if (on && storage.getString("app",null)==null) {
-                    editor.putString("app",pkg)
                 }
                 editor.apply()
             }
@@ -167,7 +172,7 @@ internal object BunnyPhoneHost {
                 val editor = storage.edit().putStringSet("blocked",updated.blocked)
                 if (deny) editor.putStringSet("permitted",permitted(c) - pkg)
                 if (updated.selected != selected) {
-                    gate.stop()
+                    stop()
                     editor.remove("app")
                 }
                 editor.apply()
@@ -175,7 +180,7 @@ internal object BunnyPhoneHost {
             "phoneSelect" -> {
                 val pkg = args["app"] as String
                 require(storage.contains("installed") && allowed(c,pkg))
-                gate.stop()
+                stop()
                 storage.edit().putString("app",pkg).apply()
             }
             "phoneAccess" -> {
@@ -183,21 +188,24 @@ internal object BunnyPhoneHost {
                 c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             "phoneApprove" -> {
+                SkydiveBridge.checkGrant(args)
                 gate.approve(args["id"] as String,args["question"] as String,requireNotNull(target(c)))
                 return true
             }
             "phoneRevoke" -> return gate.revoke(args["id"] as String, args["question"] as String)
-            "phoneStop" -> gate.stop()
+            "phoneStop" -> { SkydiveBridge.pause(); gate.stop() }
             "phonePointer" -> {
                 val animation = args["animation"] as Boolean
                 val speed = args["speed"] as Int
                 require(speed in PhoneTrace.speeds)
                 storage.edit().putBoolean("pointerAnimation",animation).putInt("pointerSpeed",speed).apply()
             }
+            "phoneSkySelect" -> SkydiveBridge.select(args)
             "phoneState" -> Unit
             else -> error("unknown_operation")
         }
-        return mapOf("permitted" to permitted(c).toList(), "pointerAnimation" to storage.getBoolean("pointerAnimation",true),
+        return mapOf("skyOptions" to SkydiveBridge.options, "skyModel" to SkydiveBridge.modelTitle,
+            "overlayOpen" to SkydiveBridge.opened, "overlaySession" to SkydiveBridge.sessionId, "permitted" to permitted(c).toList(), "pointerAnimation" to storage.getBoolean("pointerAnimation",true),
             "pointerSpeed" to storage.getInt("pointerSpeed",100), "blocked" to blocked(c).toList(), "version" to BUNDLED_VERSION.takeIf { storage.contains("installed") }, "enabled" to enabled(c),
             "connected" to (service != null), "busy" to gate.busy(), "app" to storage.getString("app",null)?.takeIf { allowed(c,it) })
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 part of 'bunny_home.dart';
 
-enum _Pane { root, chat, execution, storage, diagnostics }
+enum _Pane { root, sky, chat, execution, storage, diagnostics }
 
 class _BunnyPreferences extends StatefulWidget {
   const _BunnyPreferences({required this.home, this.pane = _Pane.root});
@@ -48,6 +48,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
       case _Pane.chat:
       case _Pane.storage:
         unawaited(_read());
+      case _Pane.sky:
       case _Pane.diagnostics:
         break;
     }
@@ -255,6 +256,15 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
             label: Text(tr('读取失败，点按重试', 'Could not load. Tap to retry')),
           )
         : null;
+    if (widget.pane == _Pane.sky) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Skydive')),
+        body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+          _ExecutionToggle(call: home._taskCall, run: _run, op: 'skydive', locked: locked),
+          const BunnyPluginsPage(embedded: true),
+        ])),
+      );
+    }
     if (widget.pane == _Pane.execution) {
       return Column(
         children: [
@@ -268,7 +278,6 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
               enabled: archive != null,
               action: () => _chooseDays(false),
             ),
-            RepaintBoundary(child: _ExecutionToggle(call: home._taskCall, run: _run, op: 'skydive', locked: locked)),
             RepaintBoundary(child: _ExecutionToggle(call: home._taskCall, run: _run, op: 'ptc', locked: locked)),
           ]),
           const SizedBox(height: 20),
@@ -446,12 +455,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
                         'skydiveSettings',
                         Icons.touch_app_outlined,
                         'Skydive',
-                        action: () => open(
-                          Scaffold(
-                            appBar: AppBar(title: const Text('Skydive')),
-                            body: SafeArea(child: ListView(children: const [BunnyPluginsPage(embedded: true)])),
-                          ),
-                        ),
+                        action: () => pane(_Pane.sky),
                       ),
                       tile(
                         'searchBackend',
