@@ -567,7 +567,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _locate(String target, int ticket) async {
-    bool valid() => mounted && ticket == _seek;
+    final scopeEpoch = _scopeEpoch;
+    bool valid() => mounted && ticket == _seek && scopeEpoch == _scopeEpoch;
     _seeking = true;
     try {
       await WidgetsBinding.instance.endOfFrame;
@@ -588,12 +589,13 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         final seen = <String>{};
         while (cursor != null && visited.length < 400 && visited.add(cursor) &&
             seen.length < 12000 && clock.elapsed < const Duration(seconds: 30)) {
-          final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+          if (_pastCursors.contains(cursor)) throw const FormatException();
+          final page = await _readPage(cursor, visited, valid);
           if (!valid()) return;
           final rows = (page['messages'] as List).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
           final before = seen.length;
           seen.addAll(rows.map((row) => row['id']).whereType<String>());
-          if (seen.length == before) break;
+          if (rows.isNotEmpty && seen.length == before) break;
           pages.add(rows);
           cursor = page['nextCursor'] as String?;
           if (rows.any((row) => row['id'] == target)) {
@@ -602,6 +604,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           }
         }
         if (!found || nextCursor != start) throw const FormatException();
+        _pastCursors.addAll(visited);
         final merged = mergeBunnyOlder(
           current: messages,
           older: pages.reversed.expand((p) => p).toList(),
@@ -1125,7 +1128,113 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _load({bool reconnect = true, bool refreshInbox = true}) async {
+  String? _historyScope;
+  String? _historyEpoch;
+  bool _rotated(BunnyData page) =>
+      _historyEpoch != null && page['historyEpoch'] is String && page['historyEpoch'] != _historyEpoch;
+
+  int _scopeEpoch = 0;
+  final _pastCursors = <String>{};
+
+  // Keep tracking completion while an old turn drains. Its steering,
+  // live widget and read receipt cannot be projected into this profile.
+  Object? _visibleRun(Object? active) {
+    if (active is Map && ((active['historyEpoch'] is String && _historyEpoch != null &&
+        active['historyEpoch'] != _historyEpoch) || (active['sessionId'] is String &&
+        _mainSession != null && active['sessionId'] != _mainSession))) {
+      return {'id':active['id']};
+    }
+    return active;
+  }
+
+  bool _differentOwner(BunnyData page) {
+    final session = page['mainSessionId'];
+    final owner = page['historyScope'];
+    return (session is String && session.isNotEmpty && _mainSession != null && session != _mainSession) ||
+        (owner is String && owner.isNotEmpty && _historyScope != null && owner != _historyScope);
+  }
+
+  // Only state and inbox may establish a scope. A page never selects one.
+  bool _bindOwner(BunnyData page) {
+    final session = page['mainSessionId'];
+    final owner = page['historyScope'];
+    final ownerChanged = _differentOwner(page);
+    final changed = ownerChanged || _rotated(page);
+    if (changed) {
+      _scopeEpoch++;
+      _mainApprovalEpoch++;
+      _grantEpoch++;
+      _resetReferences(sessionChanged: true);
+      _segment++;
+      _pickerKey.currentState?.clear();
+      _pastCursors.clear();
+      messages = [];
+      nextCursor = null;
+      loadingOlder = false;
+      _paging = null;
+      _taskRequests = const [];
+      _handledTaskRequests.clear();
+      _taskReportBaseline = null;
+      _lastDetailRequest = null;
+      _dispatchProject = null;
+      _payloads.clear();
+      _lastPayload = null;
+      selectedId = null;
+      if (ownerChanged) {
+        attachment = null;
+        draft.clear();
+      }
+      _lastProjectTurn = null;
+      _historyEpoch = null;
+      _updateSteer(null);
+      _activeId = null;
+      _progressCount = 0;
+      _widgetDraft.value = null;
+      _activity.value = null;
+      _showJumpToBottom.value = false;
+      _mainSession = null;
+      _historyScope = null;
+    }
+    if (page['historyEpoch'] is String) _historyEpoch = page['historyEpoch'] as String;
+    final previous = (_mainSession, _historyScope);
+    if (session is String && session.isNotEmpty) _mainSession = session;
+    if (owner is String && owner.isNotEmpty) _historyScope = owner;
+    if (_mainSession != null && previous != (_mainSession, _historyScope)) {
+      final key = _historyScope == null ? _mainSession! : jsonEncode([_mainSession, _historyScope]);
+      final epoch = _scopeEpoch;
+      unawaited(
+        _quoteLinks.load(key).then((loaded) {
+          if (mounted && epoch == _scopeEpoch && loaded) setState(() {});
+        }),
+      );
+    }
+    return changed;
+  }
+
+  Future<BunnyData> _readPage(String cursor, Set<String> visited, bool Function() valid) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+      if (!valid() || _differentOwner(page) || _rotated(page)) throw const FormatException();
+      final next = page['nextCursor'];
+      final ids = <String>{};
+      if ((!page.containsKey('before') || page['before'] == cursor) &&
+          (next == null ||
+              (next is String &&
+                  next.trim().isNotEmpty &&
+                  next.length <= 256 &&
+                  next != cursor &&
+                  !visited.contains(next))) &&
+          page['messages'] is List &&
+          (page['messages'] as List).every(
+            (r) => r is Map && r['id'] is String && (r['id'] as String).isNotEmpty && ids.add(r['id'] as String),
+          )) {
+        return page;
+      }
+    }
+    throw const FormatException();
+  }
+
+  Future<void> _load({bool reconnect = true, bool refreshInbox = true, bool progressOnly = false}) async {
     if (sending) return;
     pollTimer?.cancel();
     final id = ++generation;
@@ -1143,10 +1252,14 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       }
       return false;
     }
-    setState(() {
-      busy = true;
-      failed = false;
-    });
+
+    final quiet = progressOnly && waiting && ready && !loadingOlder;
+    if (!quiet) {
+      setState(() {
+        busy = true;
+        failed = false;
+      });
+    }
     try {
       if (reconnect) {
         await client.connect();
@@ -1155,24 +1268,38 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final state = await client.call('state').timeout(const Duration(seconds: 12));
       if (discardRead()) return;
       if (state['preview'] != true) throw const FormatException();
+      final changedScope = _bindOwner(state);
       final incoming = (state['messages'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final currentIds = (_history ??= _ChatHistoryIndex(messages)).committed;
-      bool overlaps(List<Map<String, dynamic>> rows) => rows.any((row) =>
-          row['_pending'] != true &&
-          row['_error'] == null &&
-          !'${row['id']}'.startsWith('local-') &&
-          currentIds.contains('${row['id']}'));
+      final index = _history ??= _ChatHistoryIndex(messages);
+      final currentIds = index.committed;
+      bool overlaps(List<Map<String, dynamic>> rows) => rows.any(
+        (row) =>
+            row['_pending'] != true &&
+            row['_error'] == null &&
+            !'${row['id']}'.startsWith('local-') &&
+            currentIds.contains('${row['id']}'),
+      );
       var latest = incoming;
       var latestCursor = state['nextCursor'] as String?;
-      if (currentIds.isNotEmpty && incoming.isNotEmpty && !overlaps(latest)) {
+      if (currentIds.isNotEmpty && !overlaps(latest)) {
+        final visited = <String>{};
         var pages = 0;
         var cursor = latestCursor;
         while (cursor != null && pages < _historyBridgeMaxPages && !overlaps(latest)) {
-          final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+          final BunnyData page;
+          try {
+            page = await _readPage(cursor, visited, () => !discardRead());
+          } on FormatException {
+            if (discardRead()) return;
+            // A bad bridge must not suppress a terminal state. Keep the
+            // last verified cursor available for manual paging.
+            break;
+          }
           if (discardRead()) return;
+          visited.add(cursor);
           final older = (page['messages'] as List? ?? const [])
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
@@ -1199,20 +1326,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         latestCursor = cursor;
       }
       final bridgedWithoutOverlap = latest != incoming && !overlaps(latest);
-      final merged = bridgedWithoutOverlap
-          ? mergeBunnyLatest(
-              current: const [],
-              latest: latest,
-              currentCursor: null,
-              latestCursor: latestCursor,
-            )
-          : mergeBunnyLatest(
-              current: messages,
-              latest: latest,
-              currentCursor: nextCursor,
-              latestCursor: latestCursor,
-            );
-      final active = state['active'];
+      final active = _visibleRun(state['active']);
       final activeId = active is Map ? active['id'] as String? : null;
       final terminal = state['terminal'] as String?;
       if (terminal == 'completed' || terminal == 'aborted') {
@@ -1225,31 +1339,66 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (!mounted || id != generation) return;
       }
       final followLatest = !_seeking && scroll.hasClients && scroll.position.extentBefore <= 1;
-      final nextIndex = _ChatHistoryIndex(merged.messages);
-      _quoteLinks.reconcile(latest, activeId != null);
-      if (followLatest) {
-        _unread.clear();
-      } else if (data != null && scroll.hasClients) {
-        final lastKnown = latest.lastIndexWhere((row) => currentIds.contains(row['id']));
-        _unread.reconcile(latest.skip(lastKnown + 1), currentIds,
-          reading: lastKnown >= 0 || bridgedWithoutOverlap,
-          present: nextIndex.committed);
-        if (_unread.count.value > 0) _showJumpToBottom.value = true;
+      final overlap = identical(_history, index) ? index.tailOverlap(messages, latest) : null;
+      final unchanged = overlap != null && overlap == latest.length;
+      final added = overlap == null ? null : latest.skip(overlap);
+      final merged = overlap == null
+          ? reconcileBunnyWindow(
+              current: bridgedWithoutOverlap ? const [] : messages,
+              latest: latest,
+              currentCursor: nextCursor,
+              latestCursor: latestCursor,
+            )
+          : BunnyHistoryMerge(messages: messages, nextCursor: overlap == messages.length ? latestCursor : nextCursor);
+      if (quiet &&
+          !sending &&
+          unchanged &&
+          !changedScope &&
+          merged.nextCursor == nextCursor &&
+          active is Map &&
+          activeId != null &&
+          activeId == _activeId &&
+          _sameSnapshot(data!, state)) {
+        data = state;
+        busy = false;
+        if (active['progress'] is int) _progressCount = active['progress'] as int;
+        _progressPace.observe(changed: true);
+        _poll(id, activeId);
+        return;
       }
-      final anchor = followLatest ? null : _captureScrollAnchor();
-      final position = scroll.hasClients ? scroll.position : null;
-      final anchorPixels = position?.pixels;
-      final anchorMax = position?.maxScrollExtent;
-      if (data != null && !reconnect) {
+      final nextIndex = overlap == null ? _ChatHistoryIndex(merged.messages) : index;
+      if (merged.nextCursor != nextCursor) _pastCursors.clear();
+      if (!changedScope && data != null && !reconnect && !unchanged) {
         for (final row in incoming) {
           final rowId = '${row['id']}';
           if (row['role'] != 'user' && !currentIds.contains(rowId)) _arrivals.mark(rowId);
         }
       }
+      if (added != null && !unchanged) {
+        messages.addAll(added);
+        index.append(added);
+      }
+      _quoteLinks.reconcile(latest, activeId != null);
+      if (followLatest) {
+        _unread.clear();
+      } else if (!changedScope && !unchanged && data != null && scroll.hasClients) {
+        final lastKnown = latest.lastIndexWhere((row) => currentIds.contains(row['id']));
+        _unread.reconcile(
+          added ?? latest.skip(lastKnown + 1),
+          added == null ? currentIds : const <String>{},
+          reading: lastKnown >= 0 || bridgedWithoutOverlap,
+          present: nextIndex.committed,
+        );
+        if (_unread.count.value > 0) _showJumpToBottom.value = true;
+      }
+      final anchor = followLatest || unchanged || changedScope ? null : _captureScrollAnchor();
+      final position = scroll.hasClients ? scroll.position : null;
+      final anchorPixels = position?.pixels;
+      final anchorMax = position?.maxScrollExtent;
       setState(() {
         data = state;
-        _widgetDraft.value=active is Map?active['widgetDraft'] as String?:null;
-        messages = merged.messages;
+        _widgetDraft.value = active is Map ? active['widgetDraft'] as String? : null;
+        _messages = merged.messages;
         _history = nextIndex;
         nextCursor = merged.nextCursor;
         waiting = activeId != null;
@@ -1264,18 +1413,26 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (activeId == null) selectedId = null;
       });
       _dispatchPending();
-      if (followLatest) {
+      if (followLatest && !unchanged) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && id == generation && scroll.hasClients && !_seeking &&
-              scroll.position.extentBefore <= 1 && !scroll.position.isScrollingNotifier.value) {
+          if (mounted &&
+              id == generation &&
+              scroll.hasClients &&
+              !_seeking &&
+              scroll.position.extentBefore <= 1 &&
+              !scroll.position.isScrollingNotifier.value) {
             _jumpToBottom();
           }
         });
       } else if (anchor != null) {
         var passes = 0;
         void keepAnchor() {
-          if (!mounted || id != generation || _seeking || _pivot != null ||
-              !scroll.hasClients || scroll.position.isScrollingNotifier.value) {
+          if (!mounted ||
+              id != generation ||
+              _seeking ||
+              _pivot != null ||
+              !scroll.hasClients ||
+              scroll.position.isScrollingNotifier.value) {
             return;
           }
           final current = scroll.position;
@@ -1303,11 +1460,16 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
             WidgetsBinding.instance.scheduleFrame();
           }
         }
+
         WidgetsBinding.instance.addPostFrameCallback((_) => keepAnchor());
-      } else if (anchorPixels != null && anchorMax != null) {
+      } else if (!unchanged && !changedScope && anchorPixels != null && anchorMax != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || id != generation || _seeking || _pivot != null ||
-              !scroll.hasClients || scroll.position.isScrollingNotifier.value) {
+          if (!mounted ||
+              id != generation ||
+              _seeking ||
+              _pivot != null ||
+              !scroll.hasClients ||
+              scroll.position.isScrollingNotifier.value) {
             return;
           }
           final current = scroll.position;
@@ -1320,7 +1482,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _openNoticeWhenReady();
       _progressPace.observe(changed: true);
       if (activeId != null && (!_resumeDue || _localTurnAuthorized)) _poll(id, activeId);
-      if (refreshInbox) {
+      if (refreshInbox || changedScope) {
         _confirmedIdle = 0;
         _taskInboxSeconds = 4;
         unawaited(_refreshTaskInbox());
@@ -1346,11 +1508,12 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void>? _paging;
 
   Future<void> _loadOlder() async {
-    if (_seeking || _paging != null || nextCursor == null || busy) return;
+    if (_seeking || _paging != null || nextCursor == null || busy || _readingState != null) return;
+    final pending = _paging = _fetchOlder();
     try {
-      await (_paging = _fetchOlder());
+      await pending;
     } finally {
-      _paging = null;
+      if (identical(_paging, pending)) _paging = null;
     }
   }
 
@@ -1360,8 +1523,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final id = generation;
     setState(() => loadingOlder = true);
     try {
-      final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+      final page = await _readPage(cursor, _pastCursors, () => mounted && id == generation && cursor == nextCursor);
       if (!mounted || id != generation) return;
+      _pastCursors.add(cursor);
       final older = (page['messages'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -1398,7 +1562,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       try {
         final progress = await client.call('progress').timeout(const Duration(seconds: 12));
         if (!mounted || id != generation || (!_localTurnAuthorized && epoch != _visibilityEpoch)) return;
-        final active = progress['active'];
+        final active = _visibleRun(progress['active']);
         if (active is Map && active['projectCreated'] == true && active['id'] is String &&
             active['id'] != _lastProjectTurn) {
           _lastProjectTurn = active['id'] as String;
@@ -1414,7 +1578,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           return;
         }
         if (active is Map && active['progress'] is int && active['progress'] > _progressCount) {
-          await _load(reconnect: false);
+          // The inbox already has an independent timer. Never delay it by
+          // rearming it for every published bubble.
+          await _load(reconnect: false, refreshInbox: false, progressOnly: true);
           return;
         }
         _updateSteer(active);
@@ -1467,26 +1633,20 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     final epoch = _visibilityEpoch;
     _taskInboxTimer?.cancel();
+    final ownerEpoch = _scopeEpoch;
     _taskInboxFetching = true;
     try {
       final response = await client.call('task/inbox').timeout(const Duration(seconds: 12));
-      if (!mounted || !_trackInbox || epoch != _visibilityEpoch || data == null || failed) return;
+      if (!mounted || ownerEpoch != _scopeEpoch || !_trackInbox || epoch != _visibilityEpoch || data == null || failed) return;
       _workersActive=response['active']==true;
       final inbox = bunnyParseTaskInbox(response);
-      final session = response['mainSessionId'];
-      if (session is String && session.isNotEmpty) {
-        if (_mainSession != null && _mainSession != session) {
-          _resetReferences(sessionChanged: true);
-          setState(() => _segment++);
-          _pickerKey.currentState?.clear();
-        }
-        if (_mainSession != session) {
-          _mainSession = session;
-          unawaited(_quoteLinks.load(session).then((changed) {
-            if (mounted && changed) setState(() {});
-          }));
-        }
+      if (_bindOwner(response)) {
+        generation++;
+        pollTimer?.cancel();
+        setState(() { waiting = false; busy = false; });
+        if (!sending) unawaited(_load(reconnect: false, refreshInbox: false));
       }
+      final inboxOwner = _scopeEpoch;
       final signature = '${inbox.reports.total}:${inbox.reports.latestAtMs}:${inbox.reports.replies}';
       final baseline = _taskReportBaseline;
       final changed = baseline != null && baseline != signature;
@@ -1515,7 +1675,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _taskReportBaseline = signature;
       } else if (changed && !sending && !busy) {
         await _load(reconnect: false, refreshInbox: false);
-        if (mounted && !failed) _taskReportBaseline = signature;
+        if (mounted && !failed && inboxOwner == _scopeEpoch) _taskReportBaseline = signature;
       }
     } catch (_) {
       _confirmedIdle = 0;
@@ -2778,6 +2938,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _afterCleanup() async {
     if (!mounted) return;
     _resetReferences();
+    _pastCursors.clear();
     // Older pages would otherwise reintroduce a deleted message on merge.
     setState(() {
       messages = [];

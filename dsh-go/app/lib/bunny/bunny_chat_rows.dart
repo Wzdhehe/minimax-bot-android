@@ -1,27 +1,81 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 part of 'bunny_home.dart';
 
-// Only structural changes and permission transitions invalidate the index.
-// Browser, draft and thinking rows belong to the separately built live tail.
+// Compare decoded JSON, including nested approvals, steering and attachments.
+// Key order is not semantic. No hash-only equality and no second transcript.
+bool _sameValue(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k) || !_sameValue(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
 class _ChatHistoryIndex {
-  _ChatHistoryIndex(List<BunnyData> messages) : marks = bunnyTimelineMarks(messages) {
-    for (final row in messages) {
+  _ChatHistoryIndex(List<BunnyData> messages) {
+    append(messages);
+  }
+
+  int? _previousMs;
+  final marks = <String, BunnyTimeMark>{};
+  final committed = <String>{};
+  final regular = <BunnyData>[];
+  final approvals = <BunnyData>[];
+  final positions = <String, int>{};
+
+  // Only a validated, contiguous overlap is eligible. Run before mutating
+  // either list, so an awaited cleanup cannot leave a half-applied update.
+  int? tailOverlap(List<BunnyData> current, List<BunnyData> page) {
+    if (current.isEmpty || committed.length != current.length || page.isEmpty) return null;
+    var count = 0;
+    final seen = <String>{};
+    for (final row in page) {
+      final id = row['id'];
+      if (id is! String || !seen.add(id) || row['_pending'] == true || row['_error'] != null || id.startsWith('local-'))
+        return null;
+      if (committed.contains(id)) {
+        if (count != seen.length - 1) return null;
+        count++;
+      }
+    }
+    if (count == 0) return null;
+    for (var i = 0; i < count; i++) {
+      if (!_sameValue(current[current.length - count + i], page[i])) return null;
+    }
+    return count;
+  }
+
+  void append(Iterable<BunnyData> rows) {
+    for (final row in rows) {
       final id = '${row['id']}';
+      final time = bunnyMessageCreatedAtMs(row);
+      if (time != null) {
+        if (bunnyStartsTimeGroup(_previousMs, time)) {
+          marks[id] = BunnyTimeMark(id: id, createdAtMs: time, previousMs: _previousMs);
+        }
+        _previousMs = time;
+      }
       if (row['_pending'] != true && row['_error'] == null && !id.startsWith('local-')) committed.add(id);
       final ask = row['ask'];
       if (ask is Map && ask['permission'] is Map && ask['status'] == 'pending') {
         approvals.add(row);
       } else if (row['permissionDecision'] != true) {
-        positions['${row['id']}'] = regular.length;
+        positions[id] = regular.length;
         regular.add(row);
       }
     }
   }
-  final Map<String, BunnyTimeMark> marks;
-  final committed = <String>{};
-  final regular = <BunnyData>[];
-  final approvals = <BunnyData>[];
-  final positions = <String, int>{};
 }
 
 // Track render anchors only for mounted rows. No GlobalKey for every message
@@ -246,6 +300,7 @@ class _QuoteLinks {
     _revision++;
     pending = null;
     _links.clear();
+    if (sessionChanged) _prefs=null;
     if (!sessionChanged && _key.isNotEmpty) {
       unawaited(_prefs?.remove(_key).catchError((_) => false));
     }
@@ -288,4 +343,21 @@ class _ChatVisibility extends StatelessWidget {
     changed(!TickerMode.valuesOf(context).enabled, ModalRoute.isCurrentOf(context) ?? true);
     return child;
   }
+}
+
+// The history and cursor have already been checked. Only progress is
+// bookkeeping. A changed approval, read flag, activity or setting must render.
+bool _sameSnapshot(BunnyData previous, BunnyData next) {
+  if (previous.length != next.length) return false;
+  for (final key in previous.keys) {
+    if (!next.containsKey(key)) return false;
+    if (key == 'messages') continue;
+    final a = previous[key], b = next[key];
+    if (key == 'active' && a is Map && b is Map) {
+      if (!_sameValue(Map.of(a)..remove('progress'), Map.of(b)..remove('progress'))) return false;
+    } else if (!_sameValue(a, b)) {
+      return false;
+    }
+  }
+  return true;
 }
