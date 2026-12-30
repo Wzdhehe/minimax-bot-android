@@ -225,7 +225,12 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
           .where((e) => e.id.isNotEmpty && seen.add(e.id) && !ApprovalLedger.shared.closed(e.id) &&
               ((widget.questions.contains(e.id) && e.expires == 0) || e.expires > now || ApprovalLedger.shared.busy(e.id) || ApprovalLedger.shared.uncertain(e.id)))
           .toList();
-      if (items.isEmpty) return widget.composer;
+      if (items.isEmpty) {
+        // Keep the composer at the same depth and slot as a folded question.
+        return widget.backgroundOnly
+            ? Column(mainAxisSize: MainAxisSize.min, children: [const SizedBox.shrink(), widget.composer])
+            : widget.composer;
+      }
       // The dispatch widget must be mounted even when an older manual card was minimized.
       final current = items.where((e) => e.id == selected).firstOrNull ??
           items.where((e) => widget.publicBrowserIds.contains(e.id) &&
@@ -234,13 +239,18 @@ class _QueueState extends State<BunnyApprovalQueue> with WidgetsBindingObserver 
       final title = widget.backgroundOnly || widget.questions.contains(current.id)
           ? '${Localizations.localeOf(context).languageCode == 'zh' ? '任务待处理' : 'Pending tasks'} · ${items.length}'
           : l.bunnyApprovalTitle + ' · ' + items.length.toString();
-      if (mini)
+      // A user opened a specific background request. On expiry/removal,
+      // never substitute another actionable card under the same pointer.
+      if (mini || (widget.backgroundOnly && selected != null && current.id != selected))
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextButton.icon(
               key: const Key('bunny.approvals.restore'),
-              onPressed: () => setState(() => mini = false),
+              onPressed: () => setState(() {
+                mini = false;
+                selected = current.id;
+              }),
               icon: const Icon(Icons.shield_outlined),
               label: Text(title),
             ),

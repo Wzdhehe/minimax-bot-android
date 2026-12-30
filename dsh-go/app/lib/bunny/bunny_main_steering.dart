@@ -84,9 +84,9 @@ extension _MainSteering on BunnyHomeState {
     valueListenable: _steer,
     builder: (context, target, child) {
       if (target == null || target.turn != _activeId) return const SizedBox.shrink();
-      return ValueListenableBuilder<TextEditingValue>(
-        valueListenable: draft,
-        builder: (_, value, _) => value.text.trim().isEmpty
+      return ValueListenableBuilder<bool>(
+        valueListenable: _draftReady,
+        builder: (_, value, _) => !value
             ? const SizedBox.shrink()
             : IconButton(
                 key: const Key('bunny.steer'),
