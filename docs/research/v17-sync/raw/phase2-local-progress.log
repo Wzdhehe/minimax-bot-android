@@ -1,0 +1,6 @@
+00:00 +0: loading D:/Bunny-V17/MCode01/dsh-go/tooling/bunny-reliability/v17-sync/local_progress_test.dart
+00:00 +0: v17-s2-12 local file authorize ends turn while paused, endTurn once no revoke
+Shell: V17_JSON {"type":"phase2_local_file_release","clock":"virtual","localAuthorizeCalls":1,"localProgressPollsWhilePaused":2,"endTurnCalls":1,"revokeTurnCalls":0,"releaseCalls":0,"wireFile":{"name":"report.pdf","mime":"application/pdf","local":true,"fileId":"lf_V17Local_1234","size":2048}}
+00:01 +1: v17-s2-13 _progressPace backs off on constant read although activity changes every poll; read toggle resets to 350ms
+Shell: V17_JSON {"type":"phase2_progress_pace","clock":"virtual","pollSamples":13,"pollTimesMs":[350,700,1050,1400,1925,2450,2975,3500,4200,4900,5600,5950,6300],"intervalsMs":[350,350,350,525,525,525,525,700,700,700,350,350],"steadyMaxIntervalMs":700,"initialIntervalMs":350,"readChangedAtPoll":11,"postReadToggleIntervalsMs":[350,350],"activityToolEveryPoll":["browser","web_search","web_fetch","phone_flow","search_files","read_attachment","read_deliverable","run_code","mmx","cron_create","work_ledger","remember","bunny_task_space_create"],"uiMatchedLatestActivityEachPoll":[true,true,true,true,true,true,true,true,true,true,true,true,true],"activityStillUpdatedWhileBackedOff":true,"activityPollingSlowed":true}
+00:02 +2: All tests passed!
