@@ -202,6 +202,11 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
   // A short, single line without syntax or attachments has no spans to
   // resolve. Keep every ambiguous character on the Markdown path.
   static final _plain = RegExp(r'^[A-Za-z0-9\u3400-\u9fff][A-Za-z0-9\u3400-\u9fff ，。！？、：；…]*$');
+  // Ordinary punctuation is not markup. Keep digit-led lists, domains,
+  // URI schemes, escapes, line breaks and all span delimiters on the parser.
+  static final _sentence = RegExp(
+    r'^[A-Za-z\u3400-\u9fff](?:[A-Za-z0-9\u3400-\u9fff ，。！？、：；…,!?;]|[.:](?= |$))*$',
+  );
   Widget? _rendered;
   List<(String, String)> _links = const [];
 
@@ -273,7 +278,8 @@ class _BunnyMarkdownState extends State<BunnyMarkdown> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final body = widget.style ?? TextStyle(fontSize: 16, height: 1.55, color: colors.onSurface);
-    if (_links.isEmpty && widget.text.length <= 512 && _plain.hasMatch(widget.text)) {
+    if (_links.isEmpty && widget.text.length <= 512 &&
+        (_plain.hasMatch(widget.text) || _sentence.hasMatch(widget.text))) {
       return _rendered = Text(widget.text, style: body);
     }
     final source = boldTableHeaders(blankLineBeforeTables(normalizeMath(widget._withFileLinks(bunnyNormalizeDeliverAssets(widget.text)))));
