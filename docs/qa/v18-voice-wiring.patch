@@ -1,0 +1,104 @@
+diff --git a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveVoiceContact.kt b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveVoiceContact.kt
+new file mode 100644
+--- /dev/null
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveVoiceContact.kt
+@@ -0,0 +1,62 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++package io.github.ccch1mneyyy.dsh_app.bot
++
++/** Optional C-side glue. One contact, created only after a real long press.
++ * C owns the pointer detector, native haptics, countdown and the window's one SkydiveVoice.
++ * Forward B terminal events except the duplicate voiceCancelled after a local discard.
++ */
++internal class SkydiveVoiceContact(
++    private val voice: SkydiveVoice,
++    private val sessionId: String,
++    private val runId: String,
++    private val revision: Long,
++    private val pressId: String,
++    private val pointer: Int,
++    private val downY: Float,
++    density: Float,
++    touchSlop: Int,
++    private val forward: (Map<String, Any>) -> Unit,
++) {
++    private val slop = maxOf(1f, touchSlop.toFloat())
++    private val threshold = maxOf(52f * density, 3 * slop)
++    private var live = false
++    private var used = false
++    var cancelling = false
++        private set
++
++    private fun signal(type: String) = forward(mapOf("type" to type, "sessionId" to sessionId,
++        "runId" to runId, "revision" to revision, "pressId" to pressId))
++
++    fun begin() {
++        if (used) return
++        used = true
++        live = true
++        signal("pressStarted")
++        if (live) voice.start(sessionId, runId, revision, pressId)
++    }
++
++    // Pass raw screen Y. Missing pointer, extra pointer or ACTION_CANCEL -> discard().
++    fun move(id: Int, count: Int, rawY: Float) {
++        if (!live) return
++        if (count != 1 || id != pointer || !rawY.isFinite()) return discard()
++        cancelling = downY - rawY >= if (cancelling) threshold - slop else threshold
++    }
++
++    fun up(id: Int, count: Int, rawY: Float) {
++        move(id, count, rawY)
++        if (!live) return
++        if (cancelling) return discard()
++        live = false
++        signal("pressReleased")
++        voice.finish(pressId)
++    }
++
++    fun discard() {
++        if (!live) return
++        live = false
++        try { signal("voiceCancelled") } finally { voice.cancel(pressId) }
++    }
++
++    // On B voiceError or voiceCancelled for this contact, ignore subsequent physical UP.
++    fun terminal() { live = false }
++}
+--- a/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveVoiceTest.kt
++++ b/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveVoiceTest.kt
+@@ -352,2 +352,34 @@
+     }
++    @Test fun optionalContactFinalPositionAndLostPointer() {
++        for (case in listOf("return", "up", "lost", "multi", "cancel")) {
++            Rig().use { r ->
++                val edge = mutableListOf<String>()
++                val c = SkydiveVoiceContact(r.voice, "window", "run", 9, "a", 7, 300f, 2f, 12) {
++                    edge.add(it["type"] as String)
++                }
++                c.begin()
++                c.begin()
++                r.pump()
++                check(r.drained.await(4, TimeUnit.SECONDS))
++                c.move(7, 1, 190f)
++                assertTrue(c.cancelling)
++                c.move(7, 1, 198f)
++                assertTrue(c.cancelling)
++                c.move(7, 1, 240f)
++                assertFalse(c.cancelling)
++                when (case) {
++                    "up" -> c.up(7, 1, 150f)
++                    "lost" -> c.move(-1, 1, 270f)
++                    "multi" -> c.move(7, 2, 270f)
++                    "cancel" -> c.discard()
++                    "return" -> { c.move(7, 1, 140f); c.up(7, 1, 290f) }
++                }
++                c.up(7, 1, 300f)
++                r.pump()
++                if (case == "return") r.pump()
++                assertEquals(listOf("pressStarted", if (case == "return") "pressReleased" else "voiceCancelled"), edge)
++                assertEquals(if (case == "return") 1 else 0, r.requests.get())
++            }
++        }
++    }
+ }
