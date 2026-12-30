@@ -48,6 +48,12 @@ internal class BunnyNotifications(private val app: Context, private val owner:St
             history.edit().putStringSet("seen",done).putStringSet("posted",shown).apply()
     }
 
+    // Polls are serial per reader. Never infer an empty delivery history on
+    // startup or takeover: the first snapshot must reconcile persisted posts.
+    // Only retain a bounded, already-consumed ID list with no system posts
+    // to retract. Null means unknown, including after a rejected UI handoff.
+    private var settledEvents: List<BunnyNotice>? = null
+
     private val preferences = BunnyNoticePreferences(app)
     private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -116,6 +122,24 @@ internal class BunnyNotifications(private val app: Context, private val owner:St
         }
         val events = entries("events")
         val pending = entries("pending")
+        val plan=BunnyWakePlan(wakeState.optLong("nextAtMs"),wakeState.optLong("networkAtMs"),
+            wakeState.optBoolean("active"))
+        val snapshot = if(pending.isEmpty() && events==settledEvents) {
+            BunnySnapshot(plan,false,false)
+        } else {
+            // A rejected post, timeout or late publication requires reconciliation.
+            settledEvents=null
+            val (result,settled)=deliver(live,events,pending,deadlines,plan) ?: return null
+            if(settled) settledEvents=events
+            result
+        }
+        if(!current() || live!=BotRuntimeEndpoint.descriptor())return null
+        BunnyBackground.sync(app,snapshot.plan)
+        return snapshot
+    }
+
+    private fun deliver(live:Map<String,String>,events:List<BunnyNotice>,pending:List<BunnyNotice>,
+                        deadlines:Map<BunnyNotice,Long>,plan:BunnyWakePlan):Pair<BunnySnapshot,Boolean>? {
         // Never acknowledge a wake or let the Worker stop its runtime while
         // publication is merely queued. A cancelled callback cannot post later.
         val delivery=FutureTask {
@@ -135,20 +159,19 @@ internal class BunnyNotifications(private val app: Context, private val owner:St
                 }, cancel = ::cancel, muted = preferences.muted(),
                 inApp = { event -> event.category!="schedule" ||
                     NotifyPlugin.foregroundSchedule(event.session,event.kind,event.id) })
-            val changed=before!=ledger.delivered() || posted!=ledger.postedCount
+            val delivered=ledger.delivered()
+            val changed=before!=delivered || posted!=ledger.postedCount
             if(changed) persist()
-            val plan=BunnyWakePlan(wakeState.optLong("nextAtMs"),wakeState.optLong("networkAtMs"),
-                wakeState.optBoolean("active"),blocked || valid.any { it !in deadlines }).withExpiry(valid.mapNotNull { deadlines[it] }.minOrNull())
-            BunnySnapshot(plan,changed,valid.isNotEmpty())
+            val next=plan.copy(recheck=blocked || valid.any { it !in deadlines })
+                .withExpiry(valid.mapNotNull { deadlines[it] }.minOrNull())
+            val settled=pending.isEmpty() && ledger.postedCount==0 && events.all { it in delivered }
+            BunnySnapshot(next,changed,valid.isNotEmpty()) to settled
         }
         if(!ui.post(delivery))return null
-        val snapshot=try { delivery.get(5,TimeUnit.SECONDS) } finally {
+        return try { delivery.get(5,TimeUnit.SECONDS) } finally {
             delivery.cancel(false)
             ui.removeCallbacks(delivery)
-        } ?: return null
-        if(!current() || live!=BotRuntimeEndpoint.descriptor())return null
-        BunnyBackground.sync(app,snapshot.plan)
-        return snapshot
+        }
     }
 
     private fun show(event: BunnyNotice,status:Map<String,Any>,expiry:Long?): Boolean {
