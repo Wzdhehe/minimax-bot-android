@@ -15,6 +15,7 @@ class BotSettingsPlugin : FlutterPlugin {
         if (preview) {
             io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.attach(binding.applicationContext)
             BunnyBrowser.register(binding)
+            SkydiveBridge.register(binding.binaryMessenger)
         }
         val store = BotSettingsStore(binding.applicationContext)
         val providers = BotProviderStore(binding.applicationContext)
@@ -124,7 +125,7 @@ class BotSettingsPlugin : FlutterPlugin {
         }
     }
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        if (binding.applicationContext.packageName.endsWith(".bunny.preview")) BunnyBrowser.unregister()
+        if (binding.applicationContext.packageName.endsWith(".bunny.preview")) { BunnyBrowser.unregister(); SkydiveBridge.unregister(binding.binaryMessenger) }
         accounts.shutdownNow()
         mmx.shutdownNow()
         channel?.setMethodCallHandler(null)

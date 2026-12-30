@@ -714,6 +714,8 @@ class BunnyPhonePrompts {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!valid() || ModalRoute.of(context)?.isCurrent != true || !_shown.add(id)) return;
+      if (BunnyPhone.overlayVisible && await BunnyPhone.ownsOverlay()) return;
+      if (!context.mounted || !valid() || ModalRoute.of(context)?.isCurrent != true) return;
       if (_shown.length > 256) _shown.remove(_shown.first);
       final zh = Localizations.localeOf(context).languageCode == 'zh';
       bool foreground() => valid() && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&

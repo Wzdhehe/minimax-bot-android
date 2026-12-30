@@ -131,6 +131,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.attach(this)
+        if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.SkydiveBridge.attach(this)
         inForeground = true
         // Bunny requests high refresh on interaction, never merely on resume.
         framesActive = !packageName.endsWith(".bunny.preview")
@@ -171,6 +172,7 @@ class MainActivity : FlutterActivity() {
         framesActive = false
         applyRefreshRate()
         if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.BunnyBrowser.detach(this)
+        if (packageName.endsWith(".bunny.preview")) io.github.ccch1mneyyy.dsh_app.bot.SkydiveBridge.detach(this)
         super.onPause()
     }
 

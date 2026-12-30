@@ -150,7 +150,7 @@ export async function selectSteps(client,model,signal,request,after,count,execut
   return end;
 }
 
-export async function runPhone(client,model,signal,permission,makeRequest,frames) {
+export async function runPhone(client,model,signal,permission,makeRequest,frames,onStep) {
   const p = permission.params, completed = [];
   let session, screen, failure, attempted, frame;
   if (p?.vision && p.vision !== visionTarget(model)) return '{"ok":false,"error":"model_changed"}';
@@ -165,10 +165,14 @@ export async function runPhone(client,model,signal,permission,makeRequest,frames
   }
   async function execute(index,stepSignal,point) {
     if (point && (!frame || p.steps[index-1]?.op !== 'tap')) throw Error();
+    signal?.throwIfAborted();
+    stepSignal?.throwIfAborted();
     attempted = index;
+    onStep?.({completed:[...completed],attempted,op:p.steps[index-1].op});
     accept(await local(client,model,stepSignal,{phone:'step',session,index,...point}));
     completed.push(index);
     attempted = undefined;
+    onStep?.({completed:[...completed],verified:p.steps[index-1].op==="expect"});
   }
   try {
     const start = await local(client,model,signal,{phone:'start',approval:permission.requestId,plan:p});

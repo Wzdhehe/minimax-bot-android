@@ -2985,6 +2985,20 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _reloadMessages();
   }
 
+  Future<void> _showSky() async {
+    await const MethodChannel('bunny/skydive').invokeMethod<Object?>('open');
+  }
+
+  void _openSkydive() {
+    _closeSidebar();
+    Navigator.push(context, BunnySlideRoute<void>(builder: (_) => BunnySkyLaunch(
+      open: _showSky,
+      settings: (c) => Navigator.push(c, BunnySlideRoute<void>(
+        builder: (_) => _BunnyPreferences(home: this, pane: _Pane.sky),
+      )),
+    )));
+  }
+
   Future<void> _openPlugins() async {
     _closeSidebar();
     await Navigator.push(context,BunnySlideRoute<void>(builder:(_)=>mobileMarket(MobileAdmin(_taskCall))));
@@ -4449,7 +4463,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                       onProject:_openSpaces,
                       onCreate:()=>_openSpaces(null,true),
                       onSettings:(){_closeSidebar();_preferences();},
-                      onPlugins:_openPlugins,
+                      onSkydive:_openSkydive, onPlugins:_openPlugins,
                       onHistory:(){_closeSidebar();_openHistory('all');},
                       onChat:busy||failed||waiting||sending?null:(){_closeSidebar();_freshSegment();},
                       onSpaces: _openSpaces,
@@ -4483,7 +4497,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                           onProject:_openSpaces,
                           onCreate:()=>_openSpaces(null,true),
                           onSettings:(){_closeSidebar();_preferences();},
-                          onPlugins:_openPlugins,
+                          onSkydive:_openSkydive, onPlugins:_openPlugins,
                           onHistory:(){_closeSidebar();_openHistory('all');},
                           onChat:busy||failed||waiting||sending?null:(){_closeSidebar();_freshSegment();},
                           onSpaces: _openSpaces,

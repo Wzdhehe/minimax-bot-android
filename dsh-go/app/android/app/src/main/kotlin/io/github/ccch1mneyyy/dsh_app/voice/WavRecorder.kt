@@ -116,7 +116,7 @@ class WavRecorder(
         val samples = ShortArray(raw.size / 2)
         ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
         val pcm16k = if (rate == TARGET_RATE) samples else resample(samples, rate, TARGET_RATE)
-        return wav(pcm16k)
+        return pcm16Wav(pcm16k)
     }
 
     /** Stops capturing and drops the audio. */
@@ -150,27 +150,28 @@ class WavRecorder(
         return out
     }
 
-    private fun wav(samples: ShortArray): ByteArray {
-        val dataLength = samples.size * 2
-        val buffer = ByteBuffer.allocate(44 + dataLength).order(ByteOrder.LITTLE_ENDIAN)
-        buffer.put("RIFF".toByteArray(Charsets.US_ASCII))
-        buffer.putInt(36 + dataLength)
-        buffer.put("WAVE".toByteArray(Charsets.US_ASCII))
-        buffer.put("fmt ".toByteArray(Charsets.US_ASCII))
-        buffer.putInt(16) // PCM fmt chunk size
-        buffer.putShort(1.toShort()) // PCM
-        buffer.putShort(1.toShort()) // mono
-        buffer.putInt(TARGET_RATE)
-        buffer.putInt(TARGET_RATE * 2) // byte rate
-        buffer.putShort(2.toShort()) // block align
-        buffer.putShort(16.toShort()) // bits per sample
-        buffer.put("data".toByteArray(Charsets.US_ASCII))
-        buffer.putInt(dataLength)
-        for (s in samples) buffer.putShort(s)
-        return buffer.array()
-    }
-
     private companion object {
         const val TARGET_RATE = 16000
     }
+}
+
+internal fun pcm16Wav(samples: ShortArray, count: Int = samples.size): ByteArray {
+    require(count in 0..samples.size)
+    val dataLength = count * 2
+    val buffer = ByteBuffer.allocate(44 + dataLength).order(ByteOrder.LITTLE_ENDIAN)
+    buffer.put("RIFF".toByteArray(Charsets.US_ASCII))
+    buffer.putInt(36 + dataLength)
+    buffer.put("WAVE".toByteArray(Charsets.US_ASCII))
+    buffer.put("fmt ".toByteArray(Charsets.US_ASCII))
+    buffer.putInt(16) // PCM fmt chunk size
+    buffer.putShort(1.toShort()) // PCM
+    buffer.putShort(1.toShort()) // mono
+    buffer.putInt(16000)
+    buffer.putInt(16000 * 2) // byte rate
+    buffer.putShort(2.toShort()) // block align
+    buffer.putShort(16.toShort()) // bits per sample
+    buffer.put("data".toByteArray(Charsets.US_ASCII))
+    buffer.putInt(dataLength)
+    for (i in 0 until count) buffer.putShort(samples[i])
+    return buffer.array()
 }

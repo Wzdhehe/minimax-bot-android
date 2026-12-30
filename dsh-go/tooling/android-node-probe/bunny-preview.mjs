@@ -38,6 +38,7 @@ import {autonomy,wakeContract,dispatchKey} from './bunny-chief-autonomy.mjs';
 import {dispatchProject} from './bunny-chief-projects.mjs';
 import { bindBrowserSession } from './bunny-browser-sessions.mjs';
 import { browserPolicy, browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
+import { createSkydive } from './bunny-skydive.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
 import { createAttachmentStore } from './bunny-attachments.mjs';
@@ -575,8 +576,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   const liveState=coordinatorState();
   const usageAnchors = createUsageAnchorStore();
   const sessionRow = main.rawDb.prepare('SELECT 1 AS present FROM local_runtime_sessions WHERE session_id=?');
+  let skydive;
   const contextStore = createContextStore({ db: main.rawDb, now,
-    sessionExists: sessionId => Boolean(sessionRow.get(sessionId)) });
+    sessionExists: sessionId => Boolean(sessionRow.get(sessionId)) || skydive?.owns(sessionId) === true });
   const childScope = createChildSessions(main.rawDb,contextStore.generation,{recover:true});
   const meter=createChiefMeter(main.rawDb,()=>board.read(),now);
   const controls=helperControls();
@@ -1242,6 +1244,21 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       },()=>{});
       return parts.join('\n');
   }
+  skydive=createSkydive({
+    identity:()=>{const h=historyIdentity();return {owner:h.historyScope??scope(),epoch:h.historyEpoch??scope()};},
+    read:k=>api.readBunnySetting(store.db,k),write:(k,v)=>api.writeBunnySetting(store.db,k,v),
+    fallback:async()=>{
+      if(api.readBunnySetting(store.db,key))return selection('assistant');
+      try{return resolve();}catch{return null;}
+    },
+    available:available.filter(m=>{
+      try{resolveBunnyModel(descriptor,m);return true;}catch{return false;}
+    }),multi:()=>board.skydive(),
+    client:streamPool(createNativeProbeClient(models,65000),'main'),context,signal,
+    retire:id=>{
+      if(contextStore.getSummary(id))contextStore.invalidateHistory(id,contextStore.generation(id),true);
+    },
+  });
   const leafClient=streamPool(createNativeProbeClient(models,300_000),'main');
   const leaves=helperHost({
     enabled,autoWake:()=>meter.allowed('wake'),request:()=>wakes.request('helpers'),
@@ -2035,6 +2052,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { ...confirmHistory(identity), active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
+    if(path==='/skydive')return skydive.call(body);
     if(path==='/composerCatalog')return composer.catalog(body,signal);
     if(path==='/widgets')return widgets.set(body);
     if (path === '/plugins') {
@@ -2536,7 +2554,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return reply(200,page);
       }
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(skydive|composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
@@ -2561,6 +2579,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   wakes.request('peer');
   onReady();
   return { done: pump.done, async close() {
+    skydive.close();
     deviceMcp?.close();
     if(toolRuntime){
       try { await toolRuntime.lifecycle?.('SessionEnd',runtimeCtx); } catch {}

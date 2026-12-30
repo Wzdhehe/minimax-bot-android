@@ -1,0 +1,30 @@
+--- a/dsh-go/app/lib/bunny/bunny_home.dart
++++ b/dsh-go/app/lib/bunny/bunny_home.dart
+@@ -17,4 +17,5 @@
+ import 'plugin_compat/mmx_dispatch.dart' show automaticGeneration;
+ import 'bunny_phone.dart';
++import 'bunny_skydive.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -458,4 +459,9 @@
+ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
+   late final BunnyClient client = widget.client ?? BunnyClient();
++  BunnySkydiveController? _skydive;
++  BunnySkydiveController get skydive {
++    if (widget.taskChat != null) throw StateError('Main window only');
++    return _skydive ??= BunnySkydiveController(call:client.call);
++  }
+   late final BunnyPicker picker = widget.picker ?? DeviceBunnyPicker(queued: widget.taskChat != null);
+   late final BunnyLocalFilePicker? localFiles = widget.localFiles ??
+@@ -1081,4 +1087,5 @@
+   @override
+   void dispose() {
++    _skydive?.dispose();
+     bunnyLog.performance.signal(this,null);
+     if (widget.taskChat == null) bunnyLog.unwatchFrames();
+@@ -1252,4 +1259,5 @@
+     final ownerChanged = _differentOwner(page);
+     final changed = ownerChanged || _rotated(page);
++    if (changed) unawaited(_skydive?.close());
+     if (changed) {
+       _scopeEpoch++;

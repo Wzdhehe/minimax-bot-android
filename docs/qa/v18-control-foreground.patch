@@ -1,0 +1,71 @@
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlow.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlow.kt
+@@ -87,4 +87,5 @@
+ internal interface PhoneSurface {
+     fun begin(app: String, check: () -> Unit): List<String>
++    fun beginForeground(app: String, check: () -> Unit): List<String> = throw PhoneStop("app_not_visible")
+     fun inspect(app: String, check: () -> Unit): List<String>
+     fun step(app: String, step: PhoneStep, check: () -> Unit): List<String>
+@@ -234,5 +235,7 @@
+                     "start" -> {
+                         reply.put("session",session.key)
+-                        session.surface.begin(session.plan.app,check)
++                        if (web.getString("approval").startsWith("perm_sky-"))
++                            session.surface.beginForeground(session.plan.app,check)
++                        else session.surface.begin(session.plan.app,check)
+                     }
+                     "inspect" -> {
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt
+@@ -146,5 +146,5 @@
+         @Volatile private var closed = false
+         private var window = -1
+-        private fun show(app: String,check: () -> Unit) {
++        private fun show(app: String,check: () -> Unit, foregroundOnly: Boolean = false) {
+             val future = FutureTask<PhoneOverlay> {
+                 check()
+@@ -162,4 +162,8 @@
+                 requireOverlay()
+                 unlocked()
++                if (foregroundOnly) {
++                    ensurePhone(rootInActiveWindow?.packageName?.toString() == app,"app_not_visible")
++                    return@FutureTask
++                }
+                 val launch = packageManager.getLaunchIntentForPackage(app) ?: throw PhoneStop("app_missing")
+                 ensurePhone(launch.component?.packageName == app,"app_changed")
+@@ -176,4 +180,19 @@
+                 overlay = null
+             }
++        }
++        override fun beginForeground(app: String, check: () -> Unit): List<String> {
++            check()
++            unlocked()
++            ensurePhone(rootInActiveWindow?.packageName?.toString() == app,"app_not_visible")
++            this.app = app
++            show(app,check,true)
++            check()
++            requireOverlay()
++            foreground = this
++            if (closed) { foreground = null; throw PhoneStop("phone_stopped") }
++            val view = snapshot(app)
++            check()
++            window = view.window
++            return view.labels()
+         }
+         override fun begin(app: String, check: () -> Unit): List<String> {
+--- a/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlowTest.kt
++++ b/dsh-go/app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneFlowTest.kt
+@@ -40,4 +40,13 @@
+     private fun send(data:JSONObject) = gate.handle(data,{app},{surface},{cancelled})
+     private fun step(i:Int,key:String="session1") = send(JSONObject().put("phone","step").put("session",key).put("index",i))
++    @Test fun skydiveNeverFallsBackToLaunchingTheSelectedApp() {
++        val command = "perm_sky-12345678"
++        gate.approve(command, PhonePlan(plan).question, app!!)
++        val result = send(start.put("approval", command))
++        assertFalse(result.getBoolean("ok"))
++        assertEquals("app_not_visible", result.getString("error"))
++        assertTrue(calls.isEmpty())
++        assertFalse(gate.busy())
++    }
+     @Test fun seekStopsAtFirstMatchAndNeverRetriesAnUnchangedPage() {
+         val moves = mutableListOf<String>()

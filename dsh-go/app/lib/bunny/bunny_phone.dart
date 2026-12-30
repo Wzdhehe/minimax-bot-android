@@ -3,8 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class BunnyPhone {
+  // Suppress unsolicited foreground dialogs only. Timeline cards stay actionable.
+  static bool overlayVisible = false;
+  static Future<bool> ownsOverlay() async {
+    if (!overlayVisible) return false;
+    try {
+      final result = await channel.invokeMapMethod('phoneState');
+      overlayVisible = result?['overlayOpen'] == true;
+    } on Exception {
+      return true;
+    }
+    return overlayVisible;
+  }
+
   static bool ordinary(String text, Map state) {
-    if (state['version'] == null || state['enabled'] != true || state['connected'] != true || state['busy'] != false ||
+    if (state['overlayOpen'] == true || state['version'] == null || state['enabled'] != true || state['connected'] != true || state['busy'] != false ||
         state['app'] is! String || text.length > 490) return false;
     final lines = text.split('\n');
     if (lines.length < 2 || lines.length > 10 ||
@@ -234,6 +247,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
       return;
     }
     if (!mounted) return;
+    final icons = <String, Future<Uint8List?>>{};
     var filter = '';
     final app = await showModalBottomSheet<String>(
       context: context,
@@ -266,6 +280,12 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                       itemBuilder: (context, i) {
                         final a = visible[i];
                         return ListTile(
+                          leading: FutureBuilder<Uint8List?>(
+                            future: icons.putIfAbsent(a['package'] as String, () =>
+                                BunnyPhone.channel.invokeMethod<Uint8List>('phoneIcon', {'app': a['package']})),
+                            builder: (_, s) => s.data == null ? const Icon(Icons.apps)
+                                : Image.memory(s.data!, width: 36, height: 36),
+                          ),
                           title: Text(a['name'] as String),
                           subtitle: Text(a['package'] as String),
                           trailing: a['package'] == state?['app'] ? const Icon(Icons.check_rounded) : null,
@@ -292,7 +312,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
     final selected = state?['app'] as String?;
     final color = Theme.of(context).colorScheme;
     final ready = enabled && connected && selected != null;
-    if (widget.embedded) {
+    Widget controls() {
       if (state == null) {
         if (!failed) return const SizedBox.shrink();
         return ListTile(
@@ -310,7 +330,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
           child: Column(
             children: [
               SwitchListTile.adaptive(
-                key: const Key('bunny.preferences.phone'),
+                key: widget.embedded ? const Key('bunny.preferences.phone') : const Key('phone.switch'),
                 secondary: const Icon(Icons.touch_app_outlined, size: 22),
                 title: Text(t('允许操作手机', 'Allow device control')),
                 subtitle: Text(
@@ -324,6 +344,25 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
               if (failed) Text(t('未能更新，请重试', 'Could not update. Try again.'), style: TextStyle(color: color.error)),
               if (state?['pointerAnimation'] is bool && state?['pointerSpeed'] is int)
                 ...pointerControls(state!['pointerAnimation'] as bool, state!['pointerSpeed'] as int),
+              if (state?['skyOptions'] case final List options when options.isNotEmpty)
+                ListTile(
+                  key: const Key('sky.model'),
+                  title: Text(t('模型与思考','Model and thinking')),
+                  subtitle: Text(state?['skyModel'] as String? ?? 'Skydive'),
+                  onTap: busy ? null : () async {
+                    final session = state?['overlaySession'];
+                    final item = await showModalBottomSheet<Map>(context: context,
+                      useSafeArea: true, builder: (c) => ListView(
+                        children: [for (final option in options.whereType<Map>())
+                          ListTile(title: Text(option['label'] as String),
+                            subtitle: Text(option['effort'] as String? ?? t('默认','Default')),
+                            onTap: () => Navigator.pop(c, option))],
+                      ));
+                    if (mounted && session is String && item != null) {
+                      await call('phoneSkySelect', {'sessionId': session, 'option': item});
+                    }
+                  },
+                ),
               if (state?['permitted'] is List) allowedTile(),
               blockedTile(),
               if (enabled) ...[
@@ -342,187 +381,31 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
                   onTap: busy ? null : () => call('phoneAccess'),
                 ),
               ],
+              if (state?['busy'] == true)
+                TextButton(onPressed: () => call('phoneStop'), child: Text(t('停止动作','Stop actions'))),
               ListTile(
-                key: const Key('bunny.settings.plugins'),
-                leading: const Icon(Icons.extension_outlined, size: 21),
-                title: Text(t('手机操控组件', 'Phone control components')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: busy
-                    ? null
-                    : () async {
-                        await Navigator.of(context)
-                            .push(MaterialPageRoute<void>(builder: (_) => const BunnyPluginsPage()));
-                        if (mounted) await call('phoneState');
-                      },
+                key: const Key('sky.ocr'),
+                title: Text(t('内置文字识别','Built-in text recognition')),
+                subtitle: Text(t('Android 14 及以上按需识别已授权窗口。授权画面及识别文字可发送给所选视觉模型。',
+                    'On Android 14+, authorized windows can be read on demand. Their images and recognized text may be sent to your selected vision model.')),
+              ),
+              TextButton(
+                onPressed: busy ? null : () => installed ? confirm(true) : call('phoneInstall'),
+                child: Text(installed ? t('卸载插件','Uninstall plugin') : t('安装插件','Install plugin')),
               ),
             ],
           ),
         ),
       );
     }
+    if (widget.embedded) return controls();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t('手机操控组件', 'Phone control components')),
-        actions: [
-          IconButton(
-            tooltip: t('刷新', 'Refresh'),
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: busy ? null : () => call('phoneState'),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.all(18),
-              children: [
-                if (busy) const LinearProgressIndicator(),
-                if (failed)
-                  Text(
-                    t('暂时无法连接手机插件，请刷新。', 'Unable to reach Phone Use. Try refreshing.'),
-                    style: TextStyle(color: color.error),
-                  ),
-                if (state != null) ...[
-                  Text(t('随应用提供', 'Included with Bunny'), style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 10),
-                  Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    color: color.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: color.primaryContainer,
-                                foregroundColor: color.onPrimaryContainer,
-                                child: const Icon(Icons.touch_app_rounded),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Phone Use', style: Theme.of(context).textTheme.titleMedium),
-                                    Text(
-                                      ready
-                                          ? t('可在主聊和任务中使用', 'Ready for chat and tasks')
-                                          : enabled
-                                          ? t('待配置', 'Setup required')
-                                          : installed
-                                          ? t('已停用', 'Disabled')
-                                          : t('未安装', 'Not installed'),
-                                      style: TextStyle(color: ready ? color.primary : color.onSurfaceVariant),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (installed)
-                                Semantics(
-                                  label: t('启用手机操控', 'Enable Phone Use'),
-                                  child: Switch.adaptive(
-                                    key: const Key('phone.switch'),
-                                    value: enabled,
-                                    onChanged: busy
-                                        ? null
-                                        : (v) => v ? confirm(false) : call('phoneEnable', {'on': false}),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            t(
-                              '主聊和任务均可使用，同一时间限一个会话、一个应用。Android 14 及以上且当前模型支持图片时，经确认可使用窗口截图。',
-                              'Main chat and tasks share one app at a time. Screenshots require approval and image input on Android 14+. Other models and devices use labels only.',
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            t(
-                              '可手动禁止应用。系统会拦截识别出的登录、银行和金融场景，仍可能漏判。请勿选择含敏感信息的应用。',
-                              'Block apps you want to exclude. Sign-in and finance detection can miss sensitive screens. Avoid apps with private data.',
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if (state?['permitted'] is List) allowedTile(),
-                          blockedTile(),
-                          if (!installed) ...[
-                            const SizedBox(height: 18),
-                            FilledButton.tonalIcon(
-                              icon: const Icon(Icons.add_rounded),
-                              label: Text(t('安装插件', 'Install plugin')),
-                              onPressed: busy ? null : () => call('phoneInstall'),
-                            ),
-                          ] else ...[
-                            const Divider(height: 30),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.apps_rounded),
-                              title: Text(state?['permitted'] is List ? t('当前操作目标', 'Current target') : t('允许操作的应用', 'Allowed app')),
-                              subtitle: Text(selected ?? t('选择一个应用', 'Choose one app')),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: busy ? null : choose,
-                            ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.accessibility_new_rounded),
-                              title: Text(t('系统无障碍服务', 'Accessibility service')),
-                              subtitle: Text(
-                                connected
-                                    ? t('已连接', 'Connected')
-                                    : enabled
-                                    ? t('在系统设置中开启 Bunny · Phone Use', 'Enable Bunny · Phone Use in system settings')
-                                    : t('请先启用插件', 'Enable the plugin first'),
-                              ),
-                              trailing: const Icon(Icons.open_in_new_rounded),
-                              onTap: busy || !enabled ? null : () => call('phoneAccess'),
-                            ),
-                            if (state?['busy'] == true)
-                              OutlinedButton.icon(
-                                icon: const Icon(Icons.stop_rounded),
-                                label: Text(t('停止手机操作', 'Stop Phone Use')),
-                                onPressed: busy ? null : () => call('phoneStop'),
-                              ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text('v${state?['version']}', style: Theme.of(context).textTheme.bodySmall),
-                                ),
-                                TextButton(
-                                  onPressed: busy ? null : () => confirm(true),
-                                  child: Text(t('卸载插件', 'Uninstall plugin'), style: TextStyle(color: color.error)),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (installed)
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        t(
-                          '主聊逐批确认。任务可自动查看、上下滚动和搜索。长按、横向滚动和滚动查找需确认。停用后会断开无障碍服务。',
-                          'Main chat asks per plan. Tasks may read, scroll vertically and search. Long presses, horizontal scrolling and scroll-to-find require confirmation. Disabling disconnects accessibility.',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Skydive')),
+      body: SafeArea(child: SingleChildScrollView(child: Column(children: [
+        if (installed) Text(ready ? t('可用于主聊与任务','Ready for chat and tasks')
+            : enabled ? t('等待授权','Setup required') : t('已停用','Disabled')),
+        controls(),
+      ]))),
     );
   }
 }
@@ -789,5 +672,91 @@ class _SkyAppsState extends State<_SkyApps> {
         else ...[section(true),section(false)],
       ])),
     ));
+  }
+}
+
+class BunnySkyLaunch extends StatefulWidget {
+  const BunnySkyLaunch({super.key, required this.open, required this.settings});
+  final Future<void> Function() open;
+  final Future<void> Function(BuildContext) settings;
+  @override
+  State<BunnySkyLaunch> createState() => _SkyLaunchState();
+}
+
+class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver {
+  Map? state;
+  bool busy = false, failed = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState value) {
+    if (value == AppLifecycleState.resumed) refresh();
+  }
+
+  Future<void> refresh([Future<void> Function()? action]) async {
+    if (busy || !mounted) return;
+    setState(() { busy = true; failed = false; });
+    try {
+      await action?.call();
+      if (mounted) {
+        state = await BunnyPhone.channel.invokeMapMethod('phoneState');
+        BunnyPhone.overlayVisible = state?['overlayOpen'] == true;
+      }
+    } on Exception {
+      failed = true;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String zh, String en) => Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
+    final enabled = state?['enabled'] == true;
+    final connected = state?['connected'] == true;
+    final opened = state?['overlayOpen'] == true;
+    final target = state?['app'] as String?;
+    final ready = enabled && connected && target != null;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Skydive')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        ListTile(
+          leading: const Icon(Icons.accessibility_new),
+          title: Text(!enabled ? t('需开启手机操作','Enable device control')
+              : !connected ? t('需无障碍授权','Accessibility access required')
+              : target ?? t('请选择已允许的目标应用','Select an allowed target')),
+          subtitle: Text(t('同一无障碍服务显示跨应用控制窗，并在授权后操作目标。开窗不开麦，请手动切入目标。离开目标需重新选择。',
+              'Accessibility displays the overlay and controls the approved app. Opening keeps the mic off. Switch to the target manually. Select again after leaving.')),
+        ),
+        if (failed) Text(t('未能连接，请检查授权和用户资料后重试','Check access and user profile, then retry')),
+        FilledButton(
+          key: const Key('sky.launch.open'),
+          onPressed: busy ? null : () => refresh(ready ? widget.open : enabled && !connected
+              ? () => BunnyPhone.channel.invokeMethod<void>('phoneAccess')
+              : () => widget.settings(context)),
+          child: Text(!ready ? enabled && !connected ? t('打开无障碍设置','Open accessibility settings') : t('前往设置','Set up')
+              : opened ? t('返回原窗口','Return to overlay') : t('打开悬浮窗','Open overlay')),
+        ),
+        if (opened) TextButton(
+          onPressed: busy ? null : () => refresh(() => const MethodChannel('bunny/skydive')
+              .invokeMethod<void>('collapse', {'sessionId':state?['overlaySession']})),
+          child: Text(t('收起悬浮窗','Collapse overlay')),
+        ),
+        TextButton(key: const Key('sky.launch.settings'),
+          onPressed: busy ? null : () async { await widget.settings(context); await refresh(); },
+          child: Text(t('Skydive 设置','Skydive settings'))),
+      ])),
+    );
   }
 }

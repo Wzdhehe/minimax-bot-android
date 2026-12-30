@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package io.github.ccch1mneyyy.dsh_app.bot
+
+import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.*
+import android.content.pm.PackageManager
+import android.os.*
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
+import java.util.UUID
+
+internal object SkydiveBridge {
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private var activity = WeakReference<Activity>(null)
+    private var permissionUntil = 0L
+    private val used = mutableSetOf<String>()
+    private var messenger: BinaryMessenger? = null
+    private var channel: MethodChannel? = null
+    @Volatile private var current: Session? = null
+    val options
+        get() = current?.window?.selections?.toList().orEmpty()
+
+    val modelTitle
+        get() = current?.window?.modelTitle
+
+    fun select(args: Map<*, *>) {
+        val s = requireNotNull(current)
+        require(!s.dead && args["sessionId"] == s.id)
+        s.window.select(args["option"] as Map<*, *>)
+    }
+
+    val sessionId
+        get() = current?.id
+
+    val opened
+        get() = current != null
+
+    var voiceFactory: ((Context, (Map<String, Any>) -> Unit) -> SkyVoice)? = null
+
+    fun attach(a: Activity) {
+        activity = WeakReference(a)
+        if (permissionUntil > SystemClock.elapsedRealtime()) {
+            permissionUntil = 0
+            if (opened) permission(a)
+        }
+    }
+
+    fun detach(a: Activity) {
+        if (activity.get() === a) activity.clear()
+    }
+
+    fun permission(c: Context): Boolean {
+        if (
+            c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+            return true
+        val a = activity.get()
+        if (a != null && !a.isFinishing)
+            a.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4831)
+        else {
+            permissionUntil = SystemClock.elapsedRealtime() + 30000
+            c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+                runCatching { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        return false
+    }
+
+    fun register(bus: BinaryMessenger) {
+        messenger?.let { unregister(it) }
+        messenger = bus
+        channel =
+            MethodChannel(bus, "bunny/skydive").apply {
+                setMethodCallHandler { call, result ->
+                    val args = call.arguments as? Map<*, *> ?: emptyMap<String, String>()
+                    val s = current
+                    val sid = args["sessionId"] as? String
+                    try {
+                        val reply: Any? =
+                            when (call.method) {
+                                "open" -> {
+                                    val service = requireNotNull(BunnyPhoneHost.service)
+                                    require(activity.get() != null)
+                                    require(
+                                        !service
+                                            .getSystemService(KeyguardManager::class.java)!!
+                                            .isKeyguardLocked
+                                    )
+                                    val owner =
+                                        s
+                                            ?: run {
+                                                val target =
+                                                    requireNotNull(BunnyPhoneHost.target(service))
+                                                require(
+                                                    service
+                                                        .getSystemService(UserManager::class.java)!!
+                                                        .userProfiles
+                                                        .size == 1
+                                                )
+                                                require(!BunnyPhoneHost.busy())
+                                                val key =
+                                                    sid?.takeIf { it.isNotBlank() }
+                                                        ?: UUID.randomUUID().toString()
+                                                require(
+                                                    key.length <= 256 &&
+                                                        used.size < 4096 &&
+                                                        used.add(key)
+                                                )
+                                                Session(service, key, target).also {
+                                                    current = it
+                                                    it.mount()
+                                                }
+                                            }
+                                    owner.window.expand(true)
+                                    mapOf("sessionId" to owner.id)
+                                }
+                                "handoff" -> {
+                                    val cmd = args["commandId"] as? String ?: ""
+                                    val status =
+                                        if (s == null || sid != s.id) "stale"
+                                        else s.handoff(args, cmd)
+                                    mapOf("commandId" to cmd, "status" to status)
+                                }
+                                "render" -> s != null && sid == s.id && s.render(args)
+                                "collapse" ->
+                                    if (s != null && sid == s.id) {
+                                        s.window.expand(false)
+                                        true
+                                    } else false
+                                "close" ->
+                                    if (s != null && sid == s.id) {
+                                        shutdown()
+                                        true
+                                    } else false
+                                else -> return@setMethodCallHandler result.notImplemented()
+                            }
+                        result.success(reply)
+                    } catch (_: Exception) {
+                        if (s == null || sid == s.id) shutdown()
+                        result.error(
+                            "skydive_unavailable",
+                            "Check target, profile and accessibility",
+                            null,
+                        )
+                    }
+                }
+            }
+    }
+
+    fun unregister(bus: BinaryMessenger) {
+        if (bus !== messenger) return
+        channel?.setMethodCallHandler(null)
+        channel = null
+        messenger = null
+        used.clear()
+        shutdown()
+    }
+
+    fun shutdown() {
+        val s = current ?: return
+        s.dead = true
+        s.fence.pause()
+        BunnyPhoneHost.haltBatch()
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { if (current === s) shutdown() }
+            return
+        }
+        current = null
+        permissionUntil = 0
+        s.close()
+    }
+
+    fun reconfigure() {
+        current?.window?.reconfigure()
+    }
+
+    fun pause() {
+        current?.pause()
+    }
+
+    fun foreground(pkg: String?) {
+        current?.foreground(pkg)
+    }
+
+    // A late grant from a different run must not arm a replacement plan.
+    fun checkGrant(args: Map<*, *>) {
+        val s = current
+        if (s == null) {
+            ensurePhone(!args.containsKey("overlaySession"), "phone_stopped")
+            return
+        }
+        ensurePhone(
+            s.ready() &&
+                s.valid() &&
+                args["overlaySession"] == s.id &&
+                args["runId"] == s.fence.run &&
+                (args["revision"] as? Number)?.toLong() == s.fence.revision,
+            "phone_busy",
+        )
+    }
+
+    fun allowed(app: String) = current?.let { it.target == app && it.ready() } ?: true
+
+    fun execute(app: String, action: () -> Boolean): Boolean {
+        val s = current ?: return action()
+        ensurePhone(s.target == app && s.ready() && s.fence.begin(), "phone_stopped")
+        try {
+            return action()
+        } finally {
+            s.fence.end()
+            if (s.paused) main.post { if (current === s && s.paused) s.window.paused(true) }
+        }
+    }
+
+    internal class Session(val service: BunnyPhoneService, val id: String, val target: String) {
+        val fence = SkyFence(id)
+        @Volatile var dead = false
+        @Volatile var paused = false
+        @Volatile private var active = false
+        private var left = false
+        lateinit var window: SkyWindow
+        private val screen =
+            object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    if (current === this@Session) {
+                        BunnyPhoneHost.clearTarget(service)
+                        shutdown()
+                    }
+                }
+            }
+
+        fun mount() {
+            window = SkyWindow(this)
+            service.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            window.mount()
+        }
+
+        fun ready() =
+            !dead &&
+                !paused &&
+                active &&
+                ::window.isInitialized &&
+                window.available &&
+                !window.editing &&
+                fence.revision >= 0 &&
+                !fence.pending()
+
+        fun foreground(pkg: String?) {
+            if (dead || left) return
+            if (pkg == target && BunnyPhoneHost.inScope(service, target)) {
+                active = true
+                window.targetReady()
+            } else if (active && !(pkg == service.packageName && window.editing)) {
+                active = false
+                left = true
+                pause()
+                BunnyPhoneHost.clearTarget(service)
+                window.leftTarget()
+            }
+        }
+
+        fun stamp() =
+            SkyStamp(
+                id,
+                fence.run,
+                maxOf(0, fence.revision),
+                UUID.randomUUID().toString(),
+                target,
+                android.os.Process.myUid(),
+            )
+
+        fun emit(type: String, stamp: SkyStamp = stamp(), value: Any? = null) {
+            if ((dead || left) && type !in setOf("close", "voiceCancelled", "pause")) return
+            val data =
+                mutableMapOf<String, Any>(
+                    "sessionId" to id,
+                    "runId" to stamp.run,
+                    "revision" to stamp.revision,
+                    "type" to type,
+                )
+            if (
+                type.startsWith("press") ||
+                    type.startsWith("voice") ||
+                    type in setOf("recordingStarted", "recognizing", "transcript")
+            )
+                data["pressId"] = stamp.press
+            if (value != null)
+                data[
+                    when (type) {
+                        "select" -> "selection"
+                        "voiceError" -> "code"
+                        else -> "text"
+                    }] = value
+            channel?.invokeMethod(
+                "event",
+                data,
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        if (result == false) notImplemented()
+                    }
+
+                    override fun error(code: String, message: String?, details: Any?) =
+                        notImplemented()
+
+                    override fun notImplemented() {
+                        if (current === this@Session) {
+                            BunnyPhoneHost.clearTarget(service)
+                            shutdown()
+                        }
+                    }
+                },
+            )
+        }
+
+        fun pause() {
+            paused = true
+            val safe = fence.pause()
+            BunnyPhoneHost.haltBatch()
+            window.paused(safe)
+            emit("pause")
+        }
+
+        fun resume() {
+            if (
+                !paused || !active || !valid() || !service.safeForResume(target) || !fence.resume()
+            ) {
+                window.notice("请先返回已授权目标")
+                return
+            }
+            paused = false
+            window.resumed()
+            emit("resume")
+        }
+
+        fun valid() =
+            !dead &&
+                !left &&
+                BunnyPhoneHost.target(service) == target &&
+                service.rootInActiveWindow?.packageName?.toString() == target &&
+                !service.getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked
+
+        fun render(a: Map<*, *>): Boolean {
+            val run = a["runId"] as? String ?: ""
+            val revision = (a["revision"] as? Number)?.toLong() ?: return false
+            if (dead || left || !fence.render(id, run, revision)) return false
+            window.render(a)
+            return true
+        }
+
+        fun handoff(a: Map<*, *>, cmd: String): String {
+            if (dead || !valid()) return "stale"
+            val before = fence.pending()
+            if (!before && !ready()) return "stale"
+            val status =
+                fence.handoff(
+                    id,
+                    a["runId"] as? String ?: "",
+                    (a["revision"] as? Number)?.toLong() ?: return "stale",
+                    a["nextRunId"] as? String ?: "",
+                    cmd,
+                )
+            if (!before && fence.pending()) {
+                BunnyPhoneHost.haltBatch()
+                if (status == "unknown") {
+                    paused = true
+                    window.paused(fence.pause())
+                }
+            }
+            return status
+        }
+
+        fun close() {
+            runCatching { service.unregisterReceiver(screen) }
+            if (::window.isInitialized) window.close()
+            emit("close")
+        }
+    }
+}

@@ -57,7 +57,7 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
     @Volatile var visible = false
         private set
 
-    fun show() {
+    fun show(control: Boolean = false) {
         val screen = LayoutParams(-1,-1,LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT)
@@ -77,7 +77,10 @@ internal class PhoneOverlay(context: Context, private val stop: () -> Unit) {
             if (right > left && bottom > top && marker.isAttachedToWindow) attached.countDown()
         }
         wm.addView(marker,screen)
-        wm.addView(bar,status)
+        if (!control) wm.addView(bar,status) else {
+            visible = true
+            marker.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> attached.countDown() }
+        }
     }
 
     fun mark(bounds: Rect, step: PhoneStep) {
