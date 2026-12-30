@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'bunny_poll_policy.dart';
+import 'bunny_v17_reads.dart';
 import 'bunny_chat_recovery.dart';
 import 'bunny_mmx.dart';
 import 'plugin_compat/mmx_dispatch.dart' show automaticGeneration;
@@ -89,6 +90,9 @@ const _jumpToBottomThreshold = 280.0;
 class BunnyClient {
   static const _native = MethodChannel('minimax/bot-runtime');
   final _http = HttpClient()..findProxy = (_) => 'DIRECT';
+  final _reads = BunnyReadTransport();
+  bool _rediscover = false;
+  int get readEpoch => _reads.epoch;
   Uri? _base;
   String? _auth;
 
@@ -158,19 +162,20 @@ class BunnyClient {
 
   Future<void> _connect() async {
     _checkOpen();
+    _reads.reset();
     _base = null;
     _auth = null;
-    await _native.invokeMethod<void>('start');
+    await _native.invokeMethod<void>('start').timeout(const Duration(seconds: 10));
     _checkOpen();
     // The previous run may still be draining after a provider edit.
     // Wait only on a read. Never replay a message, a probe or a write.
-    var service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+    var service = await _native.invokeMapMethod<String, dynamic>('descriptor').timeout(const Duration(seconds: 10));
     for (var i = 0; service == null && i < 100; i++) {
       _checkOpen();
-      final status = await _native.invokeMapMethod<String, dynamic>('status');
+      final status = await _native.invokeMapMethod<String, dynamic>('status').timeout(const Duration(seconds: 10));
       if (!const {'stopping', 'starting', 'ready'}.contains(status?['phase'])) break;
       await _retryDescriptor();
-      service = await _native.invokeMapMethod<String, dynamic>('descriptor');
+      service = await _native.invokeMapMethod<String, dynamic>('descriptor').timeout(const Duration(seconds: 10));
     }
     _checkOpen();
     final url = service?['baseUrl'];
@@ -183,12 +188,37 @@ class BunnyClient {
     }
     _base = Uri.parse(url);
     _auth = 'Bearer $token';
+    _rediscover = false;
   }
 
-  Future<BunnyData> call(String action, [BunnyData? body]) =>
-      _trace(action, () => _request(action, body));
+  Future<BunnyData> call(String action, [BunnyData? body]) {
+    final read = body == null
+        ? const {'state', 'progress', 'task/inbox'}.contains(action)
+        : const {'history', 'task'}.contains(action);
+    if (!read) return _trace(action, () => _request(action, body));
+    final args = body == null ? null : Map<String, dynamic>.of(body);
+    return _trace(action, () async {
+      _checkOpen();
+      final budget = Stopwatch()..start();
+      const deadline = Duration(seconds: 11);
+      // A failed connection is rediscovered on the next read only. Never
+      // replay the previous request, especially a write with unknown outcome.
+      if (_rediscover || _connecting != null) {
+        await connect().timeout(deadline);
+        _checkOpen();
+      }
+      final epoch = readEpoch;
+      try {
+        return await _reads.run(action, args, deadline - budget.elapsed,
+            (http) => _request(action, args, reader: http, epoch: epoch));
+      } on IOException {
+        if (epoch == readEpoch) _rediscover = true;
+        rethrow;
+      }
+    });
+  }
 
-  Future<BunnyData> _request(String action, BunnyData? body) async {
+  Future<BunnyData> _request(String action, BunnyData? body, {HttpClient? reader, int? epoch}) async {
     if (action == 'send' && body != null) {
       try {
         final zone = await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId');
@@ -199,11 +229,17 @@ class BunnyClient {
         // Some hosts have no Android clock bridge.
       }
     }
-    final request = await _http
+    // Pair the descriptor and credential before openUrl yields to a reconnect.
+    final auth = _auth!;
+    final request = await (reader ?? _http)
         .openUrl(body == null ? 'GET' : 'POST', _base!.resolve('/bunny/$action'))
         .timeout(const Duration(seconds: 10));
+    if (reader != null && epoch != readEpoch) {
+      request.abort();
+      throw const HttpException('Stale read');
+    }
     request.followRedirects = false;
-    request.headers.set('Authorization', _auth!);
+    request.headers.set('Authorization', auth);
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
@@ -211,6 +247,9 @@ class BunnyClient {
     final response = await request.close().timeout(const Duration(seconds: 60));
     final data = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
+      if (reader != null && epoch == readEpoch && (response.statusCode == 401 || response.statusCode == 403)) {
+        _rediscover = true;
+      }
       Object? code;
       if (response.statusCode != 409) bunnyLog.record(action, 'failed', http: response.statusCode);
       if (response.statusCode == 409) {
@@ -336,6 +375,7 @@ class BunnyClient {
     _retry?.cancel();
     final signal = _delay;
     if (signal != null && !signal.isCompleted) signal.complete();
+    _reads.reset();
     _http.close(force: true);
   }
 }
@@ -709,6 +749,15 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   final _stoppingWorkers=<String>{};
   String? _lastDetailRequest;
   Future<void> _webQueue=Future.value();
+  final _readGate = BunnyReadGate();
+  int _verifiedState = 0;
+
+  Future<BunnyData> _read(String action, [BunnyData? args]) {
+    final scope = _scopeEpoch;
+    final key = (scope, client.readEpoch, _mainSession, action == 'progress' ? _activeId : null, bunnyReadKey(action, args));
+    return _readGate.read(key, () => client.call(action, args));
+  }
+
   bool _progressInFlight = false;
   (int, String?)? _progressDue;
   bool _inboxVisible = true;
@@ -1040,6 +1089,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     pollTimer?.cancel();
     _taskInboxTimer?.cancel();
     generation++;
+    _readGate.reset();
     scroll.removeListener(_onScroll);
     _flash?.cancel();
     _titles.dispose();
@@ -1200,6 +1250,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final changed = ownerChanged || _rotated(page);
     if (changed) {
       _scopeEpoch++;
+      _readGate.reset();
+      client._reads.reset();
+      _progressDue = null;
+      _inboxTrailing = false;
       _mainApprovalEpoch++;
       _grantEpoch++;
       _resetReferences(sessionChanged: true);
@@ -1252,7 +1306,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   Future<BunnyData> _readPage(String cursor, Set<String> visited, bool Function() valid) async {
     for (var attempt = 0; attempt < 2; attempt++) {
-      final page = await client.call('history', {'before': cursor}).timeout(const Duration(seconds: 12));
+      final page = await _read('history', {'before': cursor});
       if (!valid() || _differentOwner(page) || _rotated(page)) throw const FormatException();
       final next = page['nextCursor'];
       final ids = <String>{};
@@ -1278,6 +1332,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     pollTimer?.cancel();
     final id = ++generation;
     _readingState = id;
+    final owner = _scopeEpoch;
     _resumeDue = false;
     final epoch = _visibilityEpoch;
     bool discardRead() {
@@ -1304,10 +1359,24 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         await client.connect();
         if (!mounted || id != generation) return;
       }
-      final state = await client.call('state').timeout(const Duration(seconds: 12));
+      final state = await _read('state');
       if (discardRead()) return;
       if (state['preview'] != true) throw const FormatException();
       final changedScope = _bindOwner(state);
+      // The authoritative run has already ended. Optional history repair can
+      // wait on many pages and must never extend a local file grant.
+      final active = _visibleRun(state['active']);
+      final activeId = active is Map ? active['id'] as String? : null;
+      final terminal = state['terminal'] as String?;
+      if (terminal == 'completed' || terminal == 'aborted') {
+        _lastPayload = null;
+        _payloads.clear();
+      }
+      if (_localTurnAuthorized && activeId == null) {
+        _localTurnAuthorized = false;
+        await localFiles?.endTurn();
+        if (!mounted || id != generation) return;
+      }
       final incoming = (state['messages'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -1331,7 +1400,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           final BunnyData page;
           try {
             page = await _readPage(cursor, visited, () => !discardRead());
-          } on FormatException {
+          } catch (error) {
+            if (error is! FormatException && !bunnyRetryableRead(error)) rethrow;
             if (discardRead()) return;
             // A bad bridge must not suppress a terminal state. Keep the
             // last verified cursor available for manual paging.
@@ -1365,18 +1435,6 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         latestCursor = cursor;
       }
       final bridgedWithoutOverlap = latest != incoming && !overlaps(latest);
-      final active = _visibleRun(state['active']);
-      final activeId = active is Map ? active['id'] as String? : null;
-      final terminal = state['terminal'] as String?;
-      if (terminal == 'completed' || terminal == 'aborted') {
-        _lastPayload = null;
-        _payloads.clear();
-      }
-      if (_localTurnAuthorized && activeId == null) {
-        _localTurnAuthorized = false;
-        await localFiles?.endTurn();
-        if (!mounted || id != generation) return;
-      }
       final followLatest = !_seeking && scroll.hasClients && scroll.position.extentBefore <= 1;
       final overlap = identical(_history, index) ? index.tailOverlap(messages, latest) : null;
       final unchanged = overlap != null && overlap == latest.length;
@@ -1398,6 +1456,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           activeId != null &&
           activeId == _activeId &&
           _sameSnapshot(data!, state)) {
+        _verifiedState++;
         data = state;
         busy = false;
         if (active['progress'] is int) _progressCount = active['progress'] as int;
@@ -1435,6 +1494,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final anchorPixels = position?.pixels;
       final anchorMax = position?.maxScrollExtent;
       setState(() {
+        _verifiedState++;
         data = state;
         _widgetDraft.value = active is Map ? active['widgetDraft'] as String? : null;
         _messages = merged.messages;
@@ -1526,15 +1586,31 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         _taskInboxSeconds = 4;
         unawaited(_refreshTaskInbox());
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted && id == generation) {
+        // A transport error is not a terminal event. Keep the last verified
+        // turn (including its stop target, guidance and local file grant).
+        final track = owner == _scopeEpoch && data != null && waiting;
         setState(() {
           busy = false;
-          failed = true;
-          waiting = false;
+          failed = !track;
           loadingOlder = false;
-          _activeId = null;
+          if (!track) {
+            waiting = false;
+            _activeId = null;
+          }
         });
+        if (track) {
+          _progressPace.observe(changed: false);
+          _poll(id, _activeId);
+          if (_taskInboxTimer == null) _scheduleTaskInbox();
+        } else if (_canPoll && bunnyRetryableRead(error)) {
+          pollTimer = Timer(const Duration(seconds: 4), () {
+            if (mounted && _canPoll && id == generation && failed && !sending) {
+              unawaited(_load(reconnect: data == null));
+            }
+          });
+        }
       }
     } finally {
       if (_readingState == id) {
@@ -1599,7 +1675,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final epoch = _visibilityEpoch;
       _progressInFlight = true;
       try {
-        final progress = await client.call('progress').timeout(const Duration(seconds: 12));
+        final progress = await _read('progress');
         if (!mounted || id != generation || (!_localTurnAuthorized && epoch != _visibilityEpoch)) return;
         final active = _visibleRun(progress['active']);
         if (active is Map && active['projectCreated'] == true && active['id'] is String &&
@@ -1635,12 +1711,10 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         if (read != activeRead) setState(() => activeRead = read);
         _poll(id, turnId);
       } catch (_) {
-        if (mounted && id == generation && (_localTurnAuthorized || epoch == _visibilityEpoch)) {
-          setState(() {
-            failed = true;
-            waiting = false;
-            _activeId = null;
-          });
+        if (mounted && id == generation && waiting && (_localTurnAuthorized || epoch == _visibilityEpoch)) {
+          // A suspended legacy progress callback cannot signal completion.
+          // Check state on the normal turn clock, including local-file turns.
+          await _load(reconnect: false, refreshInbox: false, progressOnly: true);
         }
       } finally {
         _progressInFlight = false;
@@ -1675,7 +1749,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final ownerEpoch = _scopeEpoch;
     _taskInboxFetching = true;
     try {
-      final response = await client.call('task/inbox').timeout(const Duration(seconds: 12));
+      final response = await _read('task/inbox');
       if (!mounted || ownerEpoch != _scopeEpoch || !_trackInbox || epoch != _visibilityEpoch || data == null || failed) return;
       _workersActive=response['active']==true;
       final inbox = bunnyParseTaskInbox(response);
@@ -1716,8 +1790,8 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (baseline == null) {
         _taskReportBaseline = signature;
       } else if (changed && !sending && !busy) {
-        await _load(reconnect: false, refreshInbox: false);
-        if (mounted && !failed && inboxOwner == _scopeEpoch) _taskReportBaseline = signature;
+        // A slow report reconciliation must not hold the approval reader.
+        unawaited(_verifyReport(signature, inboxOwner));
       }
     } catch (_) {
       _confirmedIdle = 0;
@@ -1727,6 +1801,15 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _taskInboxFetching = false;
       _scheduleTaskInbox(immediate: _inboxTrailing);
       _inboxTrailing = false;
+    }
+  }
+
+  Future<void> _verifyReport(String signature, int owner) async {
+    final before = _verifiedState;
+    final ticket = generation + 1;
+    await _load(reconnect: false, refreshInbox: false, progressOnly: waiting);
+    if (mounted && !failed && owner == _scopeEpoch && generation == ticket && _verifiedState != before) {
+      _taskReportBaseline = signature;
     }
   }
 
@@ -2809,7 +2892,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (stopping is String) _stoppingWorkers.add(stopping);
     final BunnyData result;
     try {
-      result = await client.call(action, body);
+      final owner = _scopeEpoch;
+      result = action == 'task' ? await _read(action, body) : await client.call(action, body);
+      if (action == 'task' && (!mounted || owner != _scopeEpoch)) throw const HttpException('Stale task read');
     } on BunnyTaskException catch (error) {
       final id = body?['sessionId'];
       if (mounted && action == 'task' && id is String && error.code == 'bunny_task_not_found') {
