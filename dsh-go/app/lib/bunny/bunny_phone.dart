@@ -748,7 +748,19 @@ class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver 
           child: Text(!ready ? enabled && !connected ? t('打开无障碍设置','Open accessibility settings') : t('前往设置','Set up')
               : opened ? t('返回原窗口','Return to overlay') : t('打开悬浮窗','Open overlay')),
         ),
-        if (opened) TextButton(
+        if (opened && state?['duplex'] == true) TextButton(
+          key: const Key('sky.launch.duplexPermission'),
+          onPressed: busy ? null : () => refresh(() async {
+            final ok = await const MethodChannel('bunny/skydive')
+                .invokeMethod<bool>('prepareVoice', {'sessionId': state?['overlaySession']});
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok == true
+                ? t('已允许麦克风，请切入目标后手动开始会话', 'Microphone granted. Switch to the target to start.')
+                : t('请在授权后手动开始会话', 'Start manually after granting access.'))));
+          }),
+          child: Text(t('检查麦克风权限（不连接）', 'Check microphone permission without connecting')),
+        ),
+        if (opened && state?['duplex'] != true) TextButton(
           key: const Key('sky.launch.prepareVoice'),
           onPressed: busy ? null : () => refresh(() async {
             final ok = await const MethodChannel('bunny/skydive')

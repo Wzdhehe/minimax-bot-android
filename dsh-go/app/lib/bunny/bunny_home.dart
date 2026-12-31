@@ -17,6 +17,7 @@ import 'bunny_mmx.dart';
 import 'plugin_compat/mmx_dispatch.dart' show automaticGeneration;
 import 'bunny_phone.dart';
 import 'bunny_skydive.dart';
+import 'bunny_duplex.dart';
 import 'bunny_skydive_model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1088,6 +1089,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     _skydive?.dispose();
+    if (widget.taskChat == null) unawaited(DuplexHost.retire());
     bunnyLog.performance.signal(this,null);
     if (widget.taskChat == null) bunnyLog.unwatchFrames();
     BunnyBrowser.queue.removeListener(_browserQueueChanged);
@@ -1260,6 +1262,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     final ownerChanged = _differentOwner(page);
     final changed = ownerChanged || _rotated(page);
     if (changed) unawaited(_skydive?.close());
+    if (changed && widget.taskChat == null) unawaited(DuplexHost.retire());
     if (changed) {
       _scopeEpoch++;
       _readGate.reset();
@@ -2995,7 +2998,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _showSky() async {
-    if (mounted && widget.taskChat == null) await skydive.open();
+    if (mounted && widget.taskChat == null && !await DuplexHost.openIfSelected() && mounted) await skydive.open();
   }
 
   void _openSkydive() {

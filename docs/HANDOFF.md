@@ -1540,3 +1540,7 @@ fix/v15-permissions 从 f411d72 开发，核心 3f83af2，接线 dfe1029，兼�
 分支 `fix/v15-browser` 从 `f411d72ff246aa0153a8c7fa5c9ff3a6771451bf` 开发，产品与测试至 `6679e00c97b63ec3e18fb03cd4dc7c1bde6720e5`。142cf5a1 原生队列、授权与生命周期，350935e2 浏览器专属 Flutter 事件及等待，8f68609f Node 会话模块，6679e00c 共享接线与集成回归。修复终止早于首个 claim 时迟到命令仍可打开页面的 P1。未改公共布局、上游 pin 或构建。
 
 主控监听 BunnyBrowser.queue，折叠只撤预览 slot。A 复用 waiting_approval，B 保留原决策与回执，取消等待同时终结对应审批卡。Node 50、JVM 34、Flutter 29 项通过，Linux Preview 主聊与派工各验证新旧协议。生命周期夹具 100 轮转换额外加载 0，真实 Android 脱离宿主布局和系统回收未测。见 [验收与接线](qa/v15-browser.md)。
+
+## V19 CodexC · Skydive 全双工配置与控制窗
+
+feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/全双工切换、账号隔离加密配置及 Omni 控制窗，保留 V18 通用输入。Flutter 23 项、宿主 JVM 74 项通过。待 A 注册 DuplexRuntime.create 和 B 接入原授权执行链，未连接付费服务或测试设备。详见 [V19 C 验收与接线](qa/v19-duplex-ui.md)。

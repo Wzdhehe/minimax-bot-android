@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'dart:async';
 
-import '../../app/lib/bunny/bunny_duplex.dart';
+import '../../app/lib/bunny/bunny_duplex_agent.dart';
 
 Future<void> main() async {
   final calls = <DuplexData>[];

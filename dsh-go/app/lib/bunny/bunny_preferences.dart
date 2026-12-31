@@ -261,13 +261,15 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
       return Scaffold(
         appBar: AppBar(title: const Text('Skydive')),
         body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-          _ExecutionToggle(call: home._taskCall, run: _run, op: 'skydive', locked: locked),
-          ListTile(
-            key: const Key('sky.settings.model'),
-            title: Text(tr('模型与思考', 'Model and thinking')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showBunnySkydiveModel(context, home.skydive),
-          ),
+          BunnyDuplexSettings(general: Column(children: [
+            _ExecutionToggle(call: home._taskCall, run: _run, op: 'skydive', locked: locked),
+            ListTile(
+              key: const Key('sky.settings.model'),
+              title: Text(tr('模型与思考', 'Model and thinking')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showBunnySkydiveModel(context, home.skydive),
+            ),
+          ])),
           const BunnyPluginsPage(embedded: true),
         ])),
       );

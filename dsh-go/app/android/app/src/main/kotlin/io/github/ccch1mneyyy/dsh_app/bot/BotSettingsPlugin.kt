@@ -15,7 +15,7 @@ class BotSettingsPlugin : FlutterPlugin {
         if (preview) {
             io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.attach(binding.applicationContext)
             BunnyBrowser.register(binding)
-            SkydiveBridge.register(binding.binaryMessenger)
+            SkydiveBridge.register(binding.binaryMessenger, binding.applicationContext)
         }
         val store = BotSettingsStore(binding.applicationContext)
         val providers = BotProviderStore(binding.applicationContext)
