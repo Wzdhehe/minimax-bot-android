@@ -1,0 +1,15 @@
+--- a/dsh-go/app/android/app/build.gradle.kts
++++ b/dsh-go/app/android/app/build.gradle.kts
+@@ -12,3 +12,5 @@
+
++val unsignedBunny = providers.gradleProperty("bunnyUnsignedRelease").orNull == "true"
+ val keyProps = Properties().apply {
++    if (unsignedBunny) require(!rootProject.file("key.properties").exists())
+     rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+@@ -161,4 +163,4 @@
+         release {
+-            // Use the release key when configured; local builds without key.properties fall back to debug.
+-            signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
++            // The protected job signs the verified APK outside Gradle.
++            signingConfig = if (unsignedBunny || keyProps.isEmpty) null else signingConfigs.getByName("release")
+             // Ours on top of Flutter's: phone control's privileged process and
