@@ -86,21 +86,33 @@ internal class DuplexPanel(
         for (v in listOf(hint, mic, speaker, startButton)) v.setTextColor(ink)
     }
 
+    private var restricted = false
+
+    fun restrict(value: Boolean) {
+        if (restricted == value) return
+        restricted = value
+        if (value) captions.retire()
+        refresh()
+    }
+
     private fun refresh() {
         val live = controls
         val active = live?.running == true
         startButton.visibility = if (live == null) View.VISIBLE else View.GONE
         mic.visibility = if (active) View.VISIBLE else View.GONE
         speaker.visibility = mic.visibility
-        mic.text = if (live?.mic == true) "麦克风 · 开" else "麦克风 · 关"
+        startButton.isEnabled = !restricted && live == null
+        val micTitle = if (live?.mic == true) "麦克风 · 开" else "麦克风 · 关"
+        if (mic.text != micTitle) mic.text = micTitle
         speaker.isEnabled = live?.generates == true
         speaker.alpha = if (speaker.isEnabled) 1f else .55f
-        speaker.text =
+        val speakerTitle =
             when {
                 !speaker.isEnabled -> "扬声器不可用"
                 live?.sound == true -> "扬声器 · 开"
                 else -> "扬声器 · 关"
             }
+        if (speaker.text != speakerTitle) speaker.text = speakerTitle
         val info =
             when {
                 live == null -> "开始后持续上传已授权的屏幕画面和麦克风音频，连接可能计费。"
@@ -108,6 +120,7 @@ internal class DuplexPanel(
                 else ->
                     listOfNotNull(
                             if (!live.mic) "麦克风已静音，连接仍可能计费。" else null,
+                            if (live.generates && !live.sound) "仅关闭本机播放。" else null,
                             if (!live.generates) "本次未启用生成语音回复。" else null,
                         )
                         .joinToString("")
@@ -121,14 +134,14 @@ internal class DuplexPanel(
         if (owner.paused) return
         val phase =
             if (live.running && live.phase == DuplexPhase.IDLE) "已请求启动" else live.phase.title
-        notice(if (live.running && !live.mic) "已静音 · $phase" else phase)
+        notice(if (live.running && !live.mic) "麦克风关 · $phase" else phase)
     }
 
     private fun start() {
-        if (controls != null || owner.dead) return
+        if (restricted || controls != null || owner.dead) return
         val profile = owner.profile ?: return
         if (!owner.streamAllowed() || owner.paused) {
-            notice("请先切入已授权目标并核验页面")
+            notice("当前页面尚未通过核验")
             return
         }
         if (!DuplexLink.prepared(owner.id)) {
@@ -185,6 +198,7 @@ internal class DuplexPanel(
 
     private fun onSpoken(type: String, turn: Long, index: Long, text: String) {
         if (!running || owner.dead) return
+        if (restricted) return captions.retire(turn)
         captions.push(type, turn, index, text)?.let { subtitle(it, type == "turn_eos") }
     }
 
@@ -203,7 +217,7 @@ internal class DuplexPanel(
     }
 
     fun targetReady() {
-        if (!owner.paused && controls == null) notice("待开始")
+        if (!owner.paused) controls?.let { showStatus(it) } ?: notice("待开始")
     }
 
     fun close() {

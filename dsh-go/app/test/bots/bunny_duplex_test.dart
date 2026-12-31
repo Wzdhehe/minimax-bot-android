@@ -57,6 +57,8 @@ void main() {
       expect(find.text('legacy'), findsOneWidget);
       await tap('omni');
       expect(find.textContaining('0.45'), findsOneWidget);
+      expect(find.textContaining('签到'), findsNothing);
+      expect(find.textContaining('邀请码'), findsNothing);
       await tap('keys');
       await tap('login');
       expect(urls, ['https://platform.modelbest.cn/console/keys', 'https://platform.modelbest.cn/console/login']);

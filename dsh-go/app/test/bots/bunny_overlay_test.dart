@@ -8,6 +8,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'bunny_test_support.dart';
 
 void main() {
+  for (final duplex in [false, true]) {
+    testWidgets('no target required, permissions on demand, duplex=$duplex', (t) async {
+      final messenger = t.binding.defaultBinaryMessenger;
+      var connected = false;
+      var opens = 0;
+      var permissions = 0;
+      messenger.setMockMethodCallHandler(BunnyPhone.channel, (c) async {
+        if (c.method == 'phoneAccess') {
+          permissions++;
+          connected = true;
+          return null;
+        }
+        expect(c.method, 'phoneState');
+        return {
+          'enabled': true,
+          'connected': connected,
+          'duplex': duplex,
+          'overlayOpen': opens > 0,
+          if (opens > 0) 'overlaySession': 's',
+        };
+      });
+      addTearDown(() {
+        BunnyPhone.overlayVisible = false;
+        messenger.setMockMethodCallHandler(BunnyPhone.channel, null);
+      });
+      await t.pumpWidget(
+        MaterialApp(
+          home: BunnySkyLaunch(
+            open: () async {
+              opens++;
+            },
+            settings: (_) async => fail('no selection required'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open accessibility settings'));
+      await t.pumpAndSettle();
+      expect(opens, 0);
+      await t.tap(find.text('Open overlay'));
+      await t.pumpAndSettle();
+      expect(opens, 1);
+      expect(permissions, 1);
+      expect(find.byKey(Key(duplex ? 'sky.launch.duplexPermission' : 'sky.launch.prepareVoice')), findsOneWidget);
+    });
+  }
   testWidgets('drawer opens a quiet launch page and keeps access controls in one place', (t) async {
     final calls = <String>[];
     final m = t.binding.defaultBinaryMessenger;
@@ -47,7 +93,7 @@ void main() {
     const sky = MethodChannel('bunny/skydive');
     m.setMockMethodCallHandler(BunnyPhone.channel, (call) async {
       expect(call.method, 'phoneState');
-      return {'enabled': true, 'connected': true, 'app': 'example.target', 'overlayOpen': true, 'overlaySession': 's'};
+      return {'enabled': true, 'connected': true, 'overlayOpen': true, 'overlaySession': 's'};
     });
     m.setMockMethodCallHandler(sky, (call) async {
       expect(call.arguments, {'sessionId': 's'});
