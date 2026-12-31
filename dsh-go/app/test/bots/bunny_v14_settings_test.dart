@@ -133,8 +133,11 @@ void main() {
     await tap(t, 'execution');
     await t.tap(find.text('读取失败，点按重试'));
     await t.pumpAndSettle();
-    expect((sky, ptc), (1, 2));
+    expect((sky, ptc), (0, 2));
     expect(t.widget<SwitchListTile>(find.byKey(const Key('bunny.preferences.ptc'))).value, isTrue);
+    await back(t);
+    await tap(t, 'skydiveSettings');
+    expect((sky, ptc), (1, 2));
     await back(t);
   });
   testWidgets('permission summary updates after sheet, persists on reopen', (t) async {

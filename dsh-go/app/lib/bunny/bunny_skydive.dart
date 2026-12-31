@@ -216,7 +216,7 @@ class BunnySkydiveController {
       final result = await _native(control ? 'halt' : 'handoff', {
         ..._scope,
         'commandId': command,
-        'nextRunId': approval['nextRunId'],
+        'nextRunId': approval['nextRunId'], ...target,
         if (control) 'op': approval['op'],
       });
       if (!valid()) return;
@@ -224,7 +224,10 @@ class BunnySkydiveController {
           ? result['status']
           : 'unknown';
     }
-    final grant = {'id': approval['requestId'], 'question': approval['question']};
+    final grant = {
+      ..._scope, 'overlaySession': _id, 'commandId': command, ...target,
+      'id': approval['requestId'], 'question': approval['question'],
+    };
     bool granted = false;
     try {
       if (!control && status == 'stopped') {

@@ -112,6 +112,13 @@ void main() {
           await t.pumpAndSettle();
           expect(t.widget<SwitchListTile>(find.byKey(const Key('bunny.preferences.ptc'))).value, isTrue);
           await back();
+          final skySettings = find.byKey(const Key('bunny.models.skydiveSettings'));
+          await t.ensureVisible(skySettings);
+          await t.pumpAndSettle();
+          await t.tap(skySettings);
+          await t.pumpAndSettle();
+          expect(t.widget<SwitchListTile>(find.byKey(const Key('bunny.preferences.skydive'))).value, isTrue);
+          await back();
           if (cold) await back();
         }
       });
@@ -286,7 +293,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('bunny.preferences')).last);
     await t.pumpAndSettle();
-    final exec = find.byKey(const Key('bunny.models.execution'));
+    final exec = find.byKey(const Key('bunny.models.skydiveSettings'));
     await t.ensureVisible(exec);
     await t.pumpAndSettle();
     await t.tap(exec);

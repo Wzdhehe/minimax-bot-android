@@ -16,6 +16,8 @@ import 'bunny_chat_recovery.dart';
 import 'bunny_mmx.dart';
 import 'plugin_compat/mmx_dispatch.dart' show automaticGeneration;
 import 'bunny_phone.dart';
+import 'bunny_skydive.dart';
+import 'bunny_skydive_model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mbot_settings/mbot_settings.dart';
@@ -457,6 +459,11 @@ typedef _BunnyHomeState = BunnyHomeState;
 
 class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   late final BunnyClient client = widget.client ?? BunnyClient();
+  BunnySkydiveController? _skydive;
+  BunnySkydiveController get skydive {
+    if (widget.taskChat != null) throw StateError('Main window only');
+    return _skydive ??= BunnySkydiveController(call:client.call);
+  }
   late final BunnyPicker picker = widget.picker ?? DeviceBunnyPicker(queued: widget.taskChat != null);
   late final BunnyLocalFilePicker? localFiles = widget.localFiles ??
       (widget.picker == null ? const DeviceBunnyLocalFilePicker() : null);
@@ -1080,6 +1087,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _skydive?.dispose();
     bunnyLog.performance.signal(this,null);
     if (widget.taskChat == null) bunnyLog.unwatchFrames();
     BunnyBrowser.queue.removeListener(_browserQueueChanged);
@@ -1251,6 +1259,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     }
     final ownerChanged = _differentOwner(page);
     final changed = ownerChanged || _rotated(page);
+    if (changed) unawaited(_skydive?.close());
     if (changed) {
       _scopeEpoch++;
       _readGate.reset();
@@ -2986,7 +2995,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _showSky() async {
-    await const MethodChannel('bunny/skydive').invokeMethod<Object?>('open');
+    if (mounted && widget.taskChat == null) await skydive.open();
   }
 
   void _openSkydive() {
