@@ -1,0 +1,5 @@
+# Product regression subset only.
+$ cd /workspace/v20/policy
+$ /workspace/.tools/flutter/bin/cache/dart-sdk/bin/dart --enable-asserts dsh-go/tooling/android-node-probe/test-bunny-duplex.dart
+# exit code: 0
+Dart duplex: media filter and emergency stop passed

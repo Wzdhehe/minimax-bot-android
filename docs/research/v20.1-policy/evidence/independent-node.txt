@@ -1,0 +1,75 @@
+$ cd /workspace/v20/policy
+$ bash dsh-go/tooling/bunny-reliability/v20.1-policy/node/run-node.sh
+# exit code: 0
+# test-v201-behavior.mjs (8 tests, all PASS)
+# test-v201-contracts.mjs (2 tests, all PASS)
+TAP version 13
+# Subtest: navigation and phone plans refuse self, malformed and protected targets
+ok 1 - navigation and phone plans refuse self, malformed and protected targets
+  ---
+  duration_ms: 4.205091
+  type: 'test'
+  ...
+# Subtest: safe real envelope forwards progress and queues one standalone event
+ok 2 - safe real envelope forwards progress and queues one standalone event
+  ---
+  duration_ms: 8.757709
+  type: 'test'
+  ...
+# Subtest: protected real-envelope receipt closes bridge and expires attempt
+ok 3 - protected real-envelope receipt closes bridge and expires attempt
+  ---
+  duration_ms: 2.809348
+  type: 'test'
+  ...
+# Subtest: blocked real-envelope receipt closes bridge and expires attempt
+ok 4 - blocked real-envelope receipt closes bridge and expires attempt
+  ---
+  duration_ms: 2.770866
+  type: 'test'
+  ...
+# Subtest: duplex agent stops on protected screen stamp before any tool action
+ok 5 - duplex agent stops on protected screen stamp before any tool action
+  ---
+  duration_ms: 0.844388
+  type: 'test'
+  ...
+# Subtest: duplex agent stops on blocked screen stamp before any tool action
+ok 6 - duplex agent stops on blocked screen stamp before any tool action
+  ---
+  duration_ms: 0.324333
+  type: 'test'
+  ...
+# Subtest: duplex agent rejects changed page and expired observation before approval
+ok 7 - duplex agent rejects changed page and expired observation before approval
+  ---
+  duration_ms: 1.601832
+  type: 'test'
+  ...
+# Subtest: duplex agent refuses navigation destination absent from native allowed list
+ok 8 - duplex agent refuses navigation destination absent from native allowed list
+  ---
+  duration_ms: 1.314798
+  type: 'test'
+  ...
+# Subtest: real envelope carries AVAILABLE denial flags and revocation payload stays minimal
+ok 9 - real envelope carries AVAILABLE denial flags and revocation payload stays minimal
+  ---
+  duration_ms: 10.6436
+  type: 'test'
+  ...
+# Subtest: standalone phoneSelect/phoneAllow entry is gone while blacklist controls remain
+ok 10 - standalone phoneSelect/phoneAllow entry is gone while blacklist controls remain
+  ---
+  duration_ms: 1536.995053
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1728.965105

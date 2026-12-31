@@ -1,0 +1,38 @@
+V20.1 policy fixed baseline and old QA export verification
+==========================================================
+repo: Wzdhehe/minimax-bot-android (local worktree /workspace/v20/policy)
+branch: qa/v20.1-policy (created from fixed commit)
+fixed HEAD: f41959fea4b49da24f984f4b218720ab4ebe4d05
+fixed commit subject: Integrate V20.1 duplex safety and overlay acknowledgements [skip ci]
+fixed commit date: 2026-12-31 15:55:53 +0000
+V20 baseline (prior round): 4b134ef767213cacb4653da50a7cc73b0f93538f (fix/v20-combined)
+original qa/v20-policy commit: b0815698af9d6da470b671f566f0bfea6078327e (git cat-file -t: commit)
+V20.1 QA docs read: docs/qa/v20.1-native-policy.md, docs/qa/v20.1-duplex-safety.md, docs/qa/v20.1-skydive-state.md
+
+old test export verified unmodified against commit b0815698:
+  export command:
+    mkdir -p /workspace/v20/old-qa
+    git archive b0815698af9d6da470b671f566f0bfea6078327e \
+      dsh-go/tooling/bunny-reliability/v20-policy docs/research/v20-policy | tar -x -C /workspace/v20/old-qa
+  sha256 (export == git show commit:path):
+    node/test-v20-behavior.mjs  f18cddc6b64fadf62c3e1de0db825e7d71ccde7f4d38b199956525c4931ebef6  MATCH
+    node/test-v20-contracts.mjs e7552374b03915aaf75b213ab76b52efe36bcff7ffaed20a9f705d2933649c79  MATCH
+    jvm/V20PolicyChecksTest.kt  b6b3dd08b60528f536da136b18e5736eaf11f811b1dbc4b4716aa976ec19ce0c  MATCH
+    jvm/V20PolicyRedTest.kt     12a2ca7a24876c051701eefb97488117a9f81c067a75996e9bf68fd71680a378  MATCH
+
+rerun layout used (no old assertions edited):
+  /workspace/v20/old-qa-run/dsh-go/app -> /workspace/v20/policy/dsh-go/app (fixed V20.1 product)
+  /workspace/v20/old-qa-run/dsh-go/tooling/android-node-probe -> /workspace/v20/policy/dsh-go/tooling/android-node-probe
+  /workspace/v20/old-qa-run/dsh-go/tooling/bunny-reliability/v20-policy -> unmodified old tests copied from export
+  old JVM classes compiled into /workspace/v20/old-jvm-out against fixed V20.1 product sources (noBunnyOcr)
+
+old QA results (exit codes and per-test details in old-qa-*.txt):
+  old-qa-node-behavior.txt: 3 tests / 3 pass / 0 fail, exit 0
+  old-qa-node-contracts.txt: 8 tests / 6 pass / 2 fail (expected preserved red), exit 1
+  old-qa-jvm-checks.txt: OK (7 tests), exit 0
+  old-qa-jvm-red.txt: OK (2 tests), exit 0  (both prior-round red assertions now green on V20.1)
+
+allowed write scope for this acceptance:
+  docs/research/v20.1-policy/
+  dsh-go/tooling/bunny-reliability/v20.1-policy/
+No product source, original tests, dependency lock, CI, signing file or pubspec.lock was modified.

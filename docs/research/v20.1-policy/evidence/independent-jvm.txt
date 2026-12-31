@@ -1,0 +1,31 @@
+$ cd /workspace/v20/policy
+$ bash dsh-go/tooling/bunny-reliability/v20.1-policy/jvm/run-jvm.sh /workspace/v20/logs-jvm-check
+# exit code: 0
+# V201PolicyChecksTest (12 tests, all PASS):
+#   blacklistAllowsFreshOrdinaryAppWithoutWhitelist
+#   foregroundCandidateIsShortAndNeverPersisted
+#   pageIdentityRetireAndEnqueueAreFailClosed
+#   pageEnqueueCompletionSerializesWithRetire
+#   phoneGateExpiryHiddenChecksAndRevokeBeforeCapture
+#   ocrRequiresSuccessfulRecognitionAndRejectsWholeFrame
+#   skyNavigationPolicyChecksIdentityAndFailsClosed
+#   skyDraftSubmitReceiptsAreGenerationAndCommandScoped
+#   envelopeDenialAndPauseAckStateBehaviour
+#   nativeWindowIdentityAccessibilityAndIntegrationInvariants
+#   skyFenceHandoffActivationAndStaleCommands
+#   sessionRestrictedRetiresPageAndNotifies
+# V201FrameEngineTest (2 tests, all PASS, local 127.0.0.1 RFC6455 peer):
+#   revokeAfterValidationBeforeEnqueueDropsOldFrame
+#   freshFrameEnqueuesOnce
+JUnit version 4.13.2
+............
+Time: 4.429
+
+OK (12 tests)
+
+JUnit version 4.13.2
+..
+Time: 0.717
+
+OK (2 tests)
+

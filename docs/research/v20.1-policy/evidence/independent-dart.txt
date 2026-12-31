@@ -1,0 +1,6 @@
+$ cd /workspace/v20/policy
+$ bash dsh-go/tooling/bunny-reliability/v20.1-policy/dart/run-dart.sh
+# exit code: 0
+Dart duplex boundary protected: passed
+Dart duplex boundary blocked: passed
+Dart duplex boundary safe envelope: passed

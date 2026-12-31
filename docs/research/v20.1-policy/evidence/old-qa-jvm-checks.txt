@@ -1,0 +1,19 @@
+# Original qa/v20-policy JVM check test exported unmodified (b0815698af9d6da470b671f566f0bfea6078327e).
+$ source /workspace/v20/jvm_env.sh /workspace/v20/old-jvm-out
+$ cd /workspace/v20/policy
+$ $JAVA -Xmx2g -Dv20.repoRoot=/workspace/v20/old-qa-run -cp "$CP_RUN" org.junit.runner.JUnitCore io.github.ccch1mneyyy.dsh_app.bot.V20PolicyChecksTest
+# exit code: 0
+# methods (all PASS):
+#   noPreselectionAndLegacyPhoneBoundary
+#   policyRotationWindowAndRevocation
+#   phoneGateExpiryAndOldGrantRejection
+#   ababSwitchDuringCaptureWipesPixelsAndDropsOcrLabels
+#   sensitiveOcrLinesRejectTheWholeFrame
+#   pauseWithoutSafeAckLeavesPresentationPending
+#   bridgeHasExplicitPauseAckOnLegacyExecuteAndSwitchPaths
+JUnit version 4.13.2
+.......
+Time: 0.25
+
+OK (7 tests)
+

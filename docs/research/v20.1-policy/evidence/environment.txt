@@ -1,0 +1,49 @@
+V20.1 policy independent acceptance environment
+================================================
+captured_utc: 2026-12-31T16:44:51Z
+os: Debian GNU/Linux 12 (bookworm), Linux 5.10.134-18.0.16.lifsea8.x86_64 x86_64
+sandbox: Linux cloud sandbox (no user device, no Android runtime)
+
+toolchain
+---------
+node: v22.19.0
+java: OpenJDK 21.0.5 LTS (Zulu21.38+21-CA, /workspace/.v18-tools/jdk/bin/java)
+kotlin: kotlin-compiler-embeddable 2.1.21 + kotlin-stdlib/reflect/script-runtime 2.1.21
+dart: 3.14.4 (stable) at /workspace/.tools/flutter/bin/cache/dart-sdk/bin/dart
+flutter: SDK present under /workspace/.tools/flutter; widget tests not run this round
+android: no Android SDK, adb, gradle, emulator or device on PATH; API 35 android-all stub jar used for compilation only
+
+jvm classpath entries used by jvm/run-jvm.sh
+--------------------------------------------
+/workspace/.v18-tools/libs/json.jar (78332 bytes)
+/workspace/.v18-tools/libs/android-all.jar (184872954 bytes)
+/workspace/.v18-tools/libs/junit.jar (384581 bytes)
+/workspace/.v18-tools/libs/hamcrest.jar (45024 bytes)
+/workspace/.v18-tools/libs/okhttp-4.12.0.jar (789531 bytes)
+/workspace/.v18-tools/libs/okio-jvm-3.6.0.jar (359580 bytes)
+/workspace/v18/toolchain/zxing-core-3.5.3.jar (607650 bytes)
+/workspace/.tools/flutter/bin/cache/artifacts/engine/android-arm64/flutter.jar (191518991 bytes)
+/workspace/.v18-tools/libs/kotlin-stdlib-2.1.21.jar
+
+node dependency note
+--------------------
+- New V20.1 Node tests import only bunny-duplex-bridge.mjs/bunny-duplex.mjs/bunny-navigation.mjs/bunny-phone.mjs.
+- Old qa/v20-policy behavior test and product test-bunny-skydive.mjs import bunny-skydive.mjs -> bunny-actions.mjs -> bunny-file-tools.mjs which imports
+  ../mobile-runtime-bundle/node_modules/re2js/build/index.js.
+- In this sandbox re2js@2.11.0 was installed into /workspace/v20/node-deps with:
+    npm install --ignore-scripts --no-audit --no-fund re2js@2.11.0
+  and exposed via an untracked symlink:
+    dsh-go/tooling/mobile-runtime-bundle/node_modules -> /workspace/v20/node-deps/node_modules
+  The .gitignore rule is `/dsh-go/tooling/mobile-runtime-bundle/node_modules/` (trailing slash),
+  so git does not ignore this symlink itself; it stayed untracked and was NOT staged or committed.
+  Only docs/research/v20.1-policy/ and dsh-go/tooling/bunny-reliability/v20.1-policy/ were added.
+  No lockfile, package.json, pubspec.lock or product dependency file was modified.
+- In a clean clone run `npm ci --ignore-scripts --no-audit --no-fund` in
+  dsh-go/tooling/mobile-runtime-bundle (creates a real node_modules directory; package-lock.json
+  already pins re2js@2.11.0) or provide re2js@2.11.0 at that path before rerunning old/product Node tests.
+
+network / data policy
+---------------------
+- Only loopback 127.0.0.1 was used by V201FrameEngineTest's local RFC 6455 peer.
+- No external model/API, real account, private content, paid service, phone or APK was used.
+- All app names, labels, screens and tokens are synthetic (fixtures/synthetic-cases.json).

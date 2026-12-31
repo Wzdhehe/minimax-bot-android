@@ -1,0 +1,191 @@
+# Product regression subset only (not a substitute for the independent tests above).
+$ cd /workspace/v20/policy
+$ node --test dsh-go/tooling/android-node-probe/test-bunny-duplex.mjs dsh-go/tooling/android-node-probe/test-bunny-skydive.mjs dsh-go/tooling/android-node-probe/test-bunny-phone.mjs
+# exit code: 0
+TAP version 13
+# Subtest: FC protocol, server parse errors, duplicate ids and duplicate observation
+ok 1 - FC protocol, server parse errors, duplicate ids and duplicate observation
+# Subtest: voice, chat, follow-up, partial FC and denied replacement never interrupt
+ok 2 - voice, chat, follow-up, partial FC and denied replacement never interrupt
+# Subtest: approved handoff drains issued step and seals tail, old run cannot mutate new task
+ok 3 - approved handoff drains issued step and seals tail, old run cannot mutate new task
+# Subtest: partial receipt and stale tail on rotation
+ok 4 - partial receipt and stale tail on rotation
+# Subtest: partial receipt and stale tail on pageId
+ok 5 - partial receipt and stale tail on pageId
+# Subtest: partial receipt and stale tail on version
+ok 6 - partial receipt and stale tail on version
+# Subtest: partial receipt and stale tail on foreground
+ok 7 - partial receipt and stale tail on foreground
+# Subtest: partial receipt and stale tail on targetId
+ok 8 - partial receipt and stale tail on targetId
+# Subtest: partial receipt and stale tail on ttl
+ok 9 - partial receipt and stale tail on ttl
+# Subtest: bounded validation, protected input, capability checks and gesture forms
+ok 10 - bounded validation, protected input, capability checks and gesture forms
+# Subtest: long task, progress, bounded semantic recovery, observe again, no cached grant or replay
+ok 11 - long task, progress, bounded semantic recovery, observe again, no cached grant or replay
+# Subtest: lost receipt during disconnect requires observation and local confirmation, late success discarded
+ok 12 - lost receipt during disconnect requires observation and local confirmation, late success discarded
+# Subtest: missing memory blocks resumption, emergency stop immediately aborts outstanding work
+ok 13 - missing memory blocks resumption, emergency stop immediately aborts outstanding work
+# Subtest: terminal failures and revoked grants never reconnect or leak memory
+ok 14 - terminal failures and revoked grants never reconnect or leak memory
+# Subtest: real V18 phone and browser adapters use only local web commands
+ok 15 - real V18 phone and browser adapters use only local web commands
+# Subtest: authenticated bridge polls once per RPC, consumes grants and fences late responses across reconnect
+ok 16 - authenticated bridge polls once per RPC, consumes grants and fences late responses across reconnect
+# Subtest: pause, resume and cancellation rotate runs, tool errors require local resolution
+ok 17 - pause, resume and cancellation rotate runs, tool errors require local resolution
+# Subtest: approved redirect cancels pending approval without executing its late response
+ok 18 - approved redirect cancels pending approval without executing its late response
+# Subtest: recovery does not silently accept a different authorized foreground app
+ok 19 - recovery does not silently accept a different authorized foreground app
+# Subtest: revocation while frozen wins over a delayed native stop
+ok 20 - revocation while frozen wins over a delayed native stop
+# Subtest: bridge uses the local broker only, reserves exact browser lease and releases on end
+ok 21 - bridge uses the local broker only, reserves exact browser lease and releases on end
+# Subtest: A → B → A needs fresh observations, keeps socket, run and cross-app recovery receipts
+ok 22 - A → B → A needs fresh observations, keeps socket, run and cross-app recovery receipts
+# Subtest: blocked destination, mixed batch, permission race and competing FC cannot acquire device
+ok 23 - blocked destination, mixed batch, permission race and competing FC cannot acquire device
+# Subtest: protected foreground discards in-flight text, stops and never reconnects
+ok 24 - protected foreground discards in-flight text, stops and never reconnects
+# Subtest: Android bridge defaults to no browser and no navigation, rejects invented FC
+ok 25 - Android bridge defaults to no browser and no navigation, rejects invented FC
+# Subtest: Android bridge rebinds destination on native receipt, no second open or grant reuse
+ok 26 - Android bridge rebinds destination on native receipt, no second open or grant reuse
+# Subtest: timed out control review does not interrupt a valid batch or latch confirmation
+ok 27 - timed out control review does not interrupt a valid batch or latch confirmation
+# Subtest: a retired destination id cannot return even when its package is permitted
+ok 28 - a retired destination id cannot return even when its package is permitted
+# Subtest: native revocation drains pending calls, retired keys cannot close the new session
+ok 29 - native revocation drains pending calls, retired keys cannot close the new session
+# Subtest: full access cannot skip Android approval or change task scope
+ok 30 - full access cannot skip Android approval or change task scope
+# Subtest: denied, malformed and injected plans never start
+ok 31 - denied, malformed and injected plans never start
+# Subtest: known batch stops and releases on first failed receipt
+ok 32 - known batch stops and releases on first failed receipt
+# Subtest: successful receipt reports step numbers and untrusted labels only
+ok 33 - successful receipt reports step numbers and untrusted labels only
+# Subtest: openai-completions dispatches a full line before the stream ends
+ok 34 - openai-completions dispatches a full line before the stream ends
+# Subtest: anthropic-messages dispatches a full line before the stream ends
+ok 35 - anthropic-messages dispatches a full line before the stream ends
+# Subtest: openai-responses dispatches a full line before the stream ends
+ok 36 - openai-responses dispatches a full line before the stream ends
+# Subtest: google-generative-ai dispatches a full line before the stream ends
+ok 37 - google-generative-ai dispatches a full line before the stream ends
+# Subtest: task refresh retains only the approved monotone suffix
+ok 38 - task refresh retains only the approved monotone suffix
+# Subtest: invalid, duplicate or incomplete planning commands stop the stream
+ok 39 - invalid, duplicate or incomplete planning commands stop the stream
+# Subtest: cancelled tasks release ownership without dispatching later steps
+ok 40 - cancelled tasks release ownership without dispatching later steps
+# Subtest: task resumes after approval with real planner payload and untrusted receipt
+ok 41 - task resumes after approval with real planner payload and untrusted receipt
+# Subtest: stopping from overlay invalidates a pending success receipt
+ok 42 - stopping from overlay invalidates a pending success receipt
+# Subtest: each mode asks first even for read-only access and full permissions
+ok 43 - each mode asks first even for read-only access and full permissions
+# Subtest: identical second observe cannot reuse a previous result or permission
+ok 44 - identical second observe cannot reuse a previous result or permission
+# Subtest: sensitive input never becomes a visible plan
+ok 45 - sensitive input never becomes a visible plan
+# Subtest: resumed task hides phone tools when another session owns the phone or the app changed
+ok 46 - resumed task hides phone tools when another session owns the phone or the app changed
+# Subtest: rejected value stays out of approval, tool events and model follow-up
+ok 47 - rejected value stays out of approval, tool events and model follow-up
+# Subtest: window image requires explicit model input and native availability
+ok 48 - window image requires explicit model input and native availability
+# Subtest: tool offers optional image input and binds the recipient, ignoring model-supplied overrides
+ok 49 - tool offers optional image input and binds the recipient, ignoring model-supplied overrides
+# Subtest: approved observation forwards one transient frame and never logs its reference
+ok 50 - approved observation forwards one transient frame and never logs its reference
+# Subtest: planner observes twice under one approval and keeps image references out of final chat
+ok 51 - planner observes twice under one approval and keeps image references out of final chat
+# Subtest: vision permission cannot be reused after model changes
+ok 52 - vision permission cannot be reused after model changes
+# Subtest: a cancelled or failed vision request releases the device
+ok 53 - a cancelled or failed vision request releases the device
+# Subtest: visual taps reject missing frames, invalid positions and subsequent points on the same frame
+ok 54 - visual taps reject missing frames, invalid positions and subsequent points on the same frame
+# Subtest: main chat exposes only ready device plugins, no worker required
+ok 55 - main chat exposes only ready device plugins, no worker required
+# Subtest: long presses and horizontal scrolling are distinct exact approvals
+ok 56 - long presses and horizontal scrolling are distinct exact approvals
+# Subtest: Skydive seek shows direction and physical move bound; no hidden extra budget
+ok 57 - Skydive seek shows direction and physical move bound; no hidden extra budget
+# Subtest: Skydive planner DONE cannot skip a final approved check or replay earlier actions
+ok 58 - Skydive planner DONE cannot skip a final approved check or replay earlier actions
+# Subtest: interrupted phone batch keeps committed and uncertain step numbers
+ok 59 - interrupted phone batch keeps committed and uncertain step numbers
+# Subtest: subscription only label, exact capabilities and no fallback to another payer
+ok 60 - subscription only label, exact capabilities and no fallback to another payer
+# Subtest: no thoughts, partial JSON, injected authority or unseen targets
+ok 61 - no thoughts, partial JSON, injected authority or unseen targets
+# Subtest: independent model, real serialization, owner rotation, stale selection and duplicate order
+ok 62 - independent model, real serialization, owner rotation, stale selection and duplicate order
+# Subtest: pending batch survives delayed query and partial action, no double executor or replay
+ok 63 - pending batch survives delayed query and partial action, no double executor or replay
+# Subtest: latest only, page mismatch and unknown handoff stop all execution
+ok 64 - latest only, page mismatch and unknown handoff stop all execution
+# Subtest: pause waits for outstanding step and denies resume after unknown effect
+ok 65 - pause waits for outstanding step and denies resume after unknown effect
+# Subtest: visual observe uses one private reference, no pixels in state, no run created
+ok 66 - visual observe uses one private reference, no pixels in state, no run created
+# Subtest: unreadable surface hands back without another model call
+ok 67 - unreadable surface hands back without another model call
+# Subtest: product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions
+ok 68 - product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions
+# Subtest: isolated control follows authorized app only and cannot resume a cancelled goal
+ok 69 - isolated control follows authorized app only and cannot resume a cancelled goal
+# Subtest: scope changes and old account replies invalidate device admission
+ok 70 - scope changes and old account replies invalidate device admission
+# Subtest: valid transfer while first gesture is outstanding waits at its boundary and seals the old tail
+ok 71 - valid transfer while first gesture is outstanding waits at its boundary and seals the old tail
+# Subtest: stale page needs another observe approval, then new target is replanned
+ok 72 - stale page needs another observe approval, then new target is replanned
+# Subtest: preflight rejects replaced commands and another target before any handoff
+ok 73 - preflight rejects replaced commands and another target before any handoff
+# Subtest: non-action waiting question emits only visible caption, bounded monotonic sequence
+ok 74 - non-action waiting question emits only visible caption, bounded monotonic sequence
+# Subtest: unavailable vision and malformed streams never become device actions
+ok 75 - unavailable vision and malformed streams never become device actions
+# Subtest: synthetic image and disabled thinking are serialized only for the selected role
+ok 76 - synthetic image and disabled thinking are serialized only for the selected role
+# Subtest: host-only timing sample separates observation, tool arrival, operation and terminal check
+ok 77 - host-only timing sample separates observation, tool arrival, operation and terminal check
+# Subtest: planner deadline never cancels the executing task or admits a late action
+ok 78 - planner deadline never cancels the executing task or admits a late action
+# Subtest: opening with no available model preserves the selection hint
+ok 79 - opening with no available model preserves the selection hint
+# Subtest: ordinary switch, new observation, return to original app under same run and goal
+ok 80 - ordinary switch, new observation, return to original app under same run and goal
+# Subtest: ordinary absent capability, rejected, stale and unproven switches never read destination
+ok 81 - ordinary absent capability, rejected, stale and unproven switches never read destination
+# Subtest: foreground change retires the previous approval and requires a new observation
+ok 82 - foreground change retires the previous approval and requires a new observation
+# Subtest: return from a blocked app while idle never starts work or closes the overlay
+ok 83 - return from a blocked app while idle never starts work or closes the overlay
+# Subtest: a paused task waits for explicit resume and a new observation on return
+ok 84 - a paused task waits for explicit resume and a new observation on return
+# Subtest: terminal reply isolates the next task, including a fresh planner namespace and grant
+ok 85 - terminal reply isolates the next task, including a fresh planner namespace and grant
+# Subtest: editing hint revokes only, A-B-A needs fresh proof and exactly one v2 admission
+ok 86 - editing hint revokes only, A-B-A needs fresh proof and exactly one v2 admission
+# Subtest: unknown step survives background, return, repeated resume and fresh input
+ok 87 - unknown step survives background, return, repeated resume and fresh input
+# Subtest: completed task never requests observation on a fresh target after explicit resume
+ok 88 - completed task never requests observation on a fresh target after explicit resume
+# Subtest: explicit done retires the previous goal even after an unverified batch
+ok 89 - explicit done retires the previous goal even after an unverified batch
+1..89
+# tests 89
+# suites 0
+# pass 89
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0

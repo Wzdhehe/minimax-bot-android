@@ -1,0 +1,41 @@
+# Original qa/v20-policy test exported unmodified from b0815698af9d6da470b671f566f0bfea6078327e
+# (sha256 verified in baseline.txt). Product under test is fixed V20.1 f41959fea4b49da24f984f4b218720ab4ebe4d05.
+$ cd /workspace/v20/old-qa-run
+$ node --test dsh-go/tooling/bunny-reliability/v20-policy/node/test-v20-contracts.mjs
+# exit code: 1 (2 failures intentionally preserved; no old assertion was edited)
+# Detailed failure causes (full AssertionError source dumps omitted):
+#   6) native Duplex screen envelope exposes protection fields consumed by Node
+#      error: DuplexLink.screen() never emits protected/blocked
+#      -> stale source-shape assertion: V20.1 puts protection flags in envelope()
+#         (SkyAccess.AVAILABLE.denial()) and Node pre-checks b.screen; replaced by
+#         node/test-v201-contracts.mjs and node/test-v201-behavior.mjs (both green).
+#   7) legacy standalone Phone Use still has a reachable target configuration path
+#      error: input did not match /private fun permitted(...) .../; production Dart has no
+#      phoneSelect/phoneAllow callers, and BunnyPhoneHost now derives target from current
+#      eligible foreground/blacklist and has no phoneSelect/phoneAllow dispatch.
+#      -> cancelled legacy entry; preserved failure, replaced by independent contract test.
+TAP version 13
+# Subtest: accessibility XML declares typeWindowsChanged consumed by refreshForeground
+ok 1 - accessibility XML declares typeWindowsChanged consumed by refreshForeground
+# Subtest: accessibility XML declares flagRetrieveInteractiveWindows for windows.single/any guards
+ok 2 - accessibility XML declares flagRetrieveInteractiveWindows for windows.single/any guards
+# Subtest: accessibility XML declares canPerformGestures for dispatchGesture
+ok 3 - accessibility XML declares canPerformGestures for dispatchGesture
+# Subtest: accessibility XML declares typeViewTextChanged consumed by BunnyPhoneService
+ok 4 - accessibility XML declares typeViewTextChanged consumed by BunnyPhoneService
+# Subtest: v34 accessibility XML keeps screenshot capability
+ok 5 - v34 accessibility XML keeps screenshot capability
+# Subtest: native Duplex screen envelope exposes protection fields consumed by Node
+not ok 6 - native Duplex screen envelope exposes protection fields consumed by Node
+# Subtest: legacy standalone Phone Use still has a reachable target configuration path
+not ok 7 - legacy standalone Phone Use still has a reachable target configuration path
+# Subtest: duplex bridge revokes only when caller supplies protected/blocked screen flag
+ok 8 - duplex bridge revokes only when caller supplies protected/blocked screen flag
+1..8
+# tests 8
+# suites 0
+# pass 6
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0

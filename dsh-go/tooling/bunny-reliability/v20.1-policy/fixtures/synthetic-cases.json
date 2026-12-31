@@ -1,0 +1,41 @@
+{
+  "description": "Synthetic-only V20.1 policy acceptance data. No real app, account, phone or user content.",
+  "apps": {
+    "allowedA": "demo.alpha",
+    "allowedB": "demo.beta",
+    "newlyInstalled": "demo.gamma",
+    "blocked": "demo.blocked",
+    "protectedPackage": "com.android.permissioncontroller",
+    "settingsPackage": "com.android.settings",
+    "own": "io.github.ccch1mneyyy.dsh_app.bunny.preview"
+  },
+  "labels": {
+    "benign": [
+      "Search",
+      "Settings",
+      "Open",
+      "Continue"
+    ],
+    "sensitive": [
+      "密码",
+      "123456",
+      "a@b.com"
+    ],
+    "sparse": [
+      "Canvas"
+    ],
+    "ocrBenign": [
+      "synthetic extra line"
+    ]
+  },
+  "window": {
+    "display": 0,
+    "idA": 10,
+    "idA2": 11,
+    "idB": 20
+  },
+  "text": {
+    "submit": "synthetic submit",
+    "secretPayload": "SYNTHETIC-SECRET-PAYLOAD"
+  }
+}
