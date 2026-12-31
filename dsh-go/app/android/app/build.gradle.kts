@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.security.MessageDigest
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -9,10 +11,6 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-}
-
-val keyProps = Properties().apply {
-    rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 // The Bot product never launches the same-UID DSH/PRoot runtime. Its Node VM
@@ -47,6 +45,18 @@ val ubuntuBundle: File? = when {
 
 // Release is an explicit, single-ABI build. Read only pre-staged inputs.
 val bunnyRelease = providers.gradleProperty("bunnyArm64Release").orNull == "true"
+val unsignedBunny = providers.gradleProperty("bunnyUnsignedRelease").orNull == "true"
+val keyProps = Properties().apply {
+    val keys = rootProject.file("key.properties")
+    if (unsignedBunny) {
+        require(bunnyPreview && bunnyRelease) { "Unsigned staging requires Bunny ARM64 Release" }
+        require(Files.notExists(keys.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            "Unsigned staging forbids key.properties"
+        }
+    } else if (keys.exists()) {
+        keys.inputStream().use { load(it) }
+    }
+}
 val bunnyManifestHash = if (bunnyRelease) {
     require(bunnyPreview && ubuntuMode == "required" && ubuntuBundle != null) {
         "Bunny ARM64 Release requires BUNNY_PREVIEW=true and bunnyUbuntuMode=required"
@@ -177,8 +187,13 @@ android {
 
     buildTypes {
         release {
-            // Use the release key when configured; local builds without key.properties fall back to debug.
-            signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
+            // The protected job signs the staged APK. Keep legacy fallback outside Bunny Release.
+            signingConfig = when {
+                unsignedBunny -> null
+                !keyProps.isEmpty -> signingConfigs.getByName("release")
+                bunnyRelease -> error("Bunny ARM64 Release requires a release key or bunnyUnsignedRelease=true")
+                else -> signingConfigs.getByName("debug")
+            }
             if (bunnyRelease) {
                 isMinifyEnabled = true
                 isDebuggable = false

@@ -12,6 +12,7 @@ grep -Fq 'bunnyUnsignedRelease' dsh-go/app/android/app/build.gradle.kts || {
 export A=dsh-go/tooling/bunny-arm64 U=dsh-go/runtime/bunny-ubuntu
 export ORG_GRADLE_PROJECT_mbotPython="$(command -v python3)"
 export ORG_GRADLE_PROJECT_bunnySingleArm64=true
+export ORG_GRADLE_PROJECT_bunnyArm64Release=true
 export ORG_GRADLE_PROJECT_bunnyUnsignedRelease=true
 export ORG_GRADLE_PROJECT_bunnyUbuntuMode=required
 export ORG_GRADLE_PROJECT_bunnyUbuntuBundle="$PWD/dsh-go/tooling/mobile-runtime-bundle/build/bunny-ubuntu/arm64-v8a"

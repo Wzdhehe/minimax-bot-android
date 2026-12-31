@@ -3,6 +3,14 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20.2 联合候选 · 尚无真实 APK
+
+从 f41959fe 合入 A a1cab955、B 412d4985、C d3f9b4c2。下方各组预检描述针对旧基线。已在 build.sh 同时传入 bunnyArm64Release 和 bunnyUnsignedRelease。Gradle 仅在明确选择 Bunny Release 时允许未签名暂存，拒绝同时提供 key.properties。无需再次应用 docs/bunny-v202-unsigned.patch。
+
+本地执行 B 测试 9 通过，1 项 Android 签名夹具跳过。C 合成测试 21 通过，源码审计 7 通过、29 条警告。尚未实际跑 Gradle、R8、签名及设备安装。B 工作流自带验包，C 的签后独立验包工具需另行执行，模板不能直接作为真实验包依据。
+
+仅推联合功能分支。须先独立复核无密钥构建和构建输入。正式流程依赖受保护 main、release/bunny、环境审批、固定证书和 Node 归档。未改这些设置，未触发工作流。见 docs/qa/v20.2-release-ci.md。
+
 ## V20.2 正式签名基础设施
 
 独立分支 fix/v20.2-release-ci，基于 f41959fe。新增手动 ARM64 Release 工作流，分离无密钥构建、独立验包和受保护签名。原运行 51950515210 的 Debug 私钥在已检查产物里无法恢复。主控须先保护 main 和 release/bunny，接入 A 组 Release 变体与无签名补丁、保留固定 Node 归档、由持有人离线备份密钥并设置 bunny-production。详见[接入、迁移与验收](qa/v20.2-release-ci.md)。本地 10 项定向测试通过，包含真实 Android 工具处理合成包。未触发正式构建、修改 Secrets、发布或真机验证。
