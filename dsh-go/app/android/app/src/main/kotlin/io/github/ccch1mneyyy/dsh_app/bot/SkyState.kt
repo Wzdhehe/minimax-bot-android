@@ -295,3 +295,29 @@ internal class SkyCaptions {
         return true
     }
 }
+
+// Native owns the text. Compare edit generations even when the user changed
+// the draft and then typed exactly the original string again.
+internal class SkyDraft {
+    private var version = 0L
+    private var submitted = -1L
+    var pending: String? = null
+        private set
+
+    fun edited() { version++ }
+
+    fun begin(): String? {
+        if (pending != null && submitted == version) return null
+        submitted = version
+        return java.util.UUID.randomUUID().toString().also { pending = it }
+    }
+
+    enum class Result { IGNORE, KEEP, CLEAR }
+
+    fun settle(id: String, accepted: Boolean): Result {
+        if (pending != id) return Result.IGNORE
+        pending = null
+        if (submitted != version) return Result.IGNORE
+        return if (accepted) Result.CLEAR else Result.KEEP
+    }
+}

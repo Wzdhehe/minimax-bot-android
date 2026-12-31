@@ -13,11 +13,18 @@ internal class SkyPresentation {
     private var sequence = -1L
     private var access = SkyAccess.AVAILABLE
     private var safe: Boolean? = null
+    var unknown = false
+        private set
+
+    fun uncertain() {
+        unknown = true
+    }
+
     val restricted
         get() = access != SkyAccess.AVAILABLE
 
     val canResume
-        get() = !restricted && safe == true
+        get() = !unknown && !restricted && safe == true
 
     val pending
         get() = safe == false
@@ -41,6 +48,7 @@ internal class SkyPresentation {
 
     fun title(activity: String): String =
         when {
+            unknown -> "操作结果未知，请手动检查，勿重复执行"
             restricted && safe == true -> access.reason + " · 动作已暂停"
             restricted && pending -> access.reason + " · 正在暂停"
             restricted -> access.reason + " · 待核验"

@@ -28,7 +28,7 @@ class BunnySkydiveController {
           return event({...Map<String, dynamic>.from(m.arguments as Map), 'type': 'foregroundChanged'});
         }
         if (m.method != 'event' || m.arguments is! Map) return false;
-        return event(Map<String, dynamic>.from(m.arguments as Map));
+        return nativeEvent(Map<String, dynamic>.from(m.arguments as Map));
       });
     }
   }
@@ -54,7 +54,7 @@ class BunnySkydiveController {
   SkyData get _scope => {
     for (final k in ['sessionId', 'runId', 'revision']) k: _state[k],
   };
-  Future<SkyData> _request(String op, [SkyData? data]) => call('skydive', {'op': op, ..._scope, ...?data});
+  Future<SkyData> _request(String op, [SkyData? data]) => call('skydive', {'protocol': 2, 'op': op, ..._scope, ...?data});
   Future<SkyData> catalog() => call('skydive', {'op': 'catalog'});
   Future<void> configure(String binding, SkyData selection) async {
     final epoch = _epoch;
@@ -96,7 +96,7 @@ class BunnySkydiveController {
       'modelLabel': label ?? '', 'listening': _presses.values.any((p) => p.started && !p.released),
       // Native owns the editor. A null draft means no edit.
       'draft': null,
-      for (final k in ['phase', 'activity', 'caption', 'approval', 'issue', 'completed', 'unknown']) k: _state[k],
+      for (final k in ['phase', 'taskState', 'activity', 'caption', 'approval', 'issue', 'completed', 'unknown']) k: _state[k],
     });
   }
 
@@ -105,6 +105,11 @@ class BunnySkydiveController {
     if (r['closed'] == true) {
       await close();
       return;
+    }
+    final refusal = r['rejection'];
+    if (refusal is String && r['sessionId'] == _id && r['revision'] == _state['revision'] &&
+        r['seq'] == _state['seq']) {
+      throw StateError(refusal);
     }
     if (r['sessionId'] != _id ||
         r['seq'] is! int ||
@@ -129,10 +134,14 @@ class BunnySkydiveController {
       ...r,
       'caption': incoming == null ? null : caption ?? _state['caption'],
       'approval': r['approval'],
-      'issue': r['issue'],
+      'issue': refusal ?? r['issue'],
     };
     await _render();
     if (!_valid(epoch)) return;
+    if (refusal is String) {
+      if (_state['pending'] == true && _watching != epoch) unawaited(_watch(epoch));
+      throw StateError(refusal);
+    }
     final approval = _state['approval'];
     if (approval is Map && ['cancel', 'pause'].contains(approval['op'])) {
       await _commit(epoch, approval);
@@ -146,8 +155,8 @@ class BunnySkydiveController {
       while (_valid(epoch) && _state['pending'] == true) {
         await _apply(await _request('watch', {'seq': _state['seq']}), epoch);
       }
-    } catch (_) {
-      if (_valid(epoch)) await close();
+    } catch (error) {
+      await _failure(epoch, error);
     } finally {
       if (_watching == epoch) _watching = null;
     }
@@ -176,7 +185,8 @@ class BunnySkydiveController {
     return frame;
   }
 
-  Future<void> _submit(int epoch, String text, {bool resume = false, String? targetId}) async {
+  Future<void> _submit(int epoch, String text, {bool resume = false, String? targetId,
+      String? command, void Function()? accept}) async {
     if (!resume && (text.trim().isEmpty || text.length > 4096)) return;
     // Serialize only the short admission RPC. A model or device wait runs
     // independently via watch and never sits ahead of another transcript.
@@ -194,14 +204,26 @@ class BunnySkydiveController {
           targetId != null && targetId != target['targetId']) {
         return;
       }
-      if (resume && target['navigation'] == true) {
-        await _apply(await _request('foreground', target), epoch);
+      if (target['navigation'] == true) {
+        await _apply(await _request('foreground', {...target, 'beforeInput': true}), epoch);
+        if (!_valid(epoch) || serial != _serial || revision != _state['revision']) return;
+        final fresh = await _target();
+        if (target.length != fresh.length || target.keys.any((key) => target[key] != fresh[key])) {
+          throw StateError('target_changed');
+        }
         if (!_valid(epoch) || serial != _serial || revision != _state['revision']) return;
       }
-      await _apply(
-        await _request(resume ? 'resume' : 'input', {...target, 'order': order, if (!resume) 'text': text}),
-        epoch,
-      );
+      final result = await _request(resume ? 'resume' : 'input', {
+        ...target, 'order': order, if (!resume) 'text': text, if (command != null) 'commandId': command,
+      });
+      await _apply(result, epoch);
+      if (!_valid(epoch) || serial != _serial || revision != _state['revision'] ||
+          result['sessionId'] != _id || result['runId'] != _state['runId'] || result['revision'] != revision) return;
+      if (resume) {
+        if (result['accepted'] == true && result['order'] == order) accept?.call();
+      } else if (result['accepted'] == true && result['commandId'] == command && result['order'] == order) {
+        accept?.call();
+      }
     } finally {
       accepted.complete();
     }
@@ -214,8 +236,8 @@ class BunnySkydiveController {
     bool valid() => _valid(epoch) && serial == _serial && _state['approval']?['commandId'] == command;
     final control = approval['op'] != 'phone_flow';
     final target = control ? <String, dynamic>{} : await _target();
-    if (!control && target['targetId'] != approval['targetId']) throw StateError('target_changed');
     if (!valid()) return;
+    if (!control && target['targetId'] != approval['targetId']) throw StateError('target_changed');
     if (!control && target['pageId'] != approval['pageId']) {
       await _apply(await _request('reobserve', {...target, 'commandId': command}), epoch);
       return;
@@ -282,7 +304,59 @@ class BunnySkydiveController {
     }
   }
 
-  Future<bool> event(SkyData e) async {
+  // Delivery of an event is distinct from admission of its payload.
+  Future<Object> nativeEvent(SkyData e) async {
+    if (e['type'] == 'submit' &&
+        (e['commandId'] is! String || e['targetId'] is! String || e['commandId'].isEmpty)) {
+      return {'commandId': e['commandId'], 'accepted': false};
+    }
+    var accepted = false;
+    final handled = await event(e, accept: () => accepted = true);
+    if (e['type'] == 'submit') return {'commandId': e['commandId'], 'accepted': accepted};
+    if (e['type'] == 'resume') return accepted;
+    return handled;
+  }
+
+  Future<void> _failure(int epoch, Object error) async {
+    if (!_valid(epoch)) return;
+    final code = error is StateError ? error.message : error is PlatformException ? error.code : null;
+    if (const {'expired', 'target_required', 'target_changed', 'stale', 'phone_busy', 'invalid_action',
+        'model_changed', 'phone_outcome_unknown'}.contains(code)) {
+      _state['issue'] = _state['taskState'] == 'unknown' ? 'phone_outcome_unknown' : code;
+      await _render();
+    } else {
+      await close();
+    }
+  }
+
+  Future<bool> _foreground(int epoch, SkyData e) async {
+    final serial = ++_serial;
+    _presses.clear();
+    if (e['ready'] != true) return true;
+    final previous = _arrival;
+    final done = Completer<void>();
+    _arrival = done.future;
+    bool current() => _valid(epoch) && serial == _serial && e['revision'] == _state['revision'];
+    try {
+      await previous;
+      if (!current()) return true;
+      SkyData snapshot;
+      try {
+        snapshot = await _target();
+      } on StateError catch (error) {
+        if (error.message != 'target_required' || e['targetId'] is! String) rethrow;
+        // An IME can hide the real window. Empty fields can only revoke.
+        snapshot = {'invalidateOnly': true, 'navigation': true, 'app': '', 'pageId': '', 'targetId': e['targetId']};
+      }
+      if (!current() || snapshot['targetId'] != e['targetId']) return true;
+      await _apply(await _request('foreground', snapshot), epoch);
+      return snapshot['invalidateOnly'] != true;
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<bool> event(SkyData e, {void Function()? accept}) async {
     if (_disposed || _id == null || e['sessionId'] != _id) return false;
     final type = e['type'], epoch = _epoch;
     if (['close', 'locked', 'revoked', 'accountChanged', 'targetLost'].contains(type)) {
@@ -293,20 +367,15 @@ class BunnySkydiveController {
     try {
       switch (type) {
         case 'foregroundChanged':
-          _serial++;
-          _presses.clear();
-          if (e['ready'] != true) return true; // native pause owns revocation
-          final serial = _serial;
-          final snapshot = await _target();
-          if (!_valid(epoch) || serial != _serial || snapshot['targetId'] != e['targetId']) return true;
-          await _apply(await _request('foreground', snapshot), epoch);
+          return await _foreground(epoch, e);
         case 'select':
           final selection = Map<String, dynamic>.from(e['selection'] as Map);
           await _apply(await _request('select', {'selection': selection}), epoch);
         case 'submit':
           if (e['text'] is! String) return false;
           if (e['commandId'] is String && !_commands.add(e['commandId'])) return false;
-          await _submit(epoch, e['text'], targetId: e['targetId'] as String?);
+          await _submit(epoch, e['text'], targetId: e['targetId'] as String?,
+              command: e['commandId'] as String?, accept: accept);
         case 'approve':
         case 'deny':
           final a = _state['approval'];
@@ -321,7 +390,7 @@ class BunnySkydiveController {
           _serial++;
           await _apply(await _request(type, {'status': e['status']}), epoch);
         case 'resume':
-          await _submit(epoch, '', resume: true);
+          await _submit(epoch, '', resume: true, accept: accept);
         default:
           final id = e['pressId'];
           if (id is! String || id.isEmpty || id.length > 128) return false;
@@ -364,9 +433,11 @@ class BunnySkydiveController {
           }
       }
       return true;
-    } catch (_) {
-      if (type == 'foregroundChanged') return false;
-      if (_valid(epoch)) await close();
+    } catch (error) {
+      if (_valid(epoch) && type == 'approve' && _state['approval']?['commandId'] == e['commandId']) {
+        _state['approval'] = null;
+      }
+      await _failure(epoch, error);
       return false;
     }
   }

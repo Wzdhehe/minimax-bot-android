@@ -99,6 +99,8 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     private val row = LinearLayout(c)
     private val options = HorizontalScrollView(c)
     private val choices = LinearLayout(c)
+    private val submissions = SkyDraft()
+    val pendingSubmitId get() = submissions.pending
     private val draft: EditText =
         EditText(c).apply {
             hint = "输入指令"
@@ -311,8 +313,24 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             notice("当前页面未就绪，文字已保留，请稍后重试")
             return
         }
+        val id = submissions.begin() ?: return
         owner.emit("submit", value = text)
-        draft.text.clear()
+        main.postDelayed({
+            if (!owner.dead && submissions.pending == id)
+                notice("未收到发送回执，请先核对任务状态")
+        }, 15000)
+    }
+
+    fun submissionResult(id: String, accepted: Boolean) {
+        if (owner.dead || retired) return
+        when (submissions.settle(id, accepted)) {
+            SkyDraft.Result.IGNORE -> return
+            SkyDraft.Result.KEEP -> {
+                notice("发送未确认，文字已保留，请核对当前页面")
+                return
+            }
+            SkyDraft.Result.CLEAR -> draft.text.clear()
+        }
         savedStart = 0
         savedEnd = 0
         if (waiting) clear()
@@ -394,12 +412,13 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun notice(text: String) {
-        val title = if (disabled || presentation.pending) presentation.title(text) else text
+        val title = if (disabled || presentation.pending || presentation.unknown) presentation.title(text) else text
         if (status.text != title) status.text = title
     }
 
     private fun updatePause() {
         val text = when {
+            presentation.unknown -> "核对"
             presentation.pending -> "等待"
             owner.paused -> "继续"
             else -> "暂停"
@@ -408,7 +427,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             pause.text = text
             pause.contentDescription = if (presentation.pending) "等待安全点" else text + "动作"
         }
-        pause.isEnabled = !retired && (!owner.paused || presentation.canResume)
+        pause.isEnabled = !retired && !presentation.unknown && (!owner.paused || presentation.canResume)
     }
 
     fun paused(safe: Boolean) {
@@ -494,6 +513,12 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun render(a: Map<*, *>) {
+        if (!duplex && !owner.dead && a["taskState"] == "unknown") {
+            presentation.uncertain()
+            if (!owner.paused) owner.pause(false)
+            updatePause()
+            notice(presentation.title(activity))
+        }
         if (disabled || owner.dead) return
         if (duplex) {
             showReview(a["approval"] as? Map<*, *>)
@@ -504,7 +529,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             "phone_busy" -> "手机操作进行中"
             "planning_timeout" -> "等待模型超时，请重试"
             "phone_outcome_unknown" -> "操作结果未知，请手动检查"
-            "page_changed", "stale" -> "页面已变化，请重新确认"
+            "expired", "target_required", "target_changed", "page_changed", "stale" -> "页面已变化，请重新确认"
             null, "" -> (a["activity"] as? String)?.take(48)?.ifBlank { null } ?: "待命"
             else -> "操作未完成，请检查当前页面或模型设置"
         }
@@ -1030,6 +1055,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
 
                 override fun afterTextChanged(s: Editable?) {
+                    submissions.edited()
                     send.visibility =
                         if (!voiceMode && !s.isNullOrBlank()) View.VISIBLE else View.GONE
                 }
