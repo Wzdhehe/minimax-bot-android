@@ -1,0 +1,101 @@
+{
+  "schema": "bunny-v20.2-02-ci-signing-fixture-v1",
+  "mode": "synthetic-real-tools",
+  "summary": {
+    "PASS": 17
+  },
+  "checks": [
+    {
+      "id": "positive.exit_zero",
+      "status": "PASS",
+      "detail": "rc=0 stderr="
+    },
+    {
+      "id": "positive.three_artifacts",
+      "status": "PASS",
+      "detail": "files=['BUILD-INFO.json', 'Bunny-arm64-1000000001-bbbbbbbbbbbb.apk', 'SHA256SUMS.txt']"
+    },
+    {
+      "id": "positive.receipt_fields",
+      "status": "PASS",
+      "detail": "BUILD-INFO.json fields match synthetic input and signed APK digest"
+    },
+    {
+      "id": "positive.sha256sums",
+      "status": "PASS",
+      "detail": "SHA256SUMS covers APK and BUILD-INFO"
+    },
+    {
+      "id": "positive.no_secret_in_output",
+      "status": "PASS",
+      "detail": "password and p12 base64 absent from stdout/stderr/receipt/sums"
+    },
+    {
+      "id": "positive.umask_mode",
+      "status": "PASS",
+      "detail": "dir mode=0o700"
+    },
+    {
+      "id": "positive.shm_cleanup",
+      "status": "PASS",
+      "detail": "no release.p12 left in /dev/shm"
+    },
+    {
+      "id": "positive.apksigner_real_verify",
+      "status": "PASS",
+      "detail": "signers=1 schemes={1: True, 2: True, 3: True}"
+    },
+    {
+      "id": "positive.zipalign",
+      "status": "PASS",
+      "detail": "rc=0"
+    },
+    {
+      "id": "negative.wrong_cert",
+      "status": "PASS",
+      "detail": "rc=1 msg=store certificate mismatch"
+    },
+    {
+      "id": "negative.debug_subject",
+      "status": "PASS",
+      "detail": "rc=1 msg=debug certificate forbidden"
+    },
+    {
+      "id": "negative.old_debug_fingerprint",
+      "status": "PASS",
+      "detail": "rc=1 msg=missing or invalid release fingerprint"
+    },
+    {
+      "id": "negative.missing_floor",
+      "status": "PASS",
+      "detail": "rc=1 msg=invalid version counter or floor"
+    },
+    {
+      "id": "negative.equal_floor",
+      "status": "PASS",
+      "detail": "rc=1 msg=version rollback or Android limit"
+    },
+    {
+      "id": "negative.runner_debug",
+      "status": "PASS",
+      "detail": "rc=1 msg=debug logging refused"
+    },
+    {
+      "id": "negative.bad_base64_redacted",
+      "status": "PASS",
+      "detail": "rc=1 msg=invalid signing store encoding"
+    },
+    {
+      "id": "negative.missing_store",
+      "status": "PASS",
+      "detail": "rc=1 msg=missing or oversized signing store"
+    }
+  ],
+  "tools": {
+    "build_tools": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v202-02-ci/sdk/bt/android-16",
+    "android_jar": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v202-02-ci/sdk/platform/android-36/android.jar",
+    "apksigner_sha256": "b47549e373b895ce6ca620d0c7887e674d9615ffa837a86ac601dcfd04adb0f0",
+    "zipalign_sha256": "c5f559e946de5a9e7d58792181db20383b228877812136bc469d97ae00a43b0a",
+    "aapt2_sha256": "1a6a396b9cd071f7040071fdd108718cb98c3c9f4960044f373b288993d19eb7"
+  }
+}

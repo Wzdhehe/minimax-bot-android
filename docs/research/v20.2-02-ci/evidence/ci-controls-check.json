@@ -1,0 +1,297 @@
+{
+  "schema": "bunny-v20.2-02-ci-controls-v1",
+  "repo": "Wzdhehe/minimax-bot-android",
+  "head": "afdcdae6df7b872ad50b36b1ad792d799f83bef6",
+  "collected_at": "2026-12-31T19:02:40Z",
+  "mode": "offline+live",
+  "summary": {
+    "PASS": 34,
+    "INFO": 2,
+    "BLOCKED": 1
+  },
+  "checks": [
+    {
+      "id": "workflow.actions_pinned",
+      "status": "PASS",
+      "category": "static",
+      "detail": "11 uses lines, all 40-hex pinned"
+    },
+    {
+      "id": "workflow.least_permission",
+      "status": "PASS",
+      "category": "static",
+      "detail": "contents:read + actions:read, no write permission token"
+    },
+    {
+      "id": "workflow.no_publish",
+      "status": "PASS",
+      "category": "static",
+      "detail": "no tag/GitHub Release step"
+    },
+    {
+      "id": "workflow.manual_only",
+      "status": "PASS",
+      "category": "static",
+      "detail": "workflow_dispatch only"
+    },
+    {
+      "id": "workflow.concurrency",
+      "status": "PASS",
+      "category": "static",
+      "detail": "serialized concurrency group, no cancellation"
+    },
+    {
+      "id": "workflow.build_if",
+      "status": "PASS",
+      "category": "static",
+      "detail": "build gated on repo id, main, protected ref, first attempt"
+    },
+    {
+      "id": "workflow.sign_job_split",
+      "status": "PASS",
+      "category": "static",
+      "detail": "sign job section located"
+    },
+    {
+      "id": "workflow.secrets_isolated",
+      "status": "PASS",
+      "category": "static",
+      "detail": "secrets.* referenced only in sign job"
+    },
+    {
+      "id": "workflow.environment_gate",
+      "status": "PASS",
+      "category": "static",
+      "detail": "sign job references bunny-production environment"
+    },
+    {
+      "id": "workflow.sign_no_product",
+      "status": "PASS",
+      "category": "static",
+      "detail": "sign job has no product/inputs checkout or build/cache step"
+    },
+    {
+      "id": "workflow.sign_control_main",
+      "status": "PASS",
+      "category": "static",
+      "detail": "sign checks out main control sparsely without persisted credentials"
+    },
+    {
+      "id": "workflow.sign_digest_binding",
+      "status": "PASS",
+      "category": "static",
+      "detail": "recheck current before signing verified digest, debug logging refused"
+    },
+    {
+      "id": "workflow.sign_inputs_redacted",
+      "status": "PASS",
+      "category": "static",
+      "detail": "policy invoked with python3 -I"
+    },
+    {
+      "id": "workflow.artifact_retention",
+      "status": "PASS",
+      "category": "static",
+      "detail": "unsigned 1 day, signed 30 days, fail on missing file, store-only"
+    },
+    {
+      "id": "workflow.artifact_names",
+      "status": "PASS",
+      "category": "static",
+      "detail": "artifact names bind run/attempt or version/commit"
+    },
+    {
+      "id": "workflow.verify_uses_build_digest",
+      "status": "PASS",
+      "category": "static",
+      "detail": "verify consumes build digest; sign consumes verify digest"
+    },
+    {
+      "id": "policy.stdlib_only",
+      "status": "PASS",
+      "category": "static",
+      "detail": "imports=base64,hashlib,json,os,pathlib,re,subprocess,sys,tempfile,xml,zipfile"
+    },
+    {
+      "id": "policy.isolation_primitives",
+      "status": "PASS",
+      "category": "static",
+      "detail": "policy uses private /dev/shm, clean child env, v1+v2+v3, 16KiB zipalign"
+    },
+    {
+      "id": "policy.cert_policy",
+      "status": "PASS",
+      "category": "static",
+      "detail": "old debug fingerprint and Android Debug subject rejected; single signer + v1/v2/v3 required"
+    },
+    {
+      "id": "policy.pins",
+      "status": "PASS",
+      "category": "static",
+      "detail": "Node archive hash, artifact id, allowed blob id and libnode hash pinned"
+    },
+    {
+      "id": "policy.identity_gates",
+      "status": "PASS",
+      "category": "static",
+      "detail": "dispatch/attempt/repo/ref/protected/workflow_ref identity checks present"
+    },
+    {
+      "id": "build_unsigned_guards",
+      "status": "PASS",
+      "category": "static",
+      "detail": "unsigned build rejects key.properties and requires Gradle unsigned switch"
+    },
+    {
+      "id": "init_key_guards",
+      "status": "PASS",
+      "category": "static",
+      "detail": "init-key requires local TTY, new path outside git, RSA-4096, 15000 days"
+    },
+    {
+      "id": "workflow_no_patch_reapply",
+      "status": "PASS",
+      "category": "static",
+      "detail": "workflow does not apply the legacy unsigned patch"
+    },
+    {
+      "id": "synthetic.identity_valid",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "valid identity => versionCode 1000000018"
+    },
+    {
+      "id": "synthetic.identity_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 11/11 malformed identities"
+    },
+    {
+      "id": "synthetic.branch_and_latest_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 5/5 unprotected/drifted/superseded states"
+    },
+    {
+      "id": "synthetic.version_floor",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "1e9+run_number, floor can be 0 or 12262100"
+    },
+    {
+      "id": "synthetic.version_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 8/8 invalid/rolled-back versions including equal floor"
+    },
+    {
+      "id": "synthetic.manifest_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 7/7 manifest mutations"
+    },
+    {
+      "id": "observation.version_name_not_checked",
+      "status": "INFO",
+      "category": "static",
+      "detail": "release.py manifest() accepts arbitrary versionName; workflow does not pin versionName (pubspec currently 1.0.9)"
+    },
+    {
+      "id": "synthetic.credential_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 6/6 bad credential sets"
+    },
+    {
+      "id": "synthetic.signer_scheme_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 5/5 missing-scheme/multi-signer/wrong-fingerprint reports"
+    },
+    {
+      "id": "synthetic.payload_refusals",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "refused 6/6 extra ABI/signature/key/debug/missing/duplicate payload cases"
+    },
+    {
+      "id": "synthetic.init_key_noninteractive_refusal",
+      "status": "PASS",
+      "category": "synthetic",
+      "detail": "init-key refuses non-TTY invocation and creates no directory"
+    },
+    {
+      "id": "live.repository_snapshot",
+      "status": "INFO",
+      "category": "live",
+      "detail": "{\"control_dir_on_main_http\": 404, \"environments\": {\"http\": 200, \"names\": [], \"total_count\": 0}, \"main\": {\"http\": 200, \"protected\": false, \"sha\": \"e32fbd7383cd9bdc268aa7df2ec9150e8bc4e48e\"}, \"missing_for_first_release\": [\"main 未受保护 (protected=false)\", \"仓库无 ruleset (rulesets=[])\", \"release/bunny 分支不存在 (HTTP 404)\", \"环境池为空，bunny-production 未创建\", \"main 上没有 bunny-release.yml，无法手动触发\", \"main 上没有 .github/bunny-release 控制脚本\", \"固定 Node Git blob fdc0fc... 未保留 (HTTP 404)\"], \"node_artifact\": {\"created_at\": \"2026-12-26T12:19:33Z\", \"expired\": false, \"expires_at\": \"2027-01-02T12:19:32Z\", \"http\": 200, \"id\": 17911705972, \"name\": \"node-full-icu-arm64-candidate\", \"size_in_bytes\": 43375866}, \"pinned_node_blob_http\": 404, \"release_bunny\": {\"http\": 404, \"message\": \"Branch not found\", \"protected\": null, \"sha\": null}, \"repo\": {\"default_branch\": \"main\", \"http\": 200, \"private\": false, \"pushed_at\": \"2026-12-31T18:29:34Z\", \"visibility\": \"public\"}, \"rules_main\": {\"count\": 0, \"http\": 200, \"types\": []}, \"rulesets\": {\"count\": 0, \"http\": 200, \"names\": []}, \"workflow_on_main_http\": 404, \"workflows\": {\"count\": 11, \"has_bunny_release\": false, \"http\": 200}}"
+    },
+    {
+      "id": "live.first_release_blockers",
+      "status": "BLOCKED",
+      "category": "live",
+      "detail": "main 未受保护 (protected=false); 仓库无 ruleset (rulesets=[]); release/bunny 分支不存在 (HTTP 404); 环境池为空，bunny-production 未创建; main 上没有 bunny-release.yml，无法手动触发; main 上没有 .github/bunny-release 控制脚本; 固定 Node Git blob fdc0fc... 未保留 (HTTP 404)"
+    }
+  ],
+  "live": {
+    "repo": {
+      "http": 200,
+      "private": false,
+      "visibility": "public",
+      "default_branch": "main",
+      "pushed_at": "2026-12-31T18:29:34Z"
+    },
+    "main": {
+      "http": 200,
+      "protected": false,
+      "sha": "e32fbd7383cd9bdc268aa7df2ec9150e8bc4e48e"
+    },
+    "release_bunny": {
+      "http": 404,
+      "protected": null,
+      "sha": null,
+      "message": "Branch not found"
+    },
+    "rulesets": {
+      "http": 200,
+      "count": 0,
+      "names": []
+    },
+    "rules_main": {
+      "http": 200,
+      "count": 0,
+      "types": []
+    },
+    "environments": {
+      "http": 200,
+      "total_count": 0,
+      "names": []
+    },
+    "workflow_on_main_http": 404,
+    "control_dir_on_main_http": 404,
+    "workflows": {
+      "http": 200,
+      "has_bunny_release": false,
+      "count": 11
+    },
+    "pinned_node_blob_http": 404,
+    "node_artifact": {
+      "http": 200,
+      "id": 17911705972,
+      "name": "node-full-icu-arm64-candidate",
+      "size_in_bytes": 43375866,
+      "expired": false,
+      "created_at": "2026-12-26T12:19:33Z",
+      "expires_at": "2027-01-02T12:19:32Z"
+    },
+    "missing_for_first_release": [
+      "main 未受保护 (protected=false)",
+      "仓库无 ruleset (rulesets=[])",
+      "release/bunny 分支不存在 (HTTP 404)",
+      "环境池为空，bunny-production 未创建",
+      "main 上没有 bunny-release.yml，无法手动触发",
+      "main 上没有 .github/bunny-release 控制脚本",
+      "固定 Node Git blob fdc0fc... 未保留 (HTTP 404)"
+    ]
+  }
+}
