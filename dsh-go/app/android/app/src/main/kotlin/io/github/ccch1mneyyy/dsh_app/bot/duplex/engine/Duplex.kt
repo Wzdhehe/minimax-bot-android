@@ -56,4 +56,22 @@ internal interface Media : AutoCloseable {
 }
 
 /** Revalidate the same protected view after serialization, immediately before enqueue. */
-internal class Frame(val jpeg: ByteArray, val width: Int, val height: Int, val current: () -> Boolean)
+internal class Frame private constructor(
+    val jpeg: ByteArray, val width: Int, val height: Int,
+    val current: () -> Boolean, private val stamp: (() -> Boolean)?,
+    private val consumed: java.util.concurrent.atomic.AtomicBoolean,
+) {
+    constructor(jpeg: ByteArray, width: Int, height: Int, current: () -> Boolean) :
+        this(jpeg, width, height, current, null, java.util.concurrent.atomic.AtomicBoolean())
+
+    // The capture adapter owns the immutable page identity. Never rebuild it from
+    // the current package. The commit predicate must only read volatile state.
+    fun scoped(check: () -> Boolean): Frame {
+        require(stamp == null)
+        return Frame(jpeg, width, height, current, check, consumed)
+    }
+    // Legacy/test providers lack a cheap generation stamp. Recheck their
+    // original proof after media validation, still outside the engine lock.
+    fun validate(media: Media): Boolean = current() && media.valid() && (stamp != null || current())
+    fun claim(): Boolean = consumed.compareAndSet(false, true) && stamp?.invoke() != false
+}

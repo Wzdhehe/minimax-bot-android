@@ -46,10 +46,6 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
           abort?.removeEventListener('abort',cancel);
           const i=queue.findIndex(item=>item.id===id);
           if(i>=0)queue.splice(i,1);
-          if(result?.screen?.protected===true||result?.screen?.blocked===true){
-            close();
-            return reject(Error('revoked'));
-          }
           if(!result||result.failed||method==='send'&&result.value!==true)return reject(Error('unavailable'));
           if(['open','observe','approve','grant','gesture','handoff'].includes(method)){
             screen=result.screen;
@@ -156,6 +152,12 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
     if(!w||b.key!==w.key)throw Error('expired');
     const {agent}=w;
     if(b.op==='close'||b.op==='revoked'){close();return {closed:true};}
+    // A restricted native receipt is terminal even if the individual RPC has
+    // already expired. The attempt key above still has to match.
+    if(b.op==='answer'&&(b.screen?.protected===true||b.screen?.blocked===true)){
+      close();
+      return {closed:true};
+    }
     if(agent.status().phase==='closed'){close();return {closed:true};}
     if(b.op==='poll')return w.poll();
     if(b.op==='answer'){

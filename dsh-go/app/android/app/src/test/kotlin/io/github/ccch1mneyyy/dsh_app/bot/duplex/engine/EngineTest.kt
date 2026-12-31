@@ -33,6 +33,7 @@ internal class FakeMedia : Media {
     var current = true
     var active = true
     var onVerify: () -> Unit = {}
+    var stamp: (() -> Boolean)? = null
     var beforeFrame: () -> Unit = {}
     val played = CopyOnWriteArrayList<Pair<Int,Float>>()
     override fun start(unit: (ShortArray) -> Unit, stop: (String) -> Unit) {
@@ -43,7 +44,8 @@ internal class FakeMedia : Media {
     override fun valid() = active
     override fun capture(profile: Profile): Frame {
         beforeFrame()
-        return Frame(image.clone(), width, 640) { onVerify(); current }
+        val frame = Frame(image.clone(), width, 640) { onVerify(); current }
+        return stamp?.let { frame.scoped(it) } ?: frame
     }
     override fun play(samples: FloatArray, rate: Int) { played.add(rate to samples.first()) }
     override fun mute(value: Boolean) { if (value) played.clear() }
@@ -111,6 +113,69 @@ private fun waitFor(condition: () -> Boolean) {
 }
 
 class EngineTest {
+    @Test fun duplicateReadyTypedFailureAndTimerRelease() {
+        val codes = listOf("invalid_api_key", "insufficient_balance", "model_access_denied")
+        repeat(4) {
+            for (code in codes) Fixture().use { f ->
+                val timer = OmniEngine::class.java.getDeclaredField("timer").apply { isAccessible = true }
+                    .get(f.engine) as java.util.concurrent.ScheduledThreadPoolExecutor
+                assertEquals(1, timer.queue.size)
+                repeat(8) { f.peer.event("""{"type":"session.created"}""") }
+                f.peer.event("""{"type":"error","error":{"code":"$code"}}""")
+                waitFor { f.engine.stats().phase == Phase.CLOSED }
+                assertEquals(code, f.engine.stats().terminal)
+                assertEquals(1, f.media.starts)
+                assertEquals(1, f.media.releases)
+                assertTrue(timer.isShutdown)
+                assertTrue(timer.queue.isEmpty())
+            }
+        }
+    }
+
+    @Test fun forcedSwitchBetweenProofAndEnqueue() {
+        val reasons = listOf("switch", "return", "sameApp", "lock", "block", "revoke")
+        repeat(6) {
+            for (reason in reasons) Fixture().use { f ->
+                val policy = io.github.ccch1mneyyy.dsh_app.bot.SkydivePolicy {}
+                policy.switch("a", 1, true)
+                val original = policy.current
+                val entered = CountDownLatch(1)
+                val release = CountDownLatch(1)
+                var unlocked = true
+                var granted = true
+                f.media.stamp = { policy.current === original && unlocked && granted }
+                f.media.onVerify = { entered.countDown(); check(release.await(2, TimeUnit.SECONDS)) }
+                f.media.feed(ShortArray(16000))
+                assertTrue(entered.await(2, TimeUnit.SECONDS))
+                when (reason) {
+                    "switch" -> policy.switch("b", 2, true)
+                    "return" -> { policy.switch("b", 2, true); policy.switch("a", 1, true) }
+                    "sameApp" -> policy.switch("a", 2, true)
+                    "lock" -> unlocked = false
+                    "block" -> policy.switch("a", 1, false)
+                    "revoke" -> granted = false
+                }
+                release.countDown()
+                waitFor { f.engine.stats().phase == Phase.CLOSED }
+                assertEquals(reason, "scope_lost", f.engine.stats().terminal)
+                assertEquals(0L, f.engine.stats().units)
+                repeat(4) { f.engine.close(); f.media.feed(ShortArray(16000)) }
+                assertEquals(1, f.media.releases)
+                assertEquals(0L, f.engine.stats().queuedBytes)
+            }
+        }
+    }
+
+    @Test fun aFrameHasOnlyOneCommit() {
+        repeat(1000) {
+            val raw = Frame(byteArrayOf(1),1,1) { true }
+            val scoped = raw.scoped { true }
+            assertTrue(scoped.claim())
+            assertFalse(raw.claim())
+            assertFalse(scoped.claim())
+        }
+    }
+
     @Test fun realMaskedFramesAndIndependentCompression() {
         val sizes = listOf(false,true).map { compressed ->
             Fixture(deflate = compressed).use { f ->

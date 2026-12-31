@@ -527,3 +527,23 @@ test('a retired destination id cannot return even when its package is permitted'
   assert.equal(agent.status().unknown.destination,'test.fixture');
   assert.equal(await observe(),undefined);
 });
+
+test('native revocation drains pending calls, retired keys cannot close the new session', async t=>{
+  const bridge=duplexBridge({identity:()=>({owner:'fixture',epoch:'one'}),signal:new AbortController().signal});
+  t.after(()=>bridge.close());
+  for(const flag of ['protected','blocked']){
+    for(const op of ['event','answer','revoked']){
+      const scope=await bridge.call({op:'start'});
+      await bridge.call({...scope,op:'poll'});
+      const waiting=bridge.call({...scope,op:'poll'});
+      const notice={...scope,op,id:'expired',screen:{[flag]:true}};
+      assert.deepEqual(await bridge.call(notice),{closed:true});
+      assert.equal((await waiting).closed,true);
+      assert.equal(bridge.busy(),false);
+      const next=await bridge.call({op:'start'});
+      await assert.rejects(bridge.call(notice),/expired/);
+      assert.equal(bridge.busy(),true);
+      await bridge.call({...next,op:'close'});
+    }
+  }
+});

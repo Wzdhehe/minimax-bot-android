@@ -55,6 +55,14 @@ internal class NativeMedia(private val context: Context, private val grant: Wind
     @SuppressLint("MissingPermission")
     override fun start(unit: (ShortArray) -> Unit, stop: (String) -> Unit) {
         check(valid())
+        val record = allocate(stop)
+        check(valid())
+        read(record, unit, stop)
+    }
+
+    @SuppressLint("MissingPermission")
+    @Synchronized private fun allocate(stop: (String) -> Unit): AudioRecord {
+        check(!closed && end == null)
         end = stop
         context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
         check(manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
@@ -71,7 +79,10 @@ internal class NativeMedia(private val context: Context, private val grant: Wind
         }
         if (AcousticEchoCanceler.isAvailable()) enable { AcousticEchoCanceler.create(record.audioSessionId) }
         if (NoiseSuppressor.isAvailable()) enable { NoiseSuppressor.create(record.audioSessionId) }
-        check(valid())
+        return record
+    }
+
+    private fun read(record: AudioRecord, unit: (ShortArray) -> Unit, stop: (String) -> Unit) {
         worker.execute {
             try {
                 var seen = -1L
@@ -115,7 +126,7 @@ internal class NativeMedia(private val context: Context, private val grant: Wind
     override fun mute(value: Boolean) = playback.mute(value)
     override fun report(stats: Stats) = playback.report(stats.copy(recording = enabled && mic != null && !closed))
 
-    override fun close() {
+    @Synchronized override fun close() {
         if (closed) return
         closed = true
         end = null

@@ -89,6 +89,11 @@ internal class DuplexPlugin(private val context: Context, bus: BinaryMessenger) 
                 "enable",
                 "general",
                 "delete" -> {
+                    val supported = android.os.Build.VERSION.SDK_INT >= 34
+                    if (!supported && op in setOf("enable", "save")) {
+                        result.error("android_14_required", "Android 14+", null)
+                        return@setMethodCallHandler
+                    }
                     val ticket = epoch
                     val opening = op == "openIfSelected"
                     val writing = op != "read" && !opening
@@ -125,8 +130,25 @@ internal class DuplexPlugin(private val context: Context, bus: BinaryMessenger) 
                                 failed()
                             } else if (opening) {
                                 try {
-                                    if (profile.view.enabled)
+                                    if (profile.view.enabled) {
+                                        val service = BunnyPhoneHost.service
+                                        val reason = when {
+                                            !supported -> "全双工需要 Android 14 及以上" to "Duplex requires Android 14 or later"
+                                            service == null || !BunnyPhoneHost.canOpen(service) ->
+                                                "请开启无障碍服务" to "Enable accessibility"
+                                            !service.canCaptureWindow() ->
+                                                "无障碍服务不支持安全窗口截图" to "Secure window capture unavailable"
+                                            else -> null
+                                        }
+                                        if (reason != null) {
+                                            val zh = context.resources.configuration.locales[0].language == "zh"
+                                            android.widget.Toast.makeText(context, if (zh) reason.first else reason.second,
+                                                android.widget.Toast.LENGTH_LONG).show()
+                                            failed()
+                                            return@post
+                                        }
                                         SkydiveBridge.openWindow(null, profile)
+                                    }
                                     result.success(mapOf("opened" to profile.view.enabled))
                                 } catch (_: Exception) {
                                     if (SkydiveBridge.duplex) SkydiveBridge.shutdown()
@@ -134,7 +156,7 @@ internal class DuplexPlugin(private val context: Context, bus: BinaryMessenger) 
                                 }
                             } else {
                                 if (writing) SkydiveBridge.updated(profile)
-                                result.success(profile.view.map())
+                                result.success(profile.view.map() + ("supportsOmni" to supported))
                             }
                         }
                     }
