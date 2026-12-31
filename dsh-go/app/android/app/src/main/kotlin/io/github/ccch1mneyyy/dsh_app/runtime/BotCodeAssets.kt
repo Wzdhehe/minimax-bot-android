@@ -5,11 +5,25 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Process
+import io.github.ccch1mneyyy.dsh_app.BuildConfig
 import io.github.ccch1mneyyy.dsh_app.isolation.RuntimeDatabaseLayout
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import org.json.JSONObject
+
+/** Provided only by compiled constants, never by an Intent, asset or IPC. */
+internal class BunnyVariant(
+    val applicationId: String,
+    val buildType: String,
+    val flavor: String,
+    val manifestHash: String,
+) {
+    companion object {
+        fun compiled() = BunnyVariant(BuildConfig.APPLICATION_ID, BuildConfig.BUILD_TYPE,
+            BuildConfig.FLAVOR, BuildConfig.BUNNY_RELEASE_SHA256)
+    }
+}
 
 /** Reads only admitted immutable code assets from this signed APK. Never a
  * Bundle-supplied filename, user-data path or provider credential. */
@@ -18,6 +32,7 @@ internal class BotCodeAssets(
     debuggable: Boolean,
     supportedAbis: List<String>,
     processArch: String?,
+    variant: BunnyVariant? = null,
     private val open: (String) -> InputStream,
 ) {
     constructor(context: Context) : this(
@@ -25,6 +40,7 @@ internal class BotCodeAssets(
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
         Build.SUPPORTED_ABIS.toList(),
         if (Process.is64Bit()) System.getProperty("os.arch") else null,
+        BunnyVariant.compiled(),
         { path -> context.assets.open(path) },
     )
 
@@ -44,13 +60,23 @@ internal class BotCodeAssets(
             }
             result.toByteArray()
         }
-        manifest = JSONObject(String(bytes, Charsets.UTF_8))
         val preview = packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview"
+        if (variant != null && variant.applicationId != packageName) throw IOException("bot_assets_invalid")
+        if (preview) {
+            if (debuggable) {
+                if (variant != null && (variant.buildType != "debug" || variant.manifestHash.isNotEmpty()))
+                    throw IOException("bot_assets_invalid")
+            } else {
+                if (variant == null || variant.buildType != "release" || variant.flavor != "arm64" ||
+                    variant.manifestHash != sha256(bytes)) throw IOException("bot_assets_invalid")
+            }
+        }
+        manifest = JSONObject(String(bytes, Charsets.UTF_8))
         pinCommit = if (preview) "787f87af8420e55fb7f3c51e254db696e6eb3ab2" else "97818b2890b4acae1c6bd1200a226ff506680628"
         if (manifest.getString("pinCommit") != pinCommit) throw IOException("bot_assets_invalid")
         layout = RuntimeDatabaseLayout.fromManifest(manifest.opt("databaseLayout"))
         abi = manifest.getString("abi")
-        if (preview && (!debuggable || layout != RuntimeDatabaseLayout.BUNNY || manifest.optInt("schemaVersion") != 1))
+        if (preview && (layout != RuntimeDatabaseLayout.BUNNY || manifest.opt("schemaVersion") != 1))
             throw IOException("bot_assets_invalid")
         // A device may advertise translated ABIs. Preview loads directly from
         // this process's signed APK and must match the running 64-bit VM.
@@ -60,6 +86,7 @@ internal class BotCodeAssets(
             else -> throw IOException("bot_architecture_unavailable")
         }
         if (abi !in supportedAbis || (preview && !processMatches)) throw IOException("bot_architecture_unavailable")
+        if (preview && !debuggable && abi != "arm64-v8a") throw IOException("bot_architecture_unavailable")
         val files = manifest.getJSONObject("files")
         if (files.keys().asSequence().toSet() != names.keys) throw IOException("bot_assets_invalid")
     }
@@ -81,11 +108,13 @@ internal class BotCodeAssets(
             }
             if (stream.read() != -1) throw IOException("bot_assets_invalid")
         }
-        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
-        if (actual != expected) throw IOException("bot_assets_invalid")
+        if (sha256(bytes) != expected) throw IOException("bot_assets_invalid")
         return bytes
     }
     companion object {
+        private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+
         private val names = mapOf("bootstrap" to "bootstrap.cjs", "runtime" to "runtime.mjs", "filesystem" to "filesystem.mjs",
             "resources" to "resources.json", "sqlite-wrapper" to "sqlite-wrapper.cjs")
     }
