@@ -1554,3 +1554,7 @@ fix/v15-permissions 从 f411d72 开发，核心 3f83af2，接线 dfe1029，兼�
 ## V19 CodexC · Skydive 全双工配置与控制窗
 
 feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/全双工切换、账号隔离加密配置及 Omni 控制窗，保留 V18 通用输入。Flutter 23 项、宿主 JVM 74 项通过。待 A 注册 DuplexRuntime.create 和 B 接入原授权执行链，未连接付费服务或测试设备。详见 [V19 C 验收与接线](qa/v19-duplex-ui.md)。
+
+## V20-C · Skydive 设置与悬浮窗 · feat/v20-skydive-ui
+
+基于 fix/v19-combined 的 daf249f7，产品提交 08d96db5。Flutter 移除预选和允许列表，普通与全双工共用禁止列表及指针设置。SkyWindow.foreground(epoch, SkyAccess) 只呈现原生策略结果，动作暂停以执行器安全点为准。合入前需 A 替换原生开窗和切换时的固定目标检查，B 处理 Agent 与 DuplexLink 归属刷新。独立分支仍保留 V19 原生限制。见 [C 组测试及接线](qa/v20-skydive-ui.md)。
