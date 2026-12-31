@@ -104,8 +104,7 @@ internal object SkydiveBridge {
         val owner =
             s
                 ?: run {
-                    val target =
-                        requireNotNull(BunnyPhoneHost.target(service))
+                    require(BunnyPhoneHost.canOpen(service))
                     require(
                         service
                             .getSystemService(UserManager::class.java)!!
@@ -121,9 +120,10 @@ internal object SkydiveBridge {
                             used.size < 4096 &&
                             used.add(key)
                     )
-                    Session(service, key, target, profile).also {
+                    Session(service, key, profile).also {
                         current = it
                         it.mount()
+                        service.refreshForeground()
                     }
                 }
         owner.window.expand(true)
@@ -233,8 +233,10 @@ internal object SkydiveBridge {
         current?.let { if (it.target == pkg) it.page++ }
     }
 
-    fun foreground(pkg: String?) {
-        current?.foreground(pkg)
+    fun page() = current?.takeUnless { it.dead }?.access?.current
+
+    fun foreground(pkg: String?, windowId: Int) {
+        current?.foreground(pkg, windowId)
     }
 
     // A late grant from a different run must not arm a replacement plan.
@@ -259,6 +261,14 @@ internal object SkydiveBridge {
 
     fun allowed(app: String) = current?.let { it.target == app && it.ready() && it.valid() } ?: true
 
+    // DuplexLink already holds this fence until GestureResultCallback. Do
+    // not attempt a second begin() for global back inside that same action.
+    fun executing(page: SkydivePolicy.Page): Boolean {
+        val s = current ?: return false
+        return s.profile != null && s.access.current === page && s.fence.executing() &&
+            s.ready() && s.valid()
+    }
+
     fun execute(app: String, action: () -> Boolean): Boolean {
         val s = current ?: return action()
         ensurePhone(s.target == app && s.ready() && s.valid() && s.fence.begin(), "phone_stopped")
@@ -271,14 +281,21 @@ internal object SkydiveBridge {
         }
     }
 
-    internal class Session(val service: BunnyPhoneService, val id: String, val target: String, @Volatile var profile: DuplexProfile?) {
+    internal class Session(val service: BunnyPhoneService, val id: String, @Volatile var profile: DuplexProfile?) {
         val fence = SkyFence(id)
-        val targetId = UUID.randomUUID().toString()
+        val access = SkydivePolicy {
+            approved = null
+            offered = null
+            fence.invalidatePage()
+            BunnyPhoneHost.haltBatch()
+        }
+        val target get() = access.current?.app.orEmpty()
+        val targetId get() = access.current?.id.orEmpty()
         @Volatile var page = 0L
         var offered: Map<*, *>? = null
         var approved: String? = null
         private fun pageId() = "$page:${service.rootInActiveWindow?.windowId}"
-        fun matches(a: Map<*, *>) = !dead && !left && a["sessionId"] == id &&
+        fun matches(a: Map<*, *>) = !dead && a["sessionId"] == id &&
             a["runId"] == fence.run && (a["revision"] as? Number)?.toLong() == fence.revision
         fun samePage(a: Map<*, *>) = a["targetId"] == targetId && a["app"] == target &&
             a["pageId"] == pageId() && service.safeForResume(target)
@@ -296,8 +313,7 @@ internal object SkydiveBridge {
         }
         @Volatile var dead = false
         @Volatile var paused = false
-        @Volatile private var active = false
-        @Volatile private var left = false
+        private val active get() = access.current != null
         lateinit var window: SkyWindow
         private val screen =
             object : BroadcastReceiver() {
@@ -310,7 +326,7 @@ internal object SkydiveBridge {
             }
 
         fun streamAllowed() = runCatching {
-            active && !left && !dead && window.available &&
+            active && !dead && window.available &&
                 profile?.current(service) == true && valid() && service.safeForResume(target)
         }.getOrDefault(false)
 
@@ -331,17 +347,23 @@ internal object SkydiveBridge {
                 fence.revision >= 0 &&
                 (forGrant || !fence.pending())
 
-        fun foreground(pkg: String?) {
-            if (dead || left) return
-            if (pkg == target && BunnyPhoneHost.inScope(service, target)) {
-                active = true
+        fun foreground(pkg: String?, windowId: Int) {
+            if (dead || (pkg == service.packageName && window.editing &&
+                BunnyPhoneHost.inScope(service, target))) return
+            val eligible = pkg != null && BunnyPhoneHost.skyEligible(service, pkg)
+            val previous = access.current
+            if (!access.switch(pkg, windowId, eligible)) return
+            page++
+            if (previous != null) window.invalidatePage()
+            // Optional invalidation hint only. Consumers must request a fresh
+            // proof; neither this notification nor the target id is authority.
+            channel?.invokeMethod("foregroundChanged", mapOf("sessionId" to id,
+                "runId" to fence.run, "revision" to fence.revision,
+                "targetId" to access.current?.id, "ready" to active))
+            if (active) {
                 window.targetReady()
-            } else if (active && !(pkg == service.packageName && window.editing)) {
-                active = false
-                left = true
-                pause()
-                BunnyPhoneHost.clearTarget(service)
-                window.leftTarget()
+            } else {
+                window.notice("当前页面不可操作，请手动切换到普通应用")
             }
         }
 
@@ -356,7 +378,7 @@ internal object SkydiveBridge {
             )
 
         fun emit(type: String, stamp: SkyStamp = stamp(), value: Any? = null) {
-            if ((dead || left) && type !in setOf("close", "voiceCancelled", "pause")) return
+            if (dead && type !in setOf("close", "voiceCancelled", "pause")) return
             if (profile != null) {
                 if (::window.isInitialized) window.engineEvent(type, value as? String)
                 return
@@ -374,7 +396,7 @@ internal object SkydiveBridge {
                     type in setOf("recordingStarted", "recognizing", "transcript")
             )
                 data["pressId"] = stamp.press
-            if (type == "pressStarted") data["targetId"] = targetId
+            if (type == "pressStarted" || type == "submit") data["targetId"] = targetId
             if (type == "submit") data["commandId"] = UUID.randomUUID().toString()
             if (value != null)
                 data[
@@ -431,19 +453,25 @@ internal object SkydiveBridge {
             emit("resume")
         }
 
-        fun valid() =
-            !dead &&
-                !left &&
-                BunnyPhoneHost.target(service) == target &&
-                service.rootInActiveWindow?.packageName?.toString() == target &&
-                !service.getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked
+        fun valid(): Boolean {
+            val bound = access.current ?: return false
+            if (dead || service !== BunnyPhoneHost.service ||
+                !BunnyPhoneHost.inScope(service, bound.app) ||
+                service.getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked) return false
+            val root = service.rootInActiveWindow ?: return false
+            return access.accepts(bound, root.packageName?.toString(), root.windowId)
+        }
 
         fun render(a: Map<*, *>): Boolean {
             val run = a["runId"] as? String ?: ""
             val revision = (a["revision"] as? Number)?.toLong() ?: return false
             if (profile != null && (a["sessionId"]!=id || !window.duplexRunning || !streamAllowed())) return false
-            if (dead || left || !fence.render(id, run, revision)) return false
             val offer = a["approval"] as? Map<*, *>
+            // A delayed model render must not resurrect the previous prompt or
+            // advance the fence. Acknowledge the stale render without applying it.
+            if (profile == null && offer?.get("op") == "phone_flow" &&
+                (access.current == null || offer["targetId"] != targetId)) return true
+            if (dead || !fence.render(id, run, revision)) return false
             if (offered != offer) approved = null
             offered = offer
             window.render(a)
@@ -474,6 +502,7 @@ internal object SkydiveBridge {
         }
 
         fun close() {
+            access.close()
             runCatching { service.unregisterReceiver(screen) }
             if (::window.isInitialized) window.close()
             emit("close")

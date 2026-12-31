@@ -147,8 +147,7 @@ internal class DuplexPanel(
                 DuplexRuntime.create?.invoke(
                     DuplexRequest(
                         owner.id,
-                        owner.target,
-                        owner.targetId,
+                        owner.access,
                         {
                             check(current())
                             profile.credential(context).also { check(current()) }
@@ -200,6 +199,12 @@ internal class DuplexPanel(
             "deny" -> if (value != null) controls?.answer(value, type == "approve")
             "close" -> close()
         }
+    }
+
+    fun invalidatePage() {
+        // Invalidate pending review, approved batch, gesture and confirmation
+        // through the existing port. Do not unpause a manually paused session.
+        controls?.pause(true)
     }
 
     fun targetReady() {

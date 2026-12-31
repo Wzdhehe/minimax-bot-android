@@ -9,8 +9,7 @@ internal object DuplexRuntime {
 /** All event callbacks on main. The scope gate never substitutes for a PhoneGate grant. */
 internal class DuplexRequest(
     val sessionId: String,
-    val target: String,
-    val targetId: String,
+    private val access: SkydivePolicy,
     val credential: () -> String,
     val stillCurrent: () -> Boolean,
     val audioTicket: () -> Long?,
@@ -18,4 +17,8 @@ internal class DuplexRequest(
     val phase: (DuplexPhase) -> Unit,
     val spoken: (type: String, turn: Long, index: Long, text: String) -> Unit,
     val review: (Map<*, *>) -> Boolean,
-)
+) {
+    // DuplexLink builds/checks its screen envelope synchronously on main.
+    val target get() = requireNotNull(access.current).app
+    val targetId get() = requireNotNull(access.current).id
+}

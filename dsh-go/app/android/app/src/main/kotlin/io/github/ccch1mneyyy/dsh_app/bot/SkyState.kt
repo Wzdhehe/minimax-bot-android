@@ -203,6 +203,16 @@ internal class SkyFence(private val session: String) {
         awaitingGrant = null
         return true
     }
+    // Keep manual pause and any in-flight action. A handoff awaiting a
+    // grant for the previous page cannot reserve the executor forever.
+    @Synchronized fun invalidatePage() {
+        if (next != null) retired.remove(run)
+        commands.entries.forEach { it.setValue(it.value.first to "stale") }
+        next = null
+        awaitingGrant = null
+    }
+
+    @Synchronized fun executing() = busy && !paused && awaitingGrant == null
     @Synchronized fun pending() = awaitingGrant != null
 
     @Synchronized
