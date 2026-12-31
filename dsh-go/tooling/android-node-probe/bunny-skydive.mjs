@@ -253,7 +253,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       const info=catalog(owner);
       if(b.op==='catalog')return info;
       if(!s)s={epoch,id:randomUUID(),history:'skydive-'+randomUUID(),runId:'',seq:1,revision:1,order:0,
-        captionSeq:0,phase:'ready',caption:null,model:pickModel(available,info.selection),turns:[],
+        captionSeq:0,phase:'ready',caption:null,issue:info.issue,model:pickModel(available,info.selection),turns:[],
         activity:null,receipt:{completed:[]},metrics:{}};
       return {...info,...snap(s)};
     }

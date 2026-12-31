@@ -106,7 +106,7 @@ internal class SkyInput(
         get() = state == State.RECORDING
 
     fun toggle() {
-        if (!held) voiceMode = !voiceMode
+        if (state == State.IDLE) voiceMode = !voiceMode
     }
 
     fun begin(id: SkyStamp, allowed: Boolean): Boolean {

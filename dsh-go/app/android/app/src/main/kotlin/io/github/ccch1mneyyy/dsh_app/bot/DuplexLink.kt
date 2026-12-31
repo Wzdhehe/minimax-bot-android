@@ -92,7 +92,7 @@ private class OmniPort(
     private var sequence = 0L
     private var caption = ""
     private var gesture: Fields? = null
-    private var confirmId: String? = null
+    private var confirmation: Pair<String, Fields>? = null
 
     private fun scope() = mapOf("sessionId" to session,"runId" to run)
     private fun screen(): Map<String,Any> {
@@ -155,7 +155,24 @@ private class OmniPort(
         session = a["sessionId"] as String
         run = a["runId"] as String
         val system = ((a["init"] as Fields)["payload"] as Fields)["system"] as Fields
-        val setup = Setup(JSONArray(system["segments"] as List<*>),JSONArray(system["tools"] as List<*>),audio)
+        // This lease covers one app window, never a browser lease or app switch.
+        val tools = JSONArray()
+        for (entry in system["tools"] as List<*>) {
+            val tool = JSONObject(entry as Fields)
+            val fn = tool.getJSONObject("function")
+            when (fn.getString("name")) {
+                "browser" -> continue
+                "mobile_batch" -> {
+                    fn.put("description",fn.getString("description").replace(", switch_app target is package",""))
+                    val ops = fn.getJSONObject("parameters").getJSONObject("properties")
+                        .getJSONObject("steps").getJSONObject("items").getJSONObject("properties").getJSONObject("op")
+                    val values = ops.getJSONArray("enum")
+                    ops.put("enum",JSONArray((0 until values.length()).map { values.getString(it) }.filter { it != "switch_app" }))
+                }
+            }
+            tools.put(tool)
+        }
+        val setup = Setup(JSONArray(system["segments"] as List<*>),tools,audio)
         val token = ++generation
         opening = r
         reader.execute {
@@ -225,11 +242,19 @@ private class OmniPort(
         pending = null
         approved = null
         gesture = null
-        confirmId = null
+        confirmation = null
         if (!dead) review()
     }
 
     override fun answer(command: String, allow: Boolean) {
+        val local = confirmation
+        if (local != null && command == "confirm-"+local.first) {
+            confirmation = null
+            review()
+            if (allow && !owner.paused && runCatching { same(local.second) }.getOrDefault(false))
+                notify("confirm",envelope()+("observation" to local.first))
+            return
+        }
         val pair = pending ?: return
         val (a,r) = pair
         if (command != a["commandId"]) return
@@ -263,6 +288,18 @@ private class OmniPort(
                     "input.tool_result" -> socket.result(msg["tool_call_id"] as String,content)
                     "input.standalone_event" -> socket.external(msg["event_id"] as String,content)
                     else -> false
+                }
+                if (sent && !owner.paused && pending == null) {
+                    val obj = runCatching { JSONObject(content) }.getOrNull()
+                    val observed = obj?.optJSONObject("observed") ?: obj
+                    if (observed != null && observed.optBoolean("ok") && observed.optBoolean("confirmation")) {
+                        val key = observed.optString("observation")
+                        val frame = screen()
+                        if (key.isNotBlank() && frame.all { (k,v) -> k == "foreground" || observed.optString(k)==v.toString() }) {
+                            confirmation = key to frame
+                            review("confirm-"+key,"请核对当前页面和上一步结果，确认后继续未完成的操作。")
+                        }
+                    }
                 }
                 answer(r,sent)
             }
@@ -322,9 +359,19 @@ private class OmniPort(
                 gesture = null
                 check(saved["id"]==a["id"] && (saved["command"] as Fields)["params"]==a["params"] &&
                     !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline)
-                owner.service.duplexGesture(req.target,a["params"] as Fields, {
+                check(owner.fence.begin())
+                try {
+                    owner.service.duplexGesture(req.target,a["params"] as Fields, {
                     !dead && !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline
-                }) { result -> r.success(scope()+mapOf("value" to result)) }
+                    }) { result ->
+                        owner.fence.end()
+                        if (dead || owner.paused || !req.stillCurrent()) reject(r)
+                        else try { answer(r,result) } catch (_: Exception) { reject(r) }
+                    }
+                } catch (error: Exception) {
+                    owner.fence.end()
+                    throw error
+                }
             }
             "revoke" -> { BunnyPhoneHost.haltBatch(); answer(r,true) }
             else -> reject(r)

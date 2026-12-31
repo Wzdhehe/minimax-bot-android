@@ -318,6 +318,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     private fun switch() {
+        if (input?.active != null) { notice("请等待语音识别完成"); return }
         if (holding() || dragging) return
         focus(false)
         options.visibility = View.GONE
@@ -523,7 +524,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
 
     fun select(option: Map<*, *>) {
         require(!disabled && !owner.dead)
-        val selected = selections.first { it == option }
+        val selected = selections.firstOrNull { it == option } ?: return
         require(!holding())
         owner.emit("select", value = selected - "label")
         options.visibility = View.GONE
@@ -554,6 +555,11 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 "voiceError" -> (a["code"] as? String).orEmpty()
                 else -> ""
             }
+        if (type == "transcript" && value.length > 4096 && !engine.held) {
+            engine.abort()
+            notice("语音转写超过 4096 字，未发送，请分段重录")
+            return
+        }
         if (type == "transcript" && value.isBlank() && !engine.held) {
             engine.abort()
             notice("请重录")

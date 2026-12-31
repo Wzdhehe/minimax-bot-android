@@ -49,6 +49,7 @@ internal class OmniEngine(
     private val encoder = Executors.newSingleThreadExecutor()
     private var encoding = false
     private val audio = AudioUnits()
+    private var encodedEpoch = 0L
     private val seen = HashSet<String>()
     private val pending = HashSet<String>()
     private var size: Pair<Int, Int>? = null
@@ -243,6 +244,7 @@ internal class OmniEngine(
             val captured = inputEpoch
             encoder.execute {
                 try {
+                    if (captured != encodedEpoch) { audio.clear(); encodedEpoch = captured }
                     val encoded = audio.encode(samples)
                     val frame = media.capture(profile) ?: return@execute stop("capture_denied")
                     try { append(frame, encoded, begin, captured) } finally { frame.jpeg.fill(0) }

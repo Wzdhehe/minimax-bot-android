@@ -234,8 +234,12 @@ class SkyParallelTest {
             assertFalse(microphone)
             assertEquals(1, uploads)
             val release = time
+            input.toggle()
+            assertTrue(input.voiceMode)
             // Both local calls above are synchronous in this fake. Advance only the simulated peers.
             assertTrue(input.receive(id, "recognizing", ""))
+            input.toggle()
+            assertTrue(input.voiceMode)
             time += 240
             assertFalse(input.receive(id.copy(session = "old"), "transcript", "synthetic"))
             assertTrue(input.receive(id, "transcript", "synthetic"))

@@ -350,3 +350,10 @@ test('planner deadline never cancels the executing task or admits a late action'
   assert.equal(state.approval,undefined);assert.equal(f.sessions.length,1);
   f.close();
 });
+
+test('opening with no available model preserves the selection hint',async()=>{
+  const ctrl=createSkydive({identity:()=>({owner:'test',epoch:'one'}),available:[],read:()=>null,
+    write:()=>{},context:{abort(){}},fallback:async()=>null,retire:()=>{},signal:new AbortController().signal});
+  try { assert.equal((await ctrl.call({op:'open'})).issue,'select_model'); }
+  finally { ctrl.close(); }
+});

@@ -473,11 +473,12 @@ class _BlockedAppsState extends State<_BlockedApps> {
     final available = filtered.where((a) => a['locked'] != true && a['blocked'] != true);
     Widget group(String name, Iterable<Map> items) {
       final rows = items.toList();
+      final showHeader = query.isEmpty;
       if (rows.isEmpty) return const SliverToBoxAdapter();
       return SliverList.builder(
-        itemCount: rows.length + 1,
+        itemCount: rows.length + (showHeader ? 1 : 0),
         itemBuilder: (context, index) {
-          if (index == 0) {
+          if (showHeader && index == 0) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 16, 6),
               child: Text(
@@ -486,7 +487,7 @@ class _BlockedAppsState extends State<_BlockedApps> {
               ),
             );
           }
-          final app = rows[index - 1];
+          final app = rows[showHeader ? index - 1 : index];
           final pkg = app['package'] as String;
           final title = Text(app['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis);
           final subtitle = Text(pkg, maxLines: 2, overflow: TextOverflow.ellipsis);
@@ -512,63 +513,61 @@ class _BlockedAppsState extends State<_BlockedApps> {
     return PopScope(
       canPop: writing == null,
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(title: Text(t('禁止使用的应用', 'Blocked apps'))),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: TextField(
-                      key: const Key('phone.block.search'),
-                      onChanged: (s) => setState(() => query = s.trim().toLowerCase()),
-                      decoration: InputDecoration(
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          borderSide: BorderSide.none,
+              child: CustomScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: TextField(
+                        key: const Key('phone.block.search'),
+                        onChanged: (s) => setState(() => query = s.trim().toLowerCase()),
+                        decoration: InputDecoration(
+                          filled: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            borderSide: BorderSide.none,
+                          ),
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          hintText: t('搜索应用或包名', 'Find an app or package'),
                         ),
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        hintText: t('搜索应用或包名', 'Find an app or package'),
                       ),
                     ),
                   ),
-                  if (writing != null) const LinearProgressIndicator(),
-                  Expanded(
-                    child: CustomScrollView(
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: Text(
-                              t(
-                                '打开下方开关即可禁止操控。禁止当前应用会立即停止接管并取消选择。系统保护项无法解除，金融应用识别可能有遗漏。',
-                                'Switch on to block an app. Blocking the selected app stops control and clears the selection. Built-in protections cannot be removed. Finance detection is imperfect.',
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                            ),
+                  if (writing != null) const SliverToBoxAdapter(child: LinearProgressIndicator()),
+                  if (query.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          t(
+                            '打开下方开关即可禁止操控。禁止当前应用会立即停止接管并取消选择。系统保护项无法解除，金融应用识别可能有遗漏。',
+                            'Switch on to block an app. Blocking the selected app stops control and clears the selection. Built-in protections cannot be removed. Finance detection is imperfect.',
                           ),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
-                        if (failed)
-                          SliverToBoxAdapter(
-                            child: TextButton(onPressed: load, child: Text(t('加载失败，重试', 'Loading failed. Retry'))),
-                          )
-                        else if (apps == null)
-                          const SliverToBoxAdapter(child: LinearProgressIndicator())
-                        else if (filtered.isEmpty)
-                          SliverToBoxAdapter(child: ListTile(title: Text(t('没有匹配的应用', 'No matching apps'))))
-                        else ...[
-                          group(t('手动禁止', 'Blocked by you'), manual),
-                          group(t('系统保护 · 始终禁止', 'Always blocked'), locked),
-                          group(t('其他应用', 'Other apps'), available),
-                          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
+                  if (failed)
+                    SliverToBoxAdapter(
+                      child: TextButton(onPressed: load, child: Text(t('加载失败，重试', 'Loading failed. Retry'))),
+                    )
+                  else if (apps == null)
+                    const SliverToBoxAdapter(child: LinearProgressIndicator())
+                  else if (filtered.isEmpty)
+                    SliverToBoxAdapter(child: ListTile(title: Text(t('没有匹配的应用', 'No matching apps'))))
+                  else ...[
+                    group(t('手动禁止', 'Blocked by you'), manual),
+                    group(t('系统保护 · 始终禁止', 'Always blocked'), locked),
+                    group(t('其他应用', 'Other apps'), available),
+                  ],
+                  SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.viewInsetsOf(context).bottom)),
                 ],
               ),
             ),

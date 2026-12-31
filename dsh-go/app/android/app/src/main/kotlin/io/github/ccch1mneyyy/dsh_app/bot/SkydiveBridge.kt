@@ -257,12 +257,13 @@ internal object SkydiveBridge {
         )
     }
 
-    fun allowed(app: String) = current?.let { it.target == app && it.ready() } ?: true
+    fun allowed(app: String) = current?.let { it.target == app && it.ready() && it.valid() } ?: true
 
     fun execute(app: String, action: () -> Boolean): Boolean {
         val s = current ?: return action()
-        ensurePhone(s.target == app && s.ready() && s.fence.begin(), "phone_stopped")
+        ensurePhone(s.target == app && s.ready() && s.valid() && s.fence.begin(), "phone_stopped")
         try {
+            ensurePhone(current === s && s.ready() && s.valid(), "phone_stopped")
             return action()
         } finally {
             s.fence.end()

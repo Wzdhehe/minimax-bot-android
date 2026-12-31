@@ -106,7 +106,7 @@ class BunnyPhoneService : AccessibilityService() {
     // target, user and explicit continuous visual consent (not a one-shot token).
     @android.annotation.TargetApi(34)
     internal fun duplexLabels(app: String): String {
-        val v = snapshot(app)
+        val v = snapshot(app, streaming = true)
         require(v.safeForImage)
         return v.labels().joinToString("\n").take(4096)
     }
@@ -120,7 +120,7 @@ class BunnyPhoneService : AccessibilityService() {
             override fun capture(profile: Profile): Frame? {
                 fun verify() { ensurePhone(valid(), "phone_stopped") }
                 verify()
-                val before = snapshot(app)
+                val before = snapshot(app, streaming = true)
                 if (!before.safeForImage || (window != null && window != before.window)) return null
                 window = before.window
                 fun layout(v: View) = v.items.map { it.label to Rect().also(it.node::getBoundsInWindow) }
@@ -128,7 +128,7 @@ class BunnyPhoneService : AccessibilityService() {
                 val nodes = before.labels()
                 fun current(): Boolean {
                     verify()
-                    val after = snapshot(app)
+                    val after = snapshot(app, streaming = true)
                     return after.safeForImage && after.window == before.window &&
                         after.labels() == nodes && layout(after) == positions
                 }
@@ -180,6 +180,14 @@ class BunnyPhoneService : AccessibilityService() {
             if (op=="drag" || op=="swipe")
                 lineTo(coord("end_x",bounds.left,bounds.width()),coord("end_y",bounds.top,bounds.height()))
         }
+        val area = android.graphics.RectF()
+        path.computeBounds(area, true)
+        area.inset(-2f, -2f)
+        if (windows.any {
+            val other = Rect().also(it::getBoundsInScreen)
+            (it.id != target.id && it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isInPictureInPictureMode) ||
+                (it.layer > target.layer && android.graphics.RectF.intersects(area,android.graphics.RectF(other)))
+        }) return reply(denied)
         val duration = when(op) {
             "tap" -> 70L
             "long_press" -> 650L
@@ -228,9 +236,9 @@ class BunnyPhoneService : AccessibilityService() {
         root.childCount>0
     }.getOrDefault(false)
 
-    @Synchronized private fun snapshot(app: String): View {
+    @Synchronized private fun snapshot(app: String, streaming: Boolean = false): View {
         unlocked()
-        ensurePhone(SkydiveBridge.allowed(app) && BunnyPhoneHost.inScope(this,app),"app_changed")
+        ensurePhone((streaming || SkydiveBridge.allowed(app)) && BunnyPhoneHost.inScope(this,app),"app_changed")
         val root = rootInActiveWindow ?: throw PhoneStop("window_missing")
         ensurePhone(root.packageName?.toString() == app,"app_changed")
         val queue = ArrayDeque<Node>()
