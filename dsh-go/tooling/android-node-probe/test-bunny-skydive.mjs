@@ -454,8 +454,9 @@ test('return from a blocked app while idle never starts work or closes the overl
 });
 
 test('a paused task waits for explicit resume and a new observation on return',async()=>{
-  const f=fixture({answer:(n,emit)=>n===1?emitTool(emit):emit(say('ready'))});
+  const f=fixture({answer:(n,emit)=>n===1?emitTool(emit,{...plan,steps:plan.steps.slice(0,1)}):emit(say('ready'))});
   await f.send('open');await f.input('first',{navigation:true});await f.read();await f.commit();await tick();
+  assert.equal((await f.read()).taskState,'running');
   const paused=await f.send('pause',{status:'stopped'});
   const to={...target,navigation:true,targetId:'return:2',pageId:'fresh'};
   const next=await f.send('foreground',to);
@@ -466,5 +467,112 @@ test('a paused task waits for explicit resume and a new observation on return',a
   assert.equal(result.approval.read,true);
   assert.equal(result.approval.targetId,to.targetId);
   assert.equal(f.sessions.length,1);
+  f.close();
+});
+
+test('terminal reply isolates the next task, including a fresh planner namespace and grant',async()=>{
+  const f=fixture({answer:(n,emit)=>n===2?emit(say('first-result')):emitTool(emit)});
+  assert.equal((await f.send('open')).taskState,'idle');
+  await f.input('private-first-goal');
+  const first=await f.read();
+  assert.equal(first.taskState,'approval');
+  await f.commit();
+  const done=await f.read();
+  assert.equal(done.taskState,'completed');
+  assert.equal(done.completed,2);
+  await f.send('pause',{status:'stopped'});
+  const idle=await f.send('resume',{order:2});
+  assert.equal(idle.approval,undefined);
+  assert.equal(f.requests.length,2);
+  await f.send('input',{order:3,text:'new-work'});
+  const next=await f.read();
+  assert.equal(next.completed,0);
+  assert.notEqual(next.approval.nextRunId,done.runId);
+  assert.notEqual(next.approval.requestId,first.approval.requestId);
+  assert.notEqual(f.epochs.at(-1),f.epochs[0]);
+  assert.doesNotMatch(JSON.stringify(f.requests.at(-1)),/private-first-goal|first-result|mbot_phone_frame/);
+  assert.equal((await f.send('check',{commandId:first.approval.commandId})).admitted,false);
+  assert.deepEqual(f.steps,[1,2]);
+  f.close();
+});
+
+test('editing hint revokes only, A-B-A needs fresh proof and exactly one v2 admission',async()=>{
+  const f=fixture({answer:(_,emit)=>emitTool(emit)});
+  const start=await f.send('open');
+  const a={protocol:2,navigation:true};
+  const b={...a,app:'test.other',targetId:'b:2',pageId:'b2'};
+  const back={...a,targetId:'a:3',pageId:'a3'};
+  await f.input('first',a);
+  const old=(await f.read()).approval;
+  const hint=await f.send('foreground',{...b,invalidateOnly:true,app:'',pageId:''});
+  assert.equal(hint.approval,undefined);
+  assert.equal((await f.input('no-proof',b)).rejection,'target_required');
+  await f.send('foreground',{...b,beforeInput:true});
+  await f.send('foreground',{...back,beforeInput:true});
+  assert.equal((await f.input('retired',a)).rejection,'target_required');
+  const accepted=await f.input('fresh',{...back,commandId:'draft'});
+  assert.equal(accepted.accepted,true);
+  assert.equal(accepted.commandId,'draft');
+  assert.equal(accepted.sessionId,start.sessionId);
+  assert.equal(accepted.approval.read,true);
+  assert.equal(accepted.approval.pageId,'a3');
+  assert.equal((await f.input('duplicate',{...back,commandId:'draft'})).accepted,false);
+  assert.equal((await f.send('commit',{...back,commandId:old.commandId,status:'stopped'})).accepted,false);
+  assert.equal(f.requests.length,1);
+  assert.deepEqual(f.sessions,[]);
+  f.close();
+});
+
+test('unknown step survives background, return, repeated resume and fresh input',async()=>{
+  const gate=Promise.withResolvers();
+  const f=fixture({answer:(_,emit)=>emitTool(emit),step:async n=>{if(n===2)await gate.promise;}});
+  await f.send('open');await f.input();await f.read();await f.commit();await tick();
+  await f.send('pause',{status:'stopped'});
+  gate.resolve();
+  const paused=await f.read();
+  assert.equal(paused.taskState,'unknown');
+  assert.equal(paused.completed,1);
+  assert.equal(paused.unknown,2);
+  const back={protocol:2,navigation:true,targetId:'return:3',pageId:'new'};
+  await f.send('foreground',back);
+  for(const order of [2,3,4]){
+    const r=await f.send(order===4?'input':'resume',{...back,order,text:'new'});
+    assert.equal(r.rejection,'phone_outcome_unknown');
+    assert.equal(r.unknown,2);
+    assert.equal(r.approval,undefined);
+  }
+  assert.deepEqual(f.steps,[1,2]);
+  assert.equal(f.requests.length,1);
+  f.close();
+});
+
+test('completed task never requests observation on a fresh target after explicit resume',async()=>{
+  const f=fixture({answer:(n,emit)=>n===1?emitTool(emit):emit(say('ready'))});
+  await f.send('open');await f.input('first',{navigation:true});await f.read();await f.commit();await tick();
+  assert.equal((await f.read()).taskState,'completed');
+  const paused=await f.send('pause',{status:'stopped'});
+  const to={...target,navigation:true,targetId:'return:2',pageId:'fresh'};
+  const next=await f.send('foreground',to);
+  assert.equal(next.phase,'paused');
+  assert.equal(next.approval,undefined);
+  const result=await f.send('resume',{...to,order:2});
+  assert.equal(result.runId,paused.runId);
+  assert.equal(result.taskState,'idle');
+  assert.equal(result.approval,undefined);
+  assert.equal(f.sessions.length,1);
+  assert.equal(f.requests.length,2);
+  f.close();
+});
+
+test('explicit done retires the previous goal even after an unverified batch',async()=>{
+  const f=fixture({answer:(n,emit)=>n===1?emitTool(emit,{...plan,steps:plan.steps.slice(0,1)}):
+    emitTool(emit,{op:'done'},'control')});
+  await f.send('open');await f.input();await f.read();await f.commit();
+  const done=await f.read();
+  assert.equal(done.taskState,'completed');
+  const switched=await f.send('foreground',{navigation:true,app:'test.other',targetId:'new',pageId:'fresh'});
+  assert.equal(switched.approval,undefined);
+  assert.equal(f.requests.length,2);
+  assert.deepEqual(f.steps,[1]);
   f.close();
 });
