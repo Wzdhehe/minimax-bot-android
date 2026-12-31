@@ -1,0 +1,7 @@
+BENCH PhoneSafety.allowed ops=100000 totalMs=1596.2034 nsPerOp=15962.034 sink=0
+BENCH PhoneSafety.protected ops=200000 totalMs=1361.4511 nsPerOp=6807.2555 sink=0
+BENCH PhoneSafety.secretText ops=200000 totalMs=302.0586 nsPerOp=1510.293 sink=0
+BENCH SkyPresentation.foreground ops=5000000 totalMs=10.7619 nsPerOp=2.15238 sink=4999999
+BENCH SkydivePolicy.sameAppWindowSwitch ops=200000 totalMs=106.3555 nsPerOp=531.7775 invalidations=199999
+BENCH SkydivePolicy.crossAppSwitch ops=100000 totalMs=157.8314 nsPerOp=1578.314
+BENCH SkyFence.render ops=1000000 totalMs=45.3973 nsPerOp=45.3973 ok=1000000

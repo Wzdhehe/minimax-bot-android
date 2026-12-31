@@ -1,0 +1,63 @@
+
+00:00 +0: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart                                                                                                     
+00:01 +0: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart                                                                                                     
+00:02 +0: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart                                                                                                     
+00:03 +0: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart                                                                                                     
+00:04 +0: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart                                                                                                     
+00:04 +0: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart: ordinary navigation rejects duplicate and late receipts                                                    
+00:04 +0: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart: ordinary navigation rejects duplicate and late receipts                                                    
+Dart ordinary navigation: scoped switch, refusal, late and duplicate replies passed
+
+00:04 +1: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_v20_navigation_test.dart: ordinary navigation rejects duplicate and late receipts                                                    
+00:04 +1: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart                                                                                                             
+00:05 +1: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart                                                                                                             
+00:05 +1: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)                                                  
+00:06 +1: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)                                                  
+00:07 +1: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)                                                  
+00:07 +2: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)                                                  
+00:07 +2: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(700.0, 320.0)                                                  
+00:07 +3: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(700.0, 320.0)                                                  
+00:07 +3: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: secure editor handles keyboard, rotation and failed write without enabling                                         
+00:08 +3: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: secure editor handles keyboard, rotation and failed write without enabling                                         
+00:08 +4: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_duplex_test.dart: secure editor handles keyboard, rotation and failed write without enabling                                         
+00:08 +4: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_skydive_scope_test.dart                                                                                                      
+00:09 +4: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_skydive_scope_test.dart                                                                                                      
+00:09 +4: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and blocks only explicitly denied packages                                  
+00:10 +4: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and blocks only explicitly denied packages                                  
+00:10 +5: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and blocks only explicitly denied packages                                  
+00:10 +5: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart                                                                                                              
+00:11 +5: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart                                                                                                              
+00:12 +5: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart                                                                                                              
+00:12 +5: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary Phone Use requires matching active app and excludes sensitive or visual plans                              
+00:12 +6: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary Phone Use requires matching active app and excludes sensitive or visual plans                              
+00:12 +6: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected                                                  
+00:13 +6: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected                                                  
+00:13 +7: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected                                                  
+00:13 +7: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary observation uses a single native grant in foreground                                                       
+00:13 +8: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary observation uses a single native grant in foreground                                                       
+00:13 +8: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests                     
+00:13 +9: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests                     
+00:13 +9: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: failed or stale decisions revoke only the pending grant                                                             
+00:13 +10: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: failed or stale decisions revoke only the pending grant                                                            
+00:13 +10: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=true                                                                
+00:13 +11: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=true                                                                
+00:13 +11: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false                                                               
+00:14 +11: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false                                                               
+00:14 +12: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false                                                               
+00:14 +12: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: Phone Use is separately installed, enabled, scoped and removed                                                     
+00:14 +13: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_phone_test.dart: Phone Use is separately installed, enabled, scoped and removed                                                     
+00:14 +13: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart                                                                                                           
+00:15 +13: loading D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart                                                                                                           
+00:15 +13: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=false                                                          
+00:16 +13: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=false                                                          
+00:16 +14: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=false                                                          
+00:16 +14: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=true                                                           
+00:16 +15: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=true                                                           
+00:16 +15: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place                                          
+00:17 +15: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place                                          
+00:17 +16: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place                                          
+00:17 +16: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: existing overlay reopens and collapses with its session                                                          
+00:17 +17: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: existing overlay reopens and collapses with its session                                                          
+00:17 +17: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: model and effort use the bound session only                                                                      
+00:17 +18: D:/mbotapp-qa-v20-continuity/dsh-go/app/test/bots/bunny_overlay_test.dart: model and effort use the bound session only                                                                      
+00:17 +18: All tests passed!                                                                                                                                                                           

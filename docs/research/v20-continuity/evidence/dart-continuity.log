@@ -1,0 +1,6 @@
+00:00 +0: loading D:/mbotapp-qa-v20-continuity/dsh-go/tooling/bunny-reliability/v20-continuity/dart/v20_continuity_test.dart
+00:00 +0: foregroundChanged: not-ready ignored, stale targetId dropped, fresh proof synced
+00:00 +1: foregroundChanged: transient target failure does not close; old approval cannot execute after change
+00:00 +2: resume requires fresh target proof and foreground sync before resume commit
+00:00 +3: duplex agent poll failure shuts down once without replaying or answering twice
+00:00 +4: All tests passed!

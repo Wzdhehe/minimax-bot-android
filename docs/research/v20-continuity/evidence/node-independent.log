@@ -1,0 +1,19 @@
+✔ first switch: execution lock, task preserved, fresh observation, return uses new identity (15.8664ms)
+✔ continuous manual foreground: retired ids rejected, approval invalidated, no model replay (2.3585ms)
+✔ foreground with attempted device step blocks replay and keeps unknown result (1.8371ms)
+✔ rejection, same-package error, malformed packages and no side effects (2.5205ms)
+✔ timeout and late receipts never replay or grant new observation (3.4461ms)
+✔ pause during pending switch stops; unknown pause takes over; return requires fresh observation (1.9408ms)
+✔ switch_app is exclusive, consumes observation, keeps task and retires old target (7.3983ms)
+✔ denial/stale/unknown execution outcomes: no replay, unknown requires local confirmation (2.1152ms)
+✔ observation TTL, mid-batch expiry, slow approval and failed control leave task intact (4.0896ms)
+✔ pause during switch waits for receipt, keeps unknown result and stop_unknown latches confirmation (2.2084ms)
+✔ recoverable disconnect reconnects at most twice with unknown mapping and no replay (3.7095ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 174.0009

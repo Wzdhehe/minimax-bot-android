@@ -1,0 +1,17 @@
+captured_at=2026-12-31T14:36:53Z
+os=Microsoft Windows NT 10.0.26300.0 (win32 x64)
+shell=pwsh 7.7.1
+worktree=D:\mbotapp-qa-v20-continuity
+branch=qa/v20-continuity
+head=4b134ef767213cacb4653da50a7cc73b0f93538f
+target_commit=4b134ef767213cacb4653da50a7cc73b0f93538f
+node=v24.14.0
+java=OpenJDK 17.0.10 LTS (Microsoft build 17.0.10+7-LTS)
+kotlin_compiler=kotlinc-jvm 2.1.21 (JRE 17.0.10+7-LTS)
+flutter=3.47.9 (stable)
+dart=3.13.7
+device=none; no phone, emulator, adb or Android runtime used
+network=no real accounts, private content or paid services used
+toolchains=D drive: D:\toolchains, D:\android-sdk, D:\android-setup (PUB_CACHE/TMP on D)
+fixtures=Synthetic data only; Kotlin uses host JVM with android.jar stubs plus fake Android OS/Flutter/engine/service/session adapters.
+notes=Host JVM/Node/Flutter-test results are not Android device/ART measurements and do not measure battery power.

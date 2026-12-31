@@ -1,0 +1,71 @@
+✔ FC protocol, server parse errors, duplicate ids and duplicate observation (3.2822ms)
+✔ voice, chat, follow-up, partial FC and denied replacement never interrupt (4.364ms)
+✔ approved handoff drains issued step and seals tail, old run cannot mutate new task (0.9606ms)
+✔ partial receipt and stale tail on rotation (0.4256ms)
+✔ partial receipt and stale tail on pageId (0.3762ms)
+✔ partial receipt and stale tail on version (0.4152ms)
+✔ partial receipt and stale tail on foreground (0.5033ms)
+✔ partial receipt and stale tail on targetId (0.3082ms)
+✔ partial receipt and stale tail on ttl (0.4006ms)
+✔ bounded validation, protected input, capability checks and gesture forms (3.6888ms)
+✔ long task, progress, bounded semantic recovery, observe again, no cached grant or replay (7.621ms)
+✔ lost receipt during disconnect requires observation and local confirmation, late success discarded (3.6235ms)
+✔ missing memory blocks resumption, emergency stop immediately aborts outstanding work (0.9071ms)
+✔ terminal failures and revoked grants never reconnect or leak memory (0.8848ms)
+✔ real V18 phone and browser adapters use only local web commands (3.5965ms)
+✔ authenticated bridge polls once per RPC, consumes grants and fences late responses across reconnect (4.4249ms)
+✔ pause, resume and cancellation rotate runs, tool errors require local resolution (0.4648ms)
+✔ approved redirect cancels pending approval without executing its late response (1.3827ms)
+✔ recovery does not silently accept a different authorized foreground app (0.4247ms)
+✔ revocation while frozen wins over a delayed native stop (0.1845ms)
+✔ bridge uses the local broker only, reserves exact browser lease and releases on end (2.7958ms)
+✔ A → B → A needs fresh observations, keeps socket, run and cross-app recovery receipts (0.9326ms)
+✔ blocked destination, mixed batch, permission race and competing FC cannot acquire device (0.6672ms)
+✔ protected foreground discards in-flight text, stops and never reconnects (0.3104ms)
+✔ Android bridge defaults to no browser and no navigation, rejects invented FC (1.2102ms)
+✔ Android bridge rebinds destination on native receipt, no second open or grant reuse (2.5903ms)
+✔ timed out control review does not interrupt a valid batch or latch confirmation (0.759ms)
+✔ a retired destination id cannot return even when its package is permitted (0.4595ms)
+(node:33724) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ interrupted phone batch keeps committed and uncertain step numbers (3.5908ms)
+✔ subscription only label, exact capabilities and no fallback to another payer (0.2979ms)
+✔ no thoughts, partial JSON, injected authority or unseen targets (0.7706ms)
+✔ independent model, real serialization, owner rotation, stale selection and duplicate order (7.0298ms)
+✔ pending batch survives delayed query and partial action, no double executor or replay (2.9854ms)
+✔ latest only, page mismatch and unknown handoff stop all execution (1.5472ms)
+✔ pause waits for outstanding step and denies resume after unknown effect (2.3169ms)
+✔ visual observe uses one private reference, no pixels in state, no run created (1.981ms)
+✔ unreadable surface hands back without another model call (0.7812ms)
+✔ product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions (21.7278ms)
+✔ isolated control follows authorized app only and cannot resume a cancelled goal (2.025ms)
+✔ scope changes and old account replies invalidate device admission (1.3985ms)
+✔ valid transfer while first gesture is outstanding waits at its boundary and seals the old tail (1.4117ms)
+✔ stale page needs another observe approval, then new target is replanned (1.1977ms)
+✔ preflight rejects replaced commands and another target before any handoff (1.1604ms)
+✔ non-action waiting question emits only visible caption, bounded monotonic sequence (0.9432ms)
+✔ unavailable vision and malformed streams never become device actions (0.5334ms)
+✔ synthetic image and disabled thinking are serialized only for the selected role (0.184ms)
+synthetic host ms {
+  firstActionMs: 0,
+  observeMs: 0,
+  executeMs: 0,
+  verifiedMs: 0,
+  batchMs: 0
+} requests 2 batches 1
+✔ host-only timing sample separates observation, tool arrival, operation and terminal check (1.4373ms)
+✔ planner deadline never cancels the executing task or admits a late action (2.3217ms)
+✔ opening with no available model preserves the selection hint (0.2054ms)
+✔ ordinary switch, new observation, return to original app under same run and goal (2.0739ms)
+✔ ordinary absent capability, rejected, stale and unproven switches never read destination (1.8812ms)
+✔ foreground change retires the previous approval and requires a new observation (0.6462ms)
+✔ return from a blocked app while idle never starts work or closes the overlay (0.1952ms)
+✔ a paused task waits for explicit resume and a new observation on return (1.0812ms)
+ℹ tests 54
+ℹ suites 0
+ℹ pass 54
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 210.1906
