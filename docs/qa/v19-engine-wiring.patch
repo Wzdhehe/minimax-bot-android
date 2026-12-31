@@ -1,0 +1,128 @@
+--- a/dsh-go/app/android/app/src/main/AndroidManifest.xml
++++ b/dsh-go/app/android/app/src/main/AndroidManifest.xml
+@@ -212,8 +212,10 @@
+             </intent-filter>
+             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false" />
+         </service>
+
++        <service android:name=".bot.duplex.engine.DuplexService" android:exported="false"
++            android:foregroundServiceType="microphone" android:stopWithTask="true" />
+         <service android:name=".bot.SkydiveMicService" android:exported="false"
+             android:foregroundServiceType="microphone" />
+
+         <!-- Keeps the local DSH process alive while the app is in the background. -->
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneScreenshot.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneScreenshot.kt
+@@ -15,8 +15,13 @@
+  * Called on the broker worker. Late callbacks dispose their own hardware buffers. */
+ @TargetApi(34)
+ internal object PhoneScreenshot {
+     fun take(service: AccessibilityService, window: Int, check: () -> Unit, size: (Int,Int) -> Unit): ByteArray? {
++        return take(service, window, 1280, 78, check, size, true)
++    }
++
++    fun take(service: AccessibilityService, window: Int, edge: Int, quality: Int, check: () -> Unit,
++             size: (Int,Int) -> Unit, original: Boolean = false): ByteArray? {
+         val result = CompletableFuture<AccessibilityService.ScreenshotResult?>()
+         val callback = object : AccessibilityService.TakeScreenshotCallback {
+             override fun onSuccess(shot: AccessibilityService.ScreenshotResult) {
+                 if (!result.complete(shot)) shot.hardwareBuffer.close()
+@@ -48,15 +53,15 @@
+             val pixels = try { gpu.copy(Bitmap.Config.ARGB_8888,false) } finally { gpu.recycle() }
+             if (pixels == null) return null
+             try {
+                 check()
+-                return encode(pixels)?.also { size(pixels.width,pixels.height) }
++                return encode(pixels, edge, quality, size, original)
+             } finally { pixels.recycle() }
+         }
+     }
+
+-    private fun encode(pixels: Bitmap): ByteArray? {
+-        val scale = minOf(1f, 1280f / maxOf(pixels.width,pixels.height))
++    private fun encode(pixels: Bitmap, edge: Int, quality: Int, size: (Int,Int) -> Unit, original: Boolean): ByteArray? {
++        val scale = minOf(1f, edge.toFloat() / maxOf(pixels.width,pixels.height))
+         val out = Bitmap.createScaledBitmap(pixels,(pixels.width*scale).roundToInt().coerceAtLeast(1),
+             (pixels.height*scale).roundToInt().coerceAtLeast(1),true)
+         try {
+             // A protected surface may come back as a blank image.
+@@ -66,9 +71,12 @@
+                 if (Color.alpha(color)>0 && (color and 0xffffff) != 0) visible = true
+             }
+             if (!visible) return null
+             val bytes = ByteArrayOutputStream()
+-            if (!out.compress(Bitmap.CompressFormat.JPEG,78,bytes) || bytes.size() !in 1..524288) return null
++            if (!out.compress(Bitmap.CompressFormat.JPEG,quality,bytes) || bytes.size() !in 1..524288) return null
++            // Existing PhoneFlow uses original bounds for coordinate mapping.
++            if (original) size(pixels.width,pixels.height)
++            else size(out.width,out.height)
+             return bytes.toByteArray()
+         } finally { if (out !== pixels) out.recycle() }
+     }
+ }
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt
+@@ -4,8 +4,11 @@
+ import android.accessibilityservice.AccessibilityService
+ import android.app.KeyguardManager
+ import android.content.Intent
+ import android.graphics.Rect
++import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.Frame
++import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.Profile
++import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.WindowGrant
+ import android.os.Build
+ import android.os.Bundle
+ import android.os.Handler
+ import android.os.Looper
+@@ -96,8 +99,51 @@
+         }
+     }
+     internal fun canCaptureWindow() = Build.VERSION.SDK_INT >= 34 &&
+         ((serviceInfo?.capabilities ?: 0) and android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT) != 0
++
++    // The caller must bind a revocable grant to this account, foreground
++    // target, user and explicit continuous visual consent (not a one-shot token).
++    @android.annotation.TargetApi(34)
++    internal fun duplexWindow(app: String, authorized: () -> Boolean): WindowGrant {
++        val service = this
++        return object : WindowGrant {
++            private var window: Int? = null
++            override fun valid() = BunnyPhoneHost.service === service && canCaptureWindow() &&
++                authorized() && safeForResume(app)
++
++            override fun capture(profile: Profile): Frame? {
++                fun verify() { ensurePhone(valid(), "phone_stopped") }
++                verify()
++                val before = snapshot(app)
++                if (!before.safeForImage || (window != null && window != before.window)) return null
++                window = before.window
++                fun layout(v: View) = v.items.map { it.label to Rect().also(it.node::getBoundsInWindow) }
++                val positions = layout(before)
++                val nodes = before.labels()
++                fun current(): Boolean {
++                    verify()
++                    val after = snapshot(app)
++                    return after.safeForImage && after.window == before.window &&
++                        after.labels() == nodes && layout(after) == positions
++                }
++                var width = 0
++                var height = 0
++                val bytes = PhoneScreenshot.take(service, before.window, profile.edge, profile.quality,
++                    ::verify, { w,h -> width = w; height = h }) ?: return null
++                var accepted = false
++                try {
++                    if (PhoneOcrPolicy.needed(nodes) &&
++                        PhoneOcrPolicy.filter(nodes, PhoneOcr.read(bytes)) == null) return null
++                    if (!current()) return null
++                    accepted = true
++                    return Frame(bytes, width, height, ::current)
++                } finally {
++                    if (!accepted) bytes.fill(0)
++                }
++            }
++        }
++    }
+
+     internal fun surface(): PhoneSurface = WindowSession()
+
+     private class Item(val node: Node, val label: String, val editable: Boolean)
