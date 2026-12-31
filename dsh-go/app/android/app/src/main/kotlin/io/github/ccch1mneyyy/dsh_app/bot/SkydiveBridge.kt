@@ -479,7 +479,7 @@ internal object SkydiveBridge {
             )
                 data["pressId"] = stamp.press
             if (type == "pressStarted" || type == "submit") data["targetId"] = targetId
-            if (type == "submit") data["commandId"] = UUID.randomUUID().toString()
+            if (type == "submit") data["commandId"] = window.pendingSubmitId ?: return
             if (value != null)
                 data[
                     when (type) {
@@ -494,10 +494,27 @@ internal object SkydiveBridge {
                 data,
                 object : MethodChannel.Result {
                     override fun success(result: Any?) {
-                        // A rejected late recording event cannot invalidate a newer run.
-                        if (result == false && data.containsKey("pressId") &&
-                            (stamp.run != fence.run || stamp.revision != fence.revision)) return
-                        if (result == false) notImplemented()
+                        if (current !== this@Session || dead) return
+                        if (type == "submit") {
+                            val id = data["commandId"] as String
+                            val ack = result as? Map<*, *>
+                            window.submissionResult(id, matches(data) && ack?.get("commandId") == id &&
+                                ack["accepted"] == true)
+                            return
+                        }
+                        // Business refusals and stale voice events are not host failures.
+                        if (result == false && type == "approve" && matches(data) &&
+                            approved != null && approved == data["commandId"]) {
+                            fence.invalidatePage()
+                            approved = null
+                            offered = null
+                            window.invalidatePage()
+                            window.notice("授权已失效，请重新核对页面")
+                        }
+                        if (result == false && type == "resume" && matches(data) && !paused) {
+                            pause(false)
+                            window.notice("继续未获确认，请核对当前页面与动作结果")
+                        }
                     }
 
                     override fun error(code: String, message: String?, details: Any?) =

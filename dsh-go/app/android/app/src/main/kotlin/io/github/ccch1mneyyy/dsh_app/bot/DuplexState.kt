@@ -94,7 +94,31 @@ internal enum class DuplexPhase(val title: String) {
     RECOVERING("正在恢复会话"),
     TAKEOVER("需要用户接管"),
     ERROR("连接已断开"),
-    CLOSED("会话已结束"),
+    RESTRICTED("页面受限或授权失效"),
+    NETWORK("网络连接失败"),
+    KEY("API Key 无效"),
+    BALANCE("余额不足"),
+    MODEL("无模型访问权限"),
+    CAPTURE("窗口截图不可用"),
+    MIC("麦克风不可用"),
+    CLOSED("会话已结束");
+
+    val terminal get() = when (this) {
+        ERROR, CLOSED, RESTRICTED, NETWORK, KEY, BALANCE, MODEL, CAPTURE, MIC -> true
+        else -> false
+    }
+
+    companion object {
+        fun failure(code: String?) = when (code) {
+            "http_401", "invalid_api_key", "unauthorized" -> KEY
+            "http_402", "insufficient_balance", "insufficient_quota" -> BALANCE
+            "http_403", "permission_denied", "model_access_denied" -> MODEL
+            "disconnected", "ready_timeout", "timeout", "network_lost" -> NETWORK
+            "capture_failed", "resolution_changed" -> CAPTURE
+            "microphone_failed", "focus_lost" -> MIC
+            else -> ERROR
+        }
+    }
 }
 
 /** One Omni transport. Calls on main must be nonblocking; close revokes capture immediately. */
@@ -165,9 +189,9 @@ internal class DuplexControls(
 
     fun state(next: DuplexPhase) {
         if (!running || next == DuplexPhase.IDLE) return
-        if (!valid() || next == DuplexPhase.CLOSED || next == DuplexPhase.ERROR) {
+        if (!valid() || next.terminal) {
             close()
-            if (next == DuplexPhase.ERROR) phase = next
+            if (next.terminal) phase = next
         } else phase = next
     }
 
@@ -262,5 +286,26 @@ internal class DuplexCaption {
     fun close() {
         closed = true
         retire()
+    }
+}
+
+
+// Main-thread only. A late callback must never unlock the next gesture.
+internal class DuplexAction(
+    private val fence: SkyFence,
+    private val unschedule: (Runnable) -> Unit,
+    private val acknowledge: (unknown: Boolean) -> Unit,
+    private val reply: (Map<String, Any>?) -> Unit,
+) : Runnable {
+    private var finished = false
+    init { check(fence.begin()) }
+    override fun run() = finish(null)
+    fun finish(result: Map<String, Any>?) {
+        if (finished) return
+        finished = true
+        fence.end()
+        unschedule(this)
+        acknowledge(result == null || result["unknown"] == true)
+        reply(result)
     }
 }

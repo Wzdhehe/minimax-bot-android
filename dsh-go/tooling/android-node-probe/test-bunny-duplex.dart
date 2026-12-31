@@ -54,5 +54,28 @@ Future<void> main() async {
   approval.complete({'value': true});
   await Future<void>.delayed(Duration.zero);
   assert(!calls.any((e) => e['op'] == 'answer'));
+  for (final flag in ['protected', 'blocked']) {
+    final pending = Completer<DuplexData>();
+    final ops = <String>[];
+    final agent = BunnyDuplex(
+      call: (_, [body]) async {
+        assert(!body.toString().contains('hidden'));
+        ops.add(body!['op'] as String);
+        if (body['op'] == 'start') return {'key': 'k'};
+        if (body['op'] == 'poll') return pending.future;
+        return {};
+      },
+      native: (method, _) async { ops.add(method); return {}; },
+    );
+    await agent.start();
+    await agent.forward('event', {
+      'screen': {flag: true},
+      'event': {'type': 'session.closed', 'reason': 'revoked', 'text': 'hidden'},
+    });
+    await agent.stop();
+    pending.complete({'id': 'late'});
+    await Future<void>.delayed(Duration.zero);
+    assert(ops.join(',') == 'start,poll,emergencyStop,revoked');
+  }
   print('Dart duplex: media filter and emergency stop passed');
 }

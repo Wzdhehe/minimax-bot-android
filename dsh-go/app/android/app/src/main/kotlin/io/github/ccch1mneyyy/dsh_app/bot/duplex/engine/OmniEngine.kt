@@ -44,9 +44,10 @@ internal class OmniEngine(
             .toString().also { require(it.length <= 262144) }
     }
     private var socket: WebSocket? = null
-    private val timer = java.util.concurrent.ScheduledThreadPoolExecutor(1)
+    private val timer = java.util.concurrent.ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
     private var readyDeadline: java.util.concurrent.Future<*>? = null
     private val encoder = Executors.newSingleThreadExecutor()
+    private var startingMedia = false
     private var encoding = false
     private val audio = AudioUnits()
     private var encodedEpoch = 0L
@@ -63,16 +64,19 @@ internal class OmniEngine(
     @Synchronized override fun stats() = media.report(state.copy(queuedBytes = socket?.queueSize() ?: 0))
     private fun publish() = events.state(stats())
 
-    @Synchronized override fun connect() {
-        if (state.phase != Phase.NEW) return
-        state = state.copy(phase = Phase.CONNECTING)
-        try {
-            check(media.valid())
-            socket = socketClient.newWebSocket(requireNotNull(request), this)
-            request = null
-            readyDeadline = timer.schedule({ synchronized(this) { if (!live) stop("ready_timeout") } }, 20, TimeUnit.SECONDS)
-            publish()
-        } catch (_: Exception) { stop("start_failed") }
+    override fun connect() {
+        val valid = runCatching { media.valid() }.getOrDefault(false)
+        synchronized(this) {
+            if (state.phase != Phase.NEW) return
+            state = state.copy(phase = Phase.CONNECTING)
+            try {
+                check(valid)
+                socket = socketClient.newWebSocket(requireNotNull(request), this)
+                request = null
+                readyDeadline = timer.schedule({ synchronized(this) { if (!live) stop("ready_timeout") } }, 20, TimeUnit.SECONDS)
+                publish()
+            } catch (_: Exception) { stop("start_failed") }
+        }
     }
 
     @Synchronized override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -86,76 +90,98 @@ internal class OmniEngine(
         publish()
     }
 
-    private fun send(text: String): Boolean {
+    private fun send(text: String, frame: Frame? = null): Boolean {
         val ws = socket ?: return false
-        if (ws.queueSize() > 896 * 1024 || !ws.send(text)) {
-            stop("backpressure")
+        val congested = ws.queueSize() > 896 * 1024
+        if (frame != null && !frame.claim()) {
+            stop("scope_lost")
+            return false
+        }
+        // Page retirement and socket enqueue share the same lock.
+        var attempted = false
+        val enqueue = { attempted = true; ws.send(text) }
+        if (congested || !(frame?.commit?.invoke(enqueue) ?: enqueue())) {
+            stop(if (congested || attempted) "backpressure" else "scope_lost")
             return false
         }
         state = state.copy(sentJsonBytes = state.sentJsonBytes + text.toByteArray().size)
         return true
     }
 
-    @Synchronized override fun onMessage(webSocket: WebSocket, text: String) {
-        if (closed) return
-        try {
+    override fun onMessage(webSocket: WebSocket, text: String) {
+        if (synchronized(this) { closed }) return
+        val obj = try {
             require(text.length <= 1048576)
-            state = state.copy(receivedJsonBytes = state.receivedJsonBytes + text.toByteArray().size)
-            val obj = JSONObject(text)
-            val type = obj.getString("type")
-            when (type) {
-                "session.closed" -> return stop(when (val reason = obj.optString("reason")) {
-                    "context_exhausted", "client_closed", "timeout", "input_mode_error", "tool_result_error",
-                    "model_protocol_error", "backend_error", "worker_removed" -> reason
-                    else -> "remote_closed"
-                })
-                "error" -> return stop(when (val code = obj.optJSONObject("error")?.optString("code") ?: obj.optString("code")) {
-                    "context_full", "context_exhausted" -> "context_exhausted"
-                    "queue_full", "worker_busy", "session_failed" -> code
-                    else -> "server_error"
-                })
-                "session.created" -> {
-                    if (state.phase != Phase.INITIALIZING) return
-                    check(media.valid())
-                    state = state.copy(phase = Phase.LIVE)
-                    lastInput = now()
-                    media.start(::sample, ::stop)
-                    if (closed) return
-                    timer.scheduleWithFixedDelay({ synchronized(this) {
-                        if (live && now() - lastInput > 3000) stop("media_stalled")
-                    } }, 3, 1, TimeUnit.SECONDS)
-                    publish()
-                    return
-                }
+            JSONObject(text)
+        } catch (_: Exception) { return stop("protocol_error") }
+        if (!runCatching { media.valid() }.getOrDefault(false)) return stop("scope_lost")
+        val created = obj.optString("type") == "session.created"
+        if (created) {
+            synchronized(this) {
+                if (state.phase != Phase.INITIALIZING || startingMedia) return
+                startingMedia = true
             }
-            if (!live) return
-            if (!media.valid()) return stop("scope_lost")
-            val kv = obj.optJSONObject("metrics")?.optLong("kv_cache_length", -1)
-                ?.takeIf { it >= 0 } ?: obj.optLong("kv_cache_length", -1)
-            if (kv >= 0) {
-                state = state.copy(kv = kv)
-                events.metric(kv)
+            try { media.start(::sample, ::stop) }
+            catch (_: Exception) { return stop("microphone_failed") }
+            synchronized(this) {
+                if (closed) return
+                state = state.copy(phase = Phase.LIVE, receivedJsonBytes = state.receivedJsonBytes + text.toByteArray().size)
+                lastInput = now()
+                readyDeadline?.cancel(false)
+                readyDeadline = null
+                timer.scheduleWithFixedDelay({ synchronized(this) {
+                    if (live && now() - lastInput > 3000) stop("media_stalled")
+                } }, 3, 1, TimeUnit.SECONDS)
+                publish()
             }
-            when (type) {
-                "response.unit.started" -> events.started(obj.optLong("unit_index", -1),
-                    obj.optString("input_id"), obj.optJSONArray("tool_events") ?: JSONArray(),
-                    obj.optJSONArray("standalone_events") ?: JSONArray())
-                "response.unit.committed" -> {
-                    val i = obj.getLong("unit_index")
-                    state = state.copy(committedIndex = maxOf(state.committedIndex, i))
-                    events.committed(i)
+            return
+        }
+        synchronized(this) {
+            if (closed) return
+            try {
+                state = state.copy(receivedJsonBytes = state.receivedJsonBytes + text.toByteArray().size)
+                val type = obj.getString("type")
+                when (type) {
+                    "session.closed" -> return stop(when (val reason = obj.optString("reason")) {
+                        "context_exhausted", "client_closed", "timeout", "input_mode_error", "tool_result_error",
+                        "model_protocol_error", "backend_error", "worker_removed" -> reason
+                        else -> "remote_closed"
+                    })
+                    "error" -> return stop(when (val code = obj.optJSONObject("error")?.optString("code") ?: obj.optString("code")) {
+                        "context_full", "context_exhausted" -> "context_exhausted"
+                        "invalid_api_key", "unauthorized", "insufficient_balance", "insufficient_quota",
+                        "permission_denied", "model_access_denied", "queue_full", "worker_busy", "session_failed" -> code
+                        else -> "server_error"
+                    })
                 }
-                "response.tool_call.done" -> call(obj)
-                "response.spoken.delta" -> spoken(obj)
-                "response.spoken.end" -> {
-                    val reason = obj.optString("reason")
-                    if (reason in listOf("turn_eos", "slot_eos", "slot_end", "listen")) {
-                        events.spokenEnd(reason, if (reason == "turn_eos") obj.opt("full_text") as? String else null)
+                if (!live) return
+                val kv = obj.optJSONObject("metrics")?.optLong("kv_cache_length", -1)
+                    ?.takeIf { it >= 0 } ?: obj.optLong("kv_cache_length", -1)
+                if (kv >= 0) {
+                    state = state.copy(kv = kv)
+                    events.metric(kv)
+                }
+                when (type) {
+                    "response.unit.started" -> events.started(obj.optLong("unit_index", -1),
+                        obj.optString("input_id"), obj.optJSONArray("tool_events") ?: JSONArray(),
+                        obj.optJSONArray("standalone_events") ?: JSONArray())
+                    "response.unit.committed" -> {
+                        val i = obj.getLong("unit_index")
+                        state = state.copy(committedIndex = maxOf(state.committedIndex, i))
+                        events.committed(i)
                     }
+                    "response.tool_call.done" -> call(obj)
+                    "response.spoken.delta" -> spoken(obj)
+                    "response.spoken.end" -> {
+                        val reason = obj.optString("reason")
+                        if (reason in listOf("turn_eos", "slot_eos", "slot_end", "listen")) {
+                            events.spokenEnd(reason, if (reason == "turn_eos") obj.opt("full_text") as? String else null)
+                        }
+                    }
+                    // queue_done, think, non_spoken, partial calls and generic protocol are inert.
                 }
-                // queue_done, think, non_spoken, partial calls and generic protocol are inert.
-            }
-        } catch (_: Exception) { stop("protocol_error") }
+            } catch (_: Exception) { stop("protocol_error") }
+        }
     }
 
     private fun response() {
@@ -213,19 +239,24 @@ internal class OmniEngine(
         JSONObject().put("type", "input.tool_result").put("tool_call_id", callId)
             .put("content", content).toString()
 
-    @Synchronized override fun result(callId: String, content: String): Boolean {
-        if (!live || content.length > 65536 || !media.valid() || !pending.remove(callId)) return false
-        return send(toolResult(callId, content))
+    override fun result(callId: String, content: String): Boolean {
+        if (content.length > 65536) return false
+        val packet = toolResult(callId, content)
+        if (!media.valid()) return false
+        return synchronized(this) { live && pending.remove(callId) && send(packet) }
     }
 
-    @Synchronized override fun external(eventId: String, content: String): Boolean {
-        if (!live || eventId.isBlank() || eventId.length > 256 || content.length > 65536 || !media.valid()) return false
-        return send(JSONObject().put("type", "input.standalone_event").put("event_id", eventId)
-            .put("content", content).toString())
+    override fun external(eventId: String, content: String): Boolean {
+        if (eventId.isBlank() || eventId.length > 256 || content.length > 65536) return false
+        val packet = JSONObject().put("type", "input.standalone_event").put("event_id", eventId)
+            .put("content", content).toString()
+        if (!media.valid()) return false
+        return synchronized(this) { live && send(packet) }
     }
 
     @Volatile private var inputEpoch = 0L
-    fun microphone(enabled: Boolean) {
+    @Synchronized fun microphone(enabled: Boolean) {
+        if (closed) return
         if (enabled != (inputEpoch % 2L == 0L)) {
             inputEpoch++
             (media as? NativeMedia)?.microphone(enabled)
@@ -235,8 +266,9 @@ internal class OmniEngine(
     private fun sample(samples: ShortArray) {
         val begin = now()
         synchronized(this) {
-            if (!live) return
+            if (!live) { samples.fill(0); return }
             if (encoding || socket!!.queueSize() != 0L) {
+                samples.fill(0)
                 state = state.copy(droppedFrames = state.droppedFrames + 1)
                 return stop("backpressure")
             }
@@ -246,6 +278,7 @@ internal class OmniEngine(
                 try {
                     if (captured != encodedEpoch) { audio.clear(); encodedEpoch = captured }
                     val encoded = audio.encode(samples)
+                    if (synchronized(this) { !live }) return@execute
                     val frame = media.capture(profile) ?: return@execute stop("capture_denied")
                     try { append(frame, encoded, begin, captured) } finally { frame.jpeg.fill(0) }
                 } catch (_: Exception) { stop("capture_failed") }
@@ -271,27 +304,33 @@ internal class OmniEngine(
         // lifecycle lock. A close racing this work wins before enqueue.
         val input = JSONObject().put("input_id", id).put("audio_base64", encoded)
             .put("video_frames", JSONArray().put(jpeg))
-        val message = JSONObject().put("type", "input.append").put("input", input).toString()
-        if (!frame.current()) return stop("scope_lost")
-        synchronized(this) {
-            if (!live) return
-            if (!media.valid()) return stop("scope_lost")
-            if (now() - begin >= 1000) {
-                state = state.copy(droppedFrames = state.droppedFrames + 1)
-                return stop("stale_frame")
-            }
-            val packet = if (captured != inputEpoch || captured % 2L != 0L) {
+        var silent = false
+        while (true) {
+            if (!silent && (captured != inputEpoch || captured % 2L != 0L)) {
                 audio.clear()
                 input.put("audio_base64", Base64.getEncoder().encodeToString(ByteArray(64000)))
-                JSONObject().put("type","input.append").put("input",input).toString()
-            } else message
-            if (!send(packet)) return
-            encoding = false
-            lastInput = now()
-            if (firstInput == 0L) firstInput = lastInput
-            state = state.copy(units = state.units + 1, captureEncodeMs = elapsed,
-                silentUnits = state.silentUnits + (if (audio.silent) 1 else 0), jpegBytes = state.jpegBytes + frame.jpeg.size)
-            publish()
+                silent = true
+            }
+            val packet = JSONObject().put("type", "input.append").put("input", input).toString()
+            val valid = try { frame.validate(media) }
+                catch (_: Exception) { return stop("capture_failed") }
+            if (!valid) return stop("scope_lost")
+            synchronized(this) {
+                if (!live) return
+                if (now() - begin >= 1000) {
+                    state = state.copy(droppedFrames = state.droppedFrames + 1)
+                    return stop("stale_frame")
+                }
+                if (!silent && captured != inputEpoch) return@synchronized
+                if (!send(packet, frame)) return
+                encoding = false
+                lastInput = now()
+                if (firstInput == 0L) firstInput = lastInput
+                state = state.copy(units = state.units + 1, captureEncodeMs = elapsed,
+                    silentUnits = state.silentUnits + (if (silent || audio.silent) 1 else 0), jpegBytes = state.jpegBytes + frame.jpeg.size)
+                publish()
+                return
+            }
         }
     }
 

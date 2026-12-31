@@ -197,7 +197,7 @@ class BunnyPhoneService : AccessibilityService() {
                         PhoneOcrPolicy.filter(nodes, PhoneOcr.read(bytes)) == null) return null
                     if (!current()) return null
                     accepted = true
-                    return Frame(bytes, width, height, ::current)
+                    return Frame(bytes, width, height, epoch::enqueue, ::current)
                 } finally {
                     if (!accepted) bytes.fill(0)
                 }

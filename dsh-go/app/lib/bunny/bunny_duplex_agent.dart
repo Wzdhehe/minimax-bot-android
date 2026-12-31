@@ -81,8 +81,16 @@ class BunnyDuplex {
   /// stamp for FC and local confirmation. Progress comes from scoped tasks.
   Future<DuplexData> forward(String op, DuplexData envelope) async {
     final key = _key;
-    if (key == null || !const {'event', 'progress', 'confirm'}.contains(op))
+    if (key == null || !const {'event', 'progress', 'confirm'}.contains(op)) {
       return {'closed': true};
+    }
+    final screen = envelope['screen'];
+    if (screen is Map && (screen['protected'] == true || screen['blocked'] == true)) {
+      // A revocation is not a model event. Drop the entire payload, including any
+      // pending tool data. The native attempt and Node key isolate late events.
+      await _end(revoked: true);
+      return {'closed': true};
+    }
     if (op == 'event') {
       final event = envelope['event'] as Map;
       if (!const {
@@ -91,8 +99,9 @@ class BunnyDuplex {
         'response.unit.committed',
         'session.closed',
         'error',
-      }.contains(event['type']))
+      }.contains(event['type'])) {
         return {};
+      }
       envelope = {
         ...envelope,
         'event': {
@@ -140,14 +149,16 @@ class BunnyDuplex {
   }
 
   /// Invoke Main immediately. No model or Node acknowledgement is needed.
-  Future<void> stop() async {
+  Future<void> stop() => _end(revoked: false);
+
+  Future<void> _end({required bool revoked}) async {
     if (_closed) return;
     _closed = true;
     final key = _key;
     _key = null;
     await Future.wait([
       Future.sync(() => native('emergencyStop', {})),
-      if (key != null) call('duplex', {'op': 'close', 'key': key}),
+      if (key != null) call('duplex', {'op': revoked ? 'revoked' : 'close', 'key': key}),
     ]);
   }
 }

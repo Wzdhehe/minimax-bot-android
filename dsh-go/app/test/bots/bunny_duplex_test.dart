@@ -5,6 +5,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('unsupported Android cannot enable Omni but general stays available', (t) async {
+    final calls = <String>[];
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child:
+      BunnyDuplexSettings(general: const Text('normal'), call: (op, args) async {
+        calls.add(op);
+        return {'supportsOmni': false};
+      })))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Android 14'), findsOneWidget);
+    await t.tap(find.byKey(const Key('duplex.omni')));
+    await t.pumpAndSettle();
+    expect(calls, ['read']);
+    expect(find.text('normal'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
   for (final size in [const Size(320, 620), const Size(700, 320)]) {
     testWidgets('duplex transaction, external links and restore $size', (t) async {
       t.view.devicePixelRatio = 1;
@@ -139,7 +155,7 @@ void main() {
     await t.pumpAndSettle();
     expect(t.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
     await tap('save');
-    expect(find.textContaining('未更新'), findsOneWidget);
+    expect(find.textContaining(RegExp('未更新|Not updated')), findsOneWidget);
     await tap('cancel');
     expect(log, ['read', 'protect', 'save', 'unprotect']);
     expect(find.text('legacy'), findsOneWidget);

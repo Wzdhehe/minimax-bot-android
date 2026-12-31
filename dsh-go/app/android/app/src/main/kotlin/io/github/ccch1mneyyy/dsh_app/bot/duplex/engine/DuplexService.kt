@@ -21,7 +21,10 @@ internal class DuplexService : Service() {
         fun microphone(enabled: Boolean) { engine?.microphone(enabled) }
         private val expiry = Runnable { cancel() }
 
-        internal fun arm() = main.postDelayed(expiry, 30000)
+        internal fun arm() {
+            main.removeCallbacks(expiry)
+            if (owner === this) main.postDelayed(expiry, 30000)
+        }
         internal fun attached(s: DuplexService) {
             service = s
             ready(this)
@@ -32,9 +35,11 @@ internal class DuplexService : Service() {
             val s = requireNotNull(service)
             try {
                 check(grant.valid())
+                lateinit var connection: OmniEngine
                 val target = object : Events by events {
                     override fun state(value: Stats) {
                         if (value.phase == Phase.CLOSED) main.post {
+                            if (owner !== this@Ticket || engine !== connection) return@post
                             engine = null
                             if (keepAlive && value.terminal in setOf("timeout","context_exhausted","disconnected")) arm()
                             else release()
@@ -42,7 +47,7 @@ internal class DuplexService : Service() {
                         events.state(value)
                     }
                 }
-                val connection = OmniEngine(setup, key, NativeMedia(s, grant), target)
+                connection = OmniEngine(setup, key, NativeMedia(s, grant), target)
                 engine = connection
                 main.removeCallbacks(expiry)
                 connection.connect()

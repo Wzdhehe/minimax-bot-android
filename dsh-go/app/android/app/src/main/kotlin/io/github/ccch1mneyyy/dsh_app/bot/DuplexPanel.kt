@@ -14,6 +14,28 @@ internal class DuplexPanel(
     private val subtitle: (String, Boolean) -> Unit,
     private val clear: () -> Unit,
 ) : LinearLayout(owner.service) {
+    private fun t(zh: String, en: String) =
+        if (resources.configuration.locales[0].language == "zh") zh else en
+
+    private fun title(phase: DuplexPhase) = t(phase.title, when (phase) {
+        DuplexPhase.IDLE -> "Ready"
+        DuplexPhase.CONNECTING -> "Connecting"
+        DuplexPhase.LISTENING -> "Listening"
+        DuplexPhase.OBSERVING -> "Viewing screen"
+        DuplexPhase.OPERATING -> "Acting"
+        DuplexPhase.RECOVERING -> "Restoring"
+        DuplexPhase.TAKEOVER -> "Take over"
+        DuplexPhase.ERROR -> "Disconnected"
+        DuplexPhase.RESTRICTED -> "Screen restricted or access lost"
+        DuplexPhase.NETWORK -> "Network error"
+        DuplexPhase.KEY -> "Invalid API Key"
+        DuplexPhase.BALANCE -> "Insufficient balance"
+        DuplexPhase.MODEL -> "Model access denied"
+        DuplexPhase.CAPTURE -> "Capture unavailable"
+        DuplexPhase.MIC -> "Microphone unavailable"
+        DuplexPhase.CLOSED -> "Session ended"
+    })
+    private var failure: String? = null
     private val captions = DuplexCaption()
     // Keep emergency controls outside this scrollable area, including in landscape.
     private val content = LinearLayout(context).apply { orientation = VERTICAL }
@@ -62,14 +84,14 @@ internal class DuplexPanel(
             buttons.addView(this, LayoutParams(0, -2, 1f))
         }
 
-    private val startButton = button("开始全双工会话") { start() }
+    private val startButton = button(t("开始全双工会话", "Start duplex")) { start() }
     private val mic =
-        button("麦克风") {
+        button(t("麦克风", "Microphone")) {
             controls?.microphone()
             refresh()
         }
     private val speaker =
-        button("扬声器") {
+        button(t("扬声器", "Speaker")) {
             controls?.speaker()
             refresh()
         }
@@ -91,7 +113,10 @@ internal class DuplexPanel(
     fun restrict(value: Boolean) {
         if (restricted == value) return
         restricted = value
-        if (value) captions.retire()
+        if (value) {
+            captions.retire()
+            DuplexLink.pageChanged(owner.id, true)
+        }
         refresh()
     }
 
@@ -102,26 +127,26 @@ internal class DuplexPanel(
         mic.visibility = if (active) View.VISIBLE else View.GONE
         speaker.visibility = mic.visibility
         startButton.isEnabled = !restricted && live == null
-        val micTitle = if (live?.mic == true) "麦克风 · 开" else "麦克风 · 关"
+        val micTitle = if (live?.mic == true) t("麦克风 · 开", "Mic on") else t("麦克风 · 关", "Mic off")
         if (mic.text != micTitle) mic.text = micTitle
         speaker.isEnabled = live?.generates == true
         speaker.alpha = if (speaker.isEnabled) 1f else .55f
         val speakerTitle =
             when {
-                !speaker.isEnabled -> "扬声器不可用"
-                live?.sound == true -> "扬声器 · 开"
-                else -> "扬声器 · 关"
+                !speaker.isEnabled -> t("扬声器不可用", "Speaker unavailable")
+                live?.sound == true -> t("扬声器 · 开", "Speaker on")
+                else -> t("扬声器 · 关", "Speaker off")
             }
         if (speaker.text != speakerTitle) speaker.text = speakerTitle
         val info =
             when {
-                live == null -> "开始后持续上传已授权的屏幕画面和麦克风音频，连接可能计费。"
-                !active -> "请结束并重新打开悬浮窗"
+                live == null -> t("开始后持续上传已授权的屏幕画面和麦克风音频，连接可能计费。", "Starting continuously uploads authorized screen images and microphone audio. Charges may apply.")
+                !active -> listOfNotNull(failure, t("请结束并重新打开悬浮窗", "Close and reopen the overlay")).joinToString(" · ")
                 else ->
                     listOfNotNull(
-                            if (!live.mic) "麦克风已静音，连接仍可能计费。" else null,
-                            if (live.generates && !live.sound) "仅关闭本机播放。" else null,
-                            if (!live.generates) "本次未启用生成语音回复。" else null,
+                            if (!live.mic) t("麦克风已静音，连接仍可能计费。", "Mic muted. Charges may still apply. ") else null,
+                            if (live.generates && !live.sound) t("仅关闭本机播放。", "Local playback off. ") else null,
+                            if (!live.generates) t("本次未启用生成语音回复。", "Voice replies were not enabled.") else null,
                         )
                         .joinToString("")
             }
@@ -133,23 +158,27 @@ internal class DuplexPanel(
     private fun showStatus(live: DuplexControls) {
         if (owner.paused) return
         val phase =
-            if (live.running && live.phase == DuplexPhase.IDLE) "已请求启动" else live.phase.title
-        notice(if (live.running && !live.mic) "麦克风关 · $phase" else phase)
+            if (live.running && live.phase == DuplexPhase.IDLE) t("已请求启动", "Start requested") else title(live.phase)
+        notice(if (live.running && !live.mic) t("麦克风关 · $phase", "Mic off · $phase") else phase)
     }
 
     private fun start() {
         if (restricted || controls != null || owner.dead) return
         val profile = owner.profile ?: return
+        if (android.os.Build.VERSION.SDK_INT < 34) return notice(t("需要 Android 14 及以上","Requires Android 14+"))
+        if (BunnyPhoneHost.service !== owner.service) return notice(t("请开启无障碍服务","Enable accessibility"))
+        if (!owner.service.canCaptureWindow()) return notice(title(DuplexPhase.CAPTURE))
+        if (!profile.view.hasKey) return notice(title(DuplexPhase.KEY))
         if (!owner.streamAllowed() || owner.paused) {
-            notice("当前页面尚未通过核验")
+            notice(t("当前页面尚未通过核验", "Screen not verified"))
             return
         }
         if (!DuplexLink.prepared(owner.id)) {
-            notice("请返回 Bunny 准备全双工后再开始")
+            notice(t("请返回 Bunny 准备全双工后再开始", "Prepare duplex in Bunny first"))
             return
         }
         if (!SkydiveBridge.permission(context)) {
-            notice("授权后重新开始")
+            notice(t("授权后重新开始", "Grant microphone access and retry"))
             return
         }
         // A failed start can be retried in this window. Bind callbacks to this attempt.
@@ -178,7 +207,7 @@ internal class DuplexPanel(
         if (!session.start()) {
             session.close()
             controls = null
-            notice("全双工引擎不可用")
+            notice(t("全双工引擎不可用", "Duplex unavailable"))
             return
         }
         refresh()
@@ -189,9 +218,10 @@ internal class DuplexPanel(
         if (!live.running || owner.dead || phase == live.phase) return
         live.state(phase)
         if (!live.running || phase == DuplexPhase.TAKEOVER) {
+            failure = title(phase)
             close()
             owner.pause()
-            notice(if (phase == DuplexPhase.TAKEOVER) "请手动接管" else phase.title)
+            notice(if (phase == DuplexPhase.TAKEOVER) t("请手动接管", "Take over") else title(phase))
         } else showStatus(live)
     }
 
@@ -218,11 +248,12 @@ internal class DuplexPanel(
     fun invalidatePage() {
         // Invalidate pending review, approved batch, gesture and confirmation
         // through the existing port. Do not unpause a manually paused session.
+        DuplexLink.pageChanged(owner.id, false)
         controls?.pause(true)
     }
 
     fun targetReady() {
-        if (!owner.paused) controls?.let { showStatus(it) } ?: notice("待开始")
+        if (!owner.paused) controls?.let { showStatus(it) } ?: notice(t("待开始", "Ready"))
     }
 
     fun close() {
