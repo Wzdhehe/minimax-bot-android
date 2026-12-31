@@ -1,0 +1,16 @@
+baseline_commit=4b134ef767213cacb4653da50a7cc73b0f93538f
+branch=qa/v20-policy
+worktree=D:/mbotapp-qa-v20-policy
+host_os=win32 10.0.26300 x64
+node=v24.14.0
+java=openjdk 17.0.10 2024-01-16 LTS
+kotlinc=kotlinc-jvm 2.1.21 (JRE 17.0.10+7-LTS)
+flutter=3.47.9 / Dart 3.13.7
+android_sdk=D:/android-sdk/platforms/android-35/android.jar
+json_jar=json-20240303
+junit=junit-4.13.2 / hamcrest-core-1.3
+zxing=zxing-core-3.5.3
+test_fonts=D:/toolchains/test-fonts (DSH_TEST_FONT_DIR)
+temp_dir=D:/android-setup/tmp
+network=GitHub via explicit local proxy 127.0.0.1:7897 only for fetch/push/ls-remote
+data=synthetic only; no phone, account, paid model or private content

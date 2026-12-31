@@ -1,0 +1,31 @@
+# Independent Node checks (synthetic data only)
+
+## Behavior checks (green)
+cwd: any (paths passed absolute; modules resolve relative to test file)
+command: node --test dsh-go/tooling/bunny-reliability/v20-policy/node/test-v20-behavior.mjs
+result: tests 3 / pass 3 / fail 0
+- ordinary same-package window change retires old approval without changing targetId (new pageId requires new observe)
+- synthetic new package and A -> B -> A destination proofs (demo.gamma accepted without allowlist)
+- duplex controller keeps one session across A -> B -> A and rejects the old observation
+
+## Contract checks (red on fixed baseline)
+command: node --test dsh-go/tooling/bunny-reliability/v20-policy/node/test-v20-contracts.mjs
+result: tests 8 / pass 2 / fail 6
+FAIL accessibility XML declares typeWindowsChanged consumed by refreshForeground
+  dsh-go/app/android/app/src/bunny/res/xml/bunny_phone.xml lacks typeWindowsChanged (also xml-v34)
+FAIL accessibility XML declares flagRetrieveInteractiveWindows for windows.single/any guards
+  bunny_phone.xml lacks flagRetrieveInteractiveWindows (also xml-v34)
+FAIL accessibility XML declares canPerformGestures for dispatchGesture
+  bunny_phone.xml canPerformGestures is empty (also xml-v34)
+FAIL accessibility XML declares typeViewTextChanged consumed by BunnyPhoneService
+  bunny_phone.xml lacks typeViewTextChanged (also xml-v34)
+PASS v34 accessibility XML keeps screenshot capability (canTakeScreenshot=true)
+FAIL native Duplex screen envelope exposes protection fields consumed by Node
+  DuplexLink.screen() emits only targetId/app/foreground/version/pageId/rotation;
+  consumer checks exist at bunny-duplex.mjs:36 and bunny-duplex-bridge.mjs:49,168
+FAIL legacy standalone Phone Use still has a reachable target configuration path
+  native BunnyPhoneHost still requires prefs app/permitted for non-Skydive target,
+  but no production Dart file under dsh-go/app/lib contains phoneSelect/phoneAllow
+PASS duplex bridge revokes only when caller supplies protected/blocked screen flag
+  (characterization: native-shaped screen progress returns sent=true; synthetic protected/blocked returns {closed:true})
+exit=1

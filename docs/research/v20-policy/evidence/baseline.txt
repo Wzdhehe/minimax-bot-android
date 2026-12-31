@@ -1,0 +1,25 @@
+# Baseline verification at 4b134ef767213cacb4653da50a7cc73b0f93538f (branch qa/v20-policy)
+
+## Node baseline
+cwd: dsh-go/tooling/android-node-probe
+command: node --test test-bunny-skydive.mjs test-bunny-duplex.mjs test-bunny-phone.mjs
+result: tests 83 / pass 83 / fail 0 (independent rerun; not copying docs' larger totals)
+
+## Kotlin/JVM baseline
+command: dsh-go/tooling/bunny-reliability/v20-policy/jvm/run-jvm.ps1 -Suite baseline
+result: OK (89 tests), 10 existing test classes:
+DuplexTest, PhoneFlowTest, PhoneOcrTest, PhonePointerTest, PhoneScreenshotTest,
+SkydivePolicyTest, SkydiveVoiceTest, SkyPresentationTest, SkyStateTest, EngineTest
+product subset compiled from fixed commit with Android 35 stubs + org.json + Flutter embedding + JUnit + ZXing + okhttp.
+
+## Flutter baseline
+command:
+$env:PATH='D:/toolchains/flutter/bin;'+$env:PATH
+$env:PUB_CACHE='D:/android-setup/pub-cache'; $env:TEMP='D:/android-setup/tmp'; $env:TMP='D:/android-setup/tmp'
+$env:DSH_TEST_FONT_DIR='D:/toolchains/test-fonts'
+cd dsh-go/app
+flutter test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true \
+  test/bots/bunny_v20_navigation_test.dart test/bots/bunny_skydive_scope_test.dart \
+  test/bots/bunny_overlay_test.dart test/bots/bunny_phone_test.dart test/bots/bunny_duplex_test.dart
+result: +18 All tests passed! (exit 0)
+environment note: first run without DSH_TEST_FONT_DIR failed because default font path is Linux /usr/share/fonts/noto-cjk; D:/toolchains/test-fonts exists and was used. flutter pub get --offline generated .dart_tool/package_config.json with test_api 0.7.12 (lock says 0.7.14) and temporarily touched pubspec.lock and lib/l10n/gen/app_localizations.dart; both tracked files were restored with git checkout and are not part of this change.

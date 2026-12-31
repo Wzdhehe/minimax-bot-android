@@ -1,0 +1,22 @@
+# Independent JVM checks (synthetic data only; Android services/UI replaced by fakes)
+
+## Checks (green)
+command: dsh-go/tooling/bunny-reliability/v20-policy/jvm/run-jvm.ps1 -Suite checks
+result: OK (7 tests), exit 0
+- noPreselectionAndLegacyPhoneBoundary
+- policyRotationWindowAndRevocation
+- phoneGateExpiryAndOldGrantRejection
+- ababSwitchDuringCaptureWipesPixelsAndDropsOcrLabels
+- sensitiveOcrLinesRejectTheWholeFrame
+- pauseWithoutSafeAckLeavesPresentationPending (characterization of D-02)
+- bridgeHasExplicitPauseAckOnLegacyExecuteAndSwitchPaths
+
+## Red checks on fixed baseline
+command: dsh-go/tooling/bunny-reliability/v20-policy/jvm/run-jvm.ps1 -Suite red
+result: Tests run: 2, Failures: 2, exit 1
+1) ocrTimeoutOrBusyMustNotBeAcceptedAsNoText
+   AssertionError: OCR failure on a sparse screen must reject the frame expected null, but was:<[]>
+   at V20PolicyRedTest.kt:24
+2) duplexGestureCompletionMustAcknowledgePendingPause
+   AssertionError: DuplexLink gesture completion must acknowledge a pending pause via window.paused(...) like SkydiveBridge.execute/switchApp
+   at V20PolicyRedTest.kt:36
