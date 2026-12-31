@@ -315,5 +315,5 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     void launch(w,text,{resume});
     return snap(w);
   }
-  return {call,close,owns:id=>s?.history===id};
+  return {call,close,busy:()=>!!(s||device),owns:id=>s?.history===id};
 }

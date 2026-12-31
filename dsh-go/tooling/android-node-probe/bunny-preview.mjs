@@ -38,6 +38,7 @@ import {autonomy,wakeContract,dispatchKey} from './bunny-chief-autonomy.mjs';
 import {dispatchProject} from './bunny-chief-projects.mjs';
 import { bindBrowserSession } from './bunny-browser-sessions.mjs';
 import { browserPolicy, browserStatus, MAIN_BROWSER } from './bunny-browser.mjs';
+import { duplexBridge } from './bunny-duplex-bridge.mjs';
 import { createSkydive } from './bunny-skydive.mjs';
 import { phoneStatus } from './bunny-phone.mjs';
 import { createDeliverableStore } from './bunny-files.mjs';
@@ -1244,6 +1245,14 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       },()=>{});
       return parts.join('\n');
   }
+  let openingSky=0;
+  const duplex=duplexBridge({
+    identity:()=>{const h=historyIdentity();return {owner:h.historyScope??scope(),epoch:h.historyEpoch??scope()};},
+    // NativeModelBroker resolves a catalog route even for local web RPCs.
+    // No messages or completion requests may cross this adapter.
+    model:available.find(m=>m.modelId==='MiniCPM-o-5.5')??available[0],
+    client:createNativeProbeClient(models,30000),bindBrowser,releaseBrowser,signal,
+  });
   skydive=createSkydive({
     identity:()=>{const h=historyIdentity();return {owner:h.historyScope??scope(),epoch:h.historyEpoch??scope()};},
     read:k=>api.readBunnySetting(store.db,k),write:(k,v)=>api.writeBunnySetting(store.db,k,v),
@@ -2052,7 +2061,16 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { ...confirmHistory(identity), active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
-    if(path==='/skydive')return skydive.call(body);
+    if(path==='/duplex'){
+      if(body.op==='start'&&(openingSky||skydive.busy()))throw Error('busy');
+      return duplex.call(body);
+    }
+    if(path==='/skydive'){
+      if(body.op!=='open')return skydive.call(body);
+      if(duplex.busy())throw Error('busy');
+      openingSky++;
+      try{return await skydive.call(body);}finally{openingSky--;}
+    }
     if(path==='/composerCatalog')return composer.catalog(body,signal);
     if(path==='/widgets')return widgets.set(body);
     if (path === '/plugins') {
@@ -2554,7 +2572,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return reply(200,page);
       }
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(skydive|composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(duplex|skydive|composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;
@@ -2579,6 +2597,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
   wakes.request('peer');
   onReady();
   return { done: pump.done, async close() {
+    duplex.close();
     skydive.close();
     deviceMcp?.close();
     if(toolRuntime){
