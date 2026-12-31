@@ -1572,3 +1572,7 @@ feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/�
 ## V20-C · Skydive 设置与悬浮窗 · feat/v20-skydive-ui
 
 基于 fix/v19-combined 的 daf249f7，产品提交 08d96db5。Flutter 移除预选和允许列表，普通与全双工共用禁止列表及指针设置。SkyWindow.foreground(epoch, SkyAccess) 只呈现原生策略结果，动作暂停以执行器安全点为准。合入前需 A 替换原生开窗和切换时的固定目标检查，B 处理 Agent 与 DuplexLink 归属刷新。独立分支仍保留 V19 原生限制。见 [C 组测试及接线](qa/v20-skydive-ui.md)。
+
+## V20.1-C · MiniCPM Omni 全双工可靠性 · fix/v20.1-duplex-safety
+
+基线 4b134ef7，产品 446692d1。MCode Red.kt 的切换后旧帧由 1 次入队降至 0 次。DuplexLink 绑定唯一窗口范围、释放手势执行锁并回报暂停安全点，受限时原生关停并通知 Node。全双工设置和启动增加 Android 14+ 检查与分类错误。JVM 87 项、回环引擎 14 项、Node 29 项、Flutter 27 项、独立 Dart 桥和静态分析通过。未连接真实服务，未测试真机或构建 APK。原生事件去重、A 侧超时清理、prepareVoice 结构化失败仍需主控与 A 接线，见 [复现与边界](qa/v20.1-duplex-safety.md)。
