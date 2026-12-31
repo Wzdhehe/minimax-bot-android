@@ -79,13 +79,13 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.textContaining('1 manually blocked'), findsOneWidget);
-    expect(find.text('Choose one app'), findsOneWidget);
+    expect(find.text('Choose one app'), findsNothing);
     await tap('phone.restrictions');
     await tap('phone.block.org.demo.maps');
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.textContaining('0 manually blocked'), findsOneWidget);
-    expect(find.text('Choose one app'), findsOneWidget);
+    expect(find.text('Choose one app'), findsNothing);
     await tap('bunny.preferences.phone');
     expect(state['enabled'], isFalse);
   });
@@ -270,11 +270,8 @@ void main() {
         case 'phoneEnable':
           state['enabled'] = call.arguments['on'];
         case 'phoneApps':
-          return [
-            {'name': 'Demo', 'package': 'com.example.demo'},
-          ];
         case 'phoneSelect':
-          state['app'] = call.arguments['app'];
+          fail('Unexpected preselection');
         case 'phoneAccess':
           state['connected'] = true;
         case 'phoneUninstall':
@@ -299,9 +296,8 @@ void main() {
     expect(log, isNot(contains('phoneEnable')));
     await tap(find.byKey(toggle));
     await tap(find.text('Enable'));
-    await tap(find.text('Allowed app'));
-    await tap(find.text('Demo'));
-    expect(find.text('com.example.demo'), findsOneWidget);
+    expect(find.text('Allowed app'), findsNothing);
+    expect(log, isNot(contains('phoneSelect')));
     await tap(find.text('Accessibility service'));
     expect(find.text('Ready for chat and tasks'), findsOneWidget);
     await tap(find.byKey(toggle));

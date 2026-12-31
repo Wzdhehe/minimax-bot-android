@@ -419,3 +419,52 @@ test('ordinary absent capability, rejected, stale and unproven switches never re
     f.close();
   }
 });
+
+test('foreground change retires the previous approval and requires a new observation',async()=>{
+  const f=fixture({answer:(_,emit)=>emitTool(emit)});
+  const start=await f.send('open');
+  await f.input('first',{navigation:true});
+  const old=(await f.read()).approval;
+  assert.ok(old);
+  const to={navigation:true,targetId:'new:2',app:'test.other',pageId:'p2'};
+  const next=await f.send('foreground',to);
+  assert.equal(next.sessionId,start.sessionId);
+  assert.equal(next.approval,undefined);
+  assert.equal((await f.send('check',{...to,commandId:old.commandId})).admitted,false);
+  await assert.rejects(f.send('foreground',{...target,navigation:true}));
+  const again=await f.input('second',to);
+  assert.equal(again.approval.read,true);
+  assert.equal(again.approval.targetId,to.targetId);
+  assert.equal(f.sessions.length,0);
+  f.close();
+});
+
+test('return from a blocked app while idle never starts work or closes the overlay',async()=>{
+  const f=fixture();
+  const start=await f.send('open');
+  await f.send('pause',{status:'stopped'});
+  const to={...target,navigation:true,targetId:'fresh',pageId:'returned'};
+  await f.send('foreground',to);
+  const resumed=await f.send('resume',{...to,order:1});
+  assert.equal(resumed.sessionId,start.sessionId);
+  assert.equal(resumed.phase,'ready');
+  assert.equal(f.requests.length,0);
+  assert.equal(f.sessions.length,0);
+  f.close();
+});
+
+test('a paused task waits for explicit resume and a new observation on return',async()=>{
+  const f=fixture({answer:(n,emit)=>n===1?emitTool(emit):emit(say('ready'))});
+  await f.send('open');await f.input('first',{navigation:true});await f.read();await f.commit();await tick();
+  const paused=await f.send('pause',{status:'stopped'});
+  const to={...target,navigation:true,targetId:'return:2',pageId:'fresh'};
+  const next=await f.send('foreground',to);
+  assert.equal(next.phase,'paused');
+  assert.equal(next.approval,undefined);
+  const result=await f.send('resume',{...to,order:2});
+  assert.equal(result.runId,paused.runId);
+  assert.equal(result.approval.read,true);
+  assert.equal(result.approval.targetId,to.targetId);
+  assert.equal(f.sessions.length,1);
+  f.close();
+});

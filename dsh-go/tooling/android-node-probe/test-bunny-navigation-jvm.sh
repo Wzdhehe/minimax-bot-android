@@ -8,6 +8,6 @@ cp="${JSON_JAR:?}:${ANDROID_JAR:?}"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 kotlinc -nowarn -jvm-target 17 -cp "$cp" fixtures/navigation/{Bot,Engine,Flutter,Replay,Vault}.kt \
-  "$bot"/{SkyState,SkyNavigation,DuplexLink,DuplexRuntime,DuplexState,duplex/engine/Duplex}.kt -d "$out/test.jar"
+  "$bot"/{SkyState,SkyNavigation,SkydivePolicy,DuplexLink,DuplexRuntime,DuplexState,duplex/engine/Duplex}.kt -d "$out/test.jar"
 kotlinc -nowarn fixtures/navigation/Fake.kt -d "$out/clock.jar"
 kotlin -cp "$out/clock.jar:$out/test.jar:$cp" io.github.ccch1mneyyy.dsh_app.bot.ReplayKt

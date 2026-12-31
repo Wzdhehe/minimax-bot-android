@@ -309,7 +309,7 @@ class _EditorState extends State<_Editor> with WidgetsBindingObserver {
                   ),
                 const SizedBox(height: 16),
                 Text(
-                  '目前仅适配 MiniCPM-o 5.5，因其提供国内可用的全双工音视频接口。Bunny 与服务商无商业合作关系。\n\n当前音视频会话约消耗 0.45 积分/分钟。\n新用户注册赠送 100 积分，每日签到可领取 10 积分，具体以平台实际规则为准。',
+                  '目前仅适配 MiniCPM-o 5.5，因其提供国内可用的全双工音视频接口。Bunny 与服务商无商业合作关系。\n\n当前音视频会话约消耗 0.45 积分/分钟。价格以平台实际规则为准。',
                   style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],

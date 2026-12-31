@@ -134,10 +134,10 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             click?.let { setOnClickListener { it() } }
         }
 
-    private val status = label("请切入目标").apply { contentDescription = null }
+    private val status = label("等待页面核验").apply { contentDescription = null }
     private val shrink = label("−", "收起") { expand(!expanded) }
     private val pause = label("暂停", "暂停动作") { if (owner.paused) owner.resume() else owner.pause() }
-    private val end = label("结束", "停止并关闭") { SkydiveBridge.shutdown() }
+    private val end = label("结束", if (duplex) "断开会话并关闭悬浮窗" else "结束任务并关闭悬浮窗") { SkydiveBridge.shutdown() }
     private val model =
         label("模型", "模型和思考") {
             if (!holding()) {
@@ -165,7 +165,6 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             maxLines = 2
             background =
                 GradientDrawable().apply {
-                    if (duplex) cornerRadius = dp(8).toFloat()
                     setColor(Color.BLACK)
                     setStroke(dp(1), 0xff555555.toInt())
                 }
@@ -214,7 +213,9 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         page("")
     }
 
-    private val disabled get() = owner.dead || owner.access.current == null
+    private val presentation = SkyPresentation()
+    private var retired = false
+    private val disabled get() = owner.dead || retired || presentation.restricted || owner.access.current == null
     private var expanded = true
     private var dragging = false
     private var right = false
@@ -307,7 +308,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         focus(false)
         // IME dismissal is asynchronous. Never queue text for a later foreground app.
         if (!owner.ready() || !owner.service.safeForResume(owner.target)) {
-            notice("目标页面未就绪，文字已保留，请稍后重试")
+            notice("当前页面未就绪，文字已保留，请稍后重试")
             return
         }
         owner.emit("submit", value = text)
@@ -393,19 +394,32 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun notice(text: String) {
-        if (status.text != text) status.text = text
+        val title = if (disabled || presentation.pending) presentation.title(text) else text
+        if (status.text != title) status.text = title
+    }
+
+    private fun updatePause() {
+        val text = when {
+            presentation.pending -> "等待"
+            owner.paused -> "继续"
+            else -> "暂停"
+        }
+        if (pause.text != text) {
+            pause.text = text
+            pause.contentDescription = if (presentation.pending) "等待安全点" else text + "动作"
+        }
+        pause.isEnabled = !retired && (!owner.paused || presentation.canResume)
     }
 
     fun paused(safe: Boolean) {
-        pause.text = if (safe) "继续" else "等待"
-        pause.contentDescription = if (safe) "继续动作" else "等待安全点"
-        pause.isEnabled = safe
-        notice(if (safe) "已暂停" else "正在停止")
+        presentation.paused(safe)
+        updatePause()
+        notice(presentation.title(activity))
     }
 
     fun resumed() {
-        pause.text = "暂停"
-        pause.contentDescription = "暂停动作"
+        presentation.resumed()
+        updatePause()
         notice("重新核验")
     }
 
@@ -417,7 +431,35 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         clear()
     }
 
+    // Called on main after the host has fenced access. Never inspect the foreground window here.
+    fun foreground(epoch: Long, access: SkyAccess) {
+        if (owner.dead || retired || !presentation.foreground(epoch, access)) return
+        if (disabled) {
+            activity = "等待状态更新"
+            interrupt()
+            input?.abort()
+            focus(false)
+            clear()
+            showReview(null)
+            options.visibility = View.GONE
+        }
+        for (v in listOf(toggle, draft, send, hold, model)) v.isEnabled = !disabled
+        panel?.restrict(disabled)
+        updatePause()
+        if (disabled || owner.paused) notice(presentation.title(activity)) else targetReady()
+    }
+
+    // Legacy host irreversibly invalidated its target. Never revive that session.
+    fun leftTarget() {
+        foreground(Long.MAX_VALUE, SkyAccess.UNAVAILABLE)
+        retired = true
+        panel?.close()
+        updatePause()
+        notice("页面不可用")
+    }
+
     fun targetReady() {
+        if (disabled) return
         if (duplex) { panel?.targetReady(); return }
         if (!owner.paused && input?.active == null) notice(activity)
     }
@@ -452,6 +494,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun render(a: Map<*, *>) {
+        if (disabled || owner.dead) return
         if (duplex) {
             showReview(a["approval"] as? Map<*, *>)
             return
@@ -463,7 +506,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             "phone_outcome_unknown" -> "操作结果未知，请手动检查"
             "page_changed", "stale" -> "页面已变化，请重新确认"
             null, "" -> (a["activity"] as? String)?.take(48)?.ifBlank { null } ?: "待命"
-            else -> "操作未完成，请检查目标页面或模型设置"
+            else -> "操作未完成，请检查当前页面或模型设置"
         }
         if (owner.ready() && input?.active == null && status.text != activity) notice(activity)
         val effort = (a["selection"] as? Map<*, *>)?.get("effort") as? String
@@ -577,7 +620,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                     type == "voiceError" && value == "foreground_required" -> "回 Bunny 准备录音"
                     type == "voiceError" && value == "asr_unconfigured" -> "请配置语音识别"
                     type == "voiceError" || type == "voiceCancelled" -> "请重录"
-                    owner.paused -> "已暂停"
+                    owner.paused -> presentation.title(activity)
                     else -> activity
                 })
             }
@@ -600,7 +643,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 }
                 val warning = if (maximumMs > 0 && maximumMs-elapsed <= 5000) " · 即将超时" else ""
                 notice((elapsed / 1000).toString() + " 秒" + warning)
-                hold.text = if (outside) "松手取消" else "松开发送，上滑取消"
+                updateHoldHint()
                 main.postDelayed(this, 1000)
             }
         }
@@ -649,8 +692,13 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             }
     }
 
+    private fun updateHoldHint() {
+        val hint = if (outside) "松手取消" else "松开发送，上滑取消"
+        if (hold.text != hint) hold.text = hint
+    }
+
     private fun interrupt() {
-        if (input?.held == true) notice(if (owner.paused) "已暂停" else activity)
+        if (input?.held == true) notice(presentation.title(activity))
         main.removeCallbacks(begin)
         main.removeCallbacks(tick)
         pointer = -1
@@ -703,11 +751,11 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                     input?.up(outside || expired || !authorized() || owner.dead)
                     interrupt()
                     notice(
-                        if (expired) "超时，请重录" else if (input?.active != null) "识别中" else if (owner.paused) "已暂停" else activity
+                        if (expired) "超时，请重录" else if (input?.active != null) "识别中" else presentation.title(activity)
                     )
                     place()
                 } else if (input?.recording == true)
-                    hold.text = if (outside) "松手取消" else "松开发送，上滑取消"
+                    updateHoldHint()
             }
             else -> interrupt()
         }
@@ -909,7 +957,9 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 wm.removeViewImmediate(caption)
             }
         } else {
-            sub.x = p.x + (root.width - caption.measuredWidth) / 2
+            val xCenter = p.x + (root.width - caption.measuredWidth) / 2
+            if (captionAdded && sub.x == xCenter && sub.y == top && sub.width == caption.measuredWidth) return
+            sub.x = xCenter
             sub.y = top
             sub.width = caption.measuredWidth
             if (!captionAdded) {
@@ -942,6 +992,12 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         p.y = prefs.getInt("y", dp(140))
         p.x = if (right) safe().right else safe().left
         p.width = minOf(dp(360), safe().right - safe().left).coerceAtLeast(1)
+        if (Build.VERSION.SDK_INT >= 26) {
+            // The fixed emergency row must keep both labels readable at large font scales.
+            for (v in listOf(pause, end, status)) v.setAutoSizeTextTypeUniformWithConfiguration(
+                dp(11), maxOf(dp(12), v.textSize.toInt()), 1, android.util.TypedValue.COMPLEX_UNIT_PX
+            )
+        }
         header.addView(status, LinearLayout.LayoutParams(0, -1, 1f))
         status.setOnTouchListener { _, e -> drag(e) }
         for (v in listOf(model, shrink, pause, end)) header.addView(v, dp(48), -1)

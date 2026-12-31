@@ -3,6 +3,16 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20 联合验收基线 fix/v20-combined
+
+V19 daf249f7 上合入 A 62baa387、B bef36731 和 C 87737d83。C 的离线包通过 25 项 SHA256 校验与 Git bundle 核验。下面各组文档保留分支独立开发时的限制，以此节为联合状态。
+
+- 左侧 Skydive 无需预选应用。普通模式和 MiniCPM 全双工共用 Android 黑名单，普通可启动应用默认允许。原生系统保护、锁屏、账号边界、动作和截图审批保留。非悬浮窗的独立任务 Phone Use 仍走原授权逻辑。全双工没有独立 WebView 控制工具。
+- 已注册 SkyNavigation 策略。显式切换只接受确认过的精确包名，重新检查来源页和目标，等待系统活动窗口变化后按新身份复核。应用手动切换走 foregroundChanged 和新页面证明，旧审批、坐标和迟到结果不能授权新页面操作。遇到黑名单、受保护内容或无法确认窗口时停止操作。普通模式回到允许应用仍需手动继续，未确定结果不重放。
+- 摄像头不参与。Android 14+ 授权窗口取帧。无法证明帧仍有效、权限失效或分辨率改变可能结束全双工连接，需重新准备。不复用旧图。已交给 Android 的手势不能保证撤回。手机系统可能限制从后台拉起其他应用，尚需小米真机验证。
+- 宿主 Node 150 项回归及 28 项 duplex，独立 Dart 全双工桥断言通过。Kotlin/JVM 编译已选产品和测试文件，JUnit 116 项，另有原生切换回放。首次联合回放发现提前检查执行锁，已修复并复跑。Kotlin 有弃用提示。Flutter 导航测试需 Flutter runner 提供 dart:ui，入口为 test/bots/bunny_v20_navigation_test.dart。未构建 APK，未连真机或真实付费服务。
+- Flutter Preview 八个测试文件共 40 项通过，含普通模式导航回放。
+
 ## V20-B 跨应用执行与连续性
 
 基于 daf249f7，独立分支 feat/v20-skydive-continuity。两种模式的切换能力受 Android 策略适配器控制。A 未安装策略时禁止跨应用。详见 [V20-B 接口、浏览器边界和宿主测试](qa/v20-skydive-continuity.md)。Node 111 项通过，Kotlin 和 Dart 桥接使用替身验证。待 A/C 联调和真机验收。
@@ -1558,3 +1568,7 @@ fix/v15-permissions 从 f411d72 开发，核心 3f83af2，接线 dfe1029，兼�
 ## V19 CodexC · Skydive 全双工配置与控制窗
 
 feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/全双工切换、账号隔离加密配置及 Omni 控制窗，保留 V18 通用输入。Flutter 23 项、宿主 JVM 74 项通过。待 A 注册 DuplexRuntime.create 和 B 接入原授权执行链，未连接付费服务或测试设备。详见 [V19 C 验收与接线](qa/v19-duplex-ui.md)。
+
+## V20-C · Skydive 设置与悬浮窗 · feat/v20-skydive-ui
+
+基于 fix/v19-combined 的 daf249f7，产品提交 08d96db5。Flutter 移除预选和允许列表，普通与全双工共用禁止列表及指针设置。SkyWindow.foreground(epoch, SkyAccess) 只呈现原生策略结果，动作暂停以执行器安全点为准。合入前需 A 替换原生开窗和切换时的固定目标检查，B 处理 Agent 与 DuplexLink 归属刷新。独立分支仍保留 V19 原生限制。见 [C 组测试及接线](qa/v20-skydive-ui.md)。

@@ -45,7 +45,7 @@ internal object BunnyPhoneHost {
     fun inScope(c: Context, app: String) = enabled(c) &&
         if (SkydiveBridge.opened) SkydiveBridge.page()?.app == app && app !in blocked(c)
         else prefs(c).getString("app",null) == app && PhoneScope.matches(app,permitted(c),blocked(c))
-    private fun blocked(c: Context) = prefs(c).getStringSet("blocked",emptySet()).orEmpty()
+    internal fun blocked(c: Context) = prefs(c).getStringSet("blocked",emptySet()).orEmpty()
 
     @Suppress("DEPRECATION")
     private fun supported(c: Context, app: String): Boolean {

@@ -251,9 +251,16 @@ internal class DuplexCaption {
         return text.takeIf { it != before }
     }
 
-    fun close() {
-        closed = true
+    // Never reassemble speech from a restricted foreground, including late full_text.
+    fun retire(through: Long = turn) {
+        turn = maxOf(turn, through)
+        ended = true
         pending.clear()
         text = ""
+    }
+
+    fun close() {
+        closed = true
+        retire()
     }
 }

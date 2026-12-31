@@ -82,7 +82,7 @@ internal object DuplexLink {
         val status = s.handoff(a,cmd)
         if (status != "stopped") return reply.success(mapOf("commandId" to cmd, "status" to status))
         check(s.fence.activate(cmd))
-        navigate(p,s,dest,until,{ s.matches(a) && s.approved == cmd }) { ok ->
+        navigate(p,s,dest,until,{ s.matches(a) && s.fence.executing() }) { ok ->
             val arrival = if (ok) runCatching { s.proof(a) }.getOrNull() else null
             reply.success(mapOf("commandId" to cmd,"status" to if (arrival?.get("ready")==true) "stopped" else "unknown",
                 "arrival" to arrival?.plus("foreground" to dest)))
@@ -109,7 +109,7 @@ private fun navigate(p: SkyAppPolicy, s: SkydiveBridge.Session, dest: String, de
     var finished = false
     fun current() = !finished && !s.paused && scoped() && SystemClock.elapsedRealtime() < deadline &&
         SkyNavigation.permits(p,s,dest)
-    check(current() && s.target != dest && SkyNavigation.safe(s,p) && s.fence.begin())
+    check(!s.paused && s.target != dest && SkyNavigation.safe(s,p) && s.fence.begin())
     fun finish(result: Boolean) {
         if (finished) return
         val ok = runCatching { result && current() && s.target == dest && s.targetId != source &&
@@ -119,6 +119,7 @@ private fun navigate(p: SkyAppPolicy, s: SkydiveBridge.Session, dest: String, de
         done(ok)
     }
     mainThread.postDelayed({ finish(false) }, (deadline-SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+    if (!current()) return finish(false)
     try { p.switchApp(s.id,source,dest,deadline,::current,::finish) }
     catch (_: Exception) { finish(false) }
 }
@@ -301,10 +302,17 @@ private class OmniPort(
             }
         }
         override fun tool(id: String, name: String, arguments: JSONObject) {
+            val source = owner.targetId
+            val sourcePage = owner.page
             val args = arguments.toString()
             val step = arguments.optJSONArray("steps")?.optJSONObject(0)
             val dest = if (name=="mobile_batch" && step?.optString("op")=="switch_app") step.optString("target") else null
-            post { event("response.tool_call.done", mapOf("tool_call_id" to id,
+            post {
+                if (owner.targetId != source || owner.page != sourcePage) {
+                    connection?.result(id,"Screen changed. Observe again.")
+                    return@post
+                }
+                event("response.tool_call.done", mapOf("tool_call_id" to id,
                 "call" to mapOf("name" to name,"arguments" to args)),dest) }
         }
         override fun subtitle(delta: String) = post {
@@ -484,26 +492,24 @@ private class OmniPort(
                 val originalRun = run
                 if (dest != null) {
                     navigate(requireNotNull(policy),owner,dest,deadline,{
-                        !dead && generation == token && originalRun == run && approved?.get("commandId")==saved["commandId"]
+                        !dead && generation == token && originalRun == run && owner.fence.executing()
                     }) { ok ->
                         if (!ok) reject(r)
                         else try { answer(r,mapOf("ok" to true)) } catch (_: Exception) { reject(r) }
                     }
                     return
                 }
-                // Back acquires the fence inside SkydiveBridge.execute.
-                val owns = (a["params"] as Fields)["op"] != "back"
-                if (owns) check(owner.fence.begin())
+                check(owner.fence.begin())
                 try {
                     owner.service.duplexGesture(owner.target,a["params"] as Fields, {
                     !dead && token == generation && originalRun == run && !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline
                     }) { result ->
-                        if (owns) owner.fence.end()
+                        owner.fence.end()
                         if (dead || token != generation || originalRun != run || owner.paused || !req.stillCurrent()) reject(r)
                         else try { answer(r,result) } catch (_: Exception) { reject(r) }
                     }
                 } catch (error: Exception) {
-                    if (owns) owner.fence.end()
+                    owner.fence.end()
                     throw error
                 }
             }

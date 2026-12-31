@@ -24,6 +24,9 @@ class BunnySkydiveController {
     if (_installed) {
       _owner = this;
       _channel.setMethodCallHandler((m) async {
+        if (m.method == 'foregroundChanged' && m.arguments is Map) {
+          return event({...Map<String, dynamic>.from(m.arguments as Map), 'type': 'foregroundChanged'});
+        }
         if (m.method != 'event' || m.arguments is! Map) return false;
         return event(Map<String, dynamic>.from(m.arguments as Map));
       });
@@ -191,6 +194,10 @@ class BunnySkydiveController {
           targetId != null && targetId != target['targetId']) {
         return;
       }
+      if (resume && target['navigation'] == true) {
+        await _apply(await _request('foreground', target), epoch);
+        if (!_valid(epoch) || serial != _serial || revision != _state['revision']) return;
+      }
       await _apply(
         await _request(resume ? 'resume' : 'input', {...target, 'order': order, if (!resume) 'text': text}),
         epoch,
@@ -285,13 +292,21 @@ class BunnySkydiveController {
     if (e['runId'] != _state['runId'] || e['revision'] != _state['revision']) return false;
     try {
       switch (type) {
+        case 'foregroundChanged':
+          _serial++;
+          _presses.clear();
+          if (e['ready'] != true) return true; // native pause owns revocation
+          final serial = _serial;
+          final snapshot = await _target();
+          if (!_valid(epoch) || serial != _serial || snapshot['targetId'] != e['targetId']) return true;
+          await _apply(await _request('foreground', snapshot), epoch);
         case 'select':
           final selection = Map<String, dynamic>.from(e['selection'] as Map);
           await _apply(await _request('select', {'selection': selection}), epoch);
         case 'submit':
           if (e['text'] is! String) return false;
           if (e['commandId'] is String && !_commands.add(e['commandId'])) return false;
-          await _submit(epoch, e['text']);
+          await _submit(epoch, e['text'], targetId: e['targetId'] as String?);
         case 'approve':
         case 'deny':
           final a = _state['approval'];
@@ -350,6 +365,7 @@ class BunnySkydiveController {
       }
       return true;
     } catch (_) {
+      if (type == 'foregroundChanged') return false;
       if (_valid(epoch)) await close();
       return false;
     }

@@ -292,6 +292,26 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       return snap(w);
     }
     if(w.runId!==b.runId||b.revision!==w.revision)fail('expired');
+    if(b.op==='foreground'){
+      if(!token(b.app)||!token(b.targetId)||!token(b.pageId)||b.navigation!==true||
+         w.retiredTargets.has(b.targetId)||w.handing)fail('target_required');
+      if(!w.targetId||w.targetId===b.targetId&&w.pageId===b.pageId)return snap(w);
+      const old=w.targetId, goal=w.offer?.text||w.goal;
+      if(old!==b.targetId){
+        w.retiredTargets.add(old);
+        w.previousApp=w.app;
+      }
+      cancelPlan(w);
+      w.action?.abort();
+      Object.assign(w,{app:b.app,pageId:b.pageId,targetId:b.targetId,lastFramePage:null,
+        previousBatch:null,canSee:false,mustObserve:true,caption:null,activity:null});
+      if(w.receipt.attempted){w.blocked=true;w.issue='phone_outcome_unknown';w.phase='takeover';}
+      wake(w);
+      if(device)await device;
+      if(valid(w)&&!w.paused&&!w.blocked&&w.targetId===b.targetId&&w.pageId===b.pageId&&
+         !w.plan&&!w.offer&&!device&&goal&&w.runId&&w.phase!=='ended')observeAgain(w,goal,false);
+      return snap(w);
+    }
     if(b.op==='select'){
       const m=pickModel(available,b.selection);
       if(!m)fail('model_changed');
@@ -337,13 +357,17 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     if(!token(b.targetId)||!token(b.pageId)||!token(b.app))fail('target_required');
     if(w.targetId&&(b.targetId!==w.targetId||b.app!==w.app)){close();fail('target_required');}
     const resume=b.op==='resume';
-    if(resume&&(!w.goal||w.phase!=='paused'||w.blocked||w.receipt.attempted))fail('expired');
+    if(resume&&(w.phase!=='paused'||w.blocked||w.receipt.attempted))fail('expired');
+    if(resume&&!w.goal){
+      // Returning from a protected app while idle has no task to replay.
+      w.paused=false;w.phase='ready';w.order=b.order;wake(w);return snap(w);
+    }
     const text=resume?w.goal:b.text;
     if(typeof text!=='string'||!text.trim()||text.length>4096||w.phase==='ended')fail('invalid_action');
     if(w.offer?.destination&&w.offer.checked){w.issue='phone_busy';wake(w);return snap(w);}
     w.navigation=b.navigation===true;
     Object.assign(w,{app:b.app,targetId:b.targetId,pageId:b.pageId,order:b.order});
-    if(w.mustObserve){observeAgain(w,w.goal||text,resume);return snap(w);}
+    if(w.mustObserve){observeAgain(w,text,resume);return snap(w);}
     void launch(w,text,{resume});
     return snap(w);
   }

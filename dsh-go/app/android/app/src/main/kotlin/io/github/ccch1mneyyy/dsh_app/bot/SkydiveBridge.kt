@@ -84,6 +84,38 @@ internal object SkydiveBridge {
     }
 
     private var plugin: DuplexPlugin? = null
+    private val navigation = object : SkyAppPolicy {
+        override fun session(id: String) = current?.takeIf {
+            it.id == id && !it.dead && BunnyPhoneHost.service === it.service &&
+                it.profile?.current(it.service) != false
+        }
+        override fun allowed(id: String, app: String): Boolean {
+            val s = session(id) ?: return false
+            return if (s.target == app) s.valid() && s.service.safeForResume(app)
+                else BunnyPhoneHost.skyEligible(s.service,app)
+        }
+        override fun switchApp(id: String, sourceId: String, destination: String, deadline: Long,
+                               current: () -> Boolean, complete: (Boolean) -> Unit) {
+            val s = session(id) ?: return complete(false)
+            val intent = s.service.packageManager.getLaunchIntentForPackage(destination)
+            if (intent?.component?.packageName != destination || s.arrival != null ||
+                s.targetId != sourceId || !s.valid() || !s.service.safeForResume(s.target) ||
+                !current() || !allowed(id,destination) || SystemClock.elapsedRealtime() >= deadline)
+                return complete(false)
+            BunnyPhoneHost.haltBatch()
+            val finish: (Boolean) -> Unit = { ok ->
+                s.arrival = null
+                complete(ok && current() && s.target == destination && s.targetId != sourceId)
+                if (s.paused && !s.dead) s.window.paused(!s.fence.executing())
+            }
+            s.arrival = finish
+            main.postDelayed({ if (s.arrival === finish) finish(false) },
+                (deadline-SystemClock.elapsedRealtime()).coerceAtLeast(1))
+            try { s.service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: Exception) { finish(false) }
+        }
+    }
+
     internal fun duplexOwner(id: String) = current?.takeIf { it.id == id && it.profile != null && !it.dead }
     val duplex get() = current?.profile != null
     fun visibleActivity() = activity.get()
@@ -133,6 +165,7 @@ internal object SkydiveBridge {
     fun register(bus: BinaryMessenger, context: Context) {
         messenger?.let { unregister(it) }
         messenger = bus
+        SkyNavigation.policy = navigation
         plugin = DuplexPlugin(context, bus)
         channel =
             MethodChannel(bus, "bunny/skydive").apply {
@@ -283,10 +316,11 @@ internal object SkydiveBridge {
 
     internal class Session(val service: BunnyPhoneService, val id: String, @Volatile var profile: DuplexProfile?) {
         val fence = SkyFence(id)
+        var arrival: ((Boolean) -> Unit)? = null
         val access = SkydivePolicy {
             approved = null
             offered = null
-            fence.invalidatePage()
+            if (arrival == null) fence.invalidatePage()
             BunnyPhoneHost.haltBatch()
         }
         val target get() = access.current?.app.orEmpty()
@@ -352,12 +386,25 @@ internal object SkydiveBridge {
                 BunnyPhoneHost.inScope(service, target))) return
             val eligible = pkg != null && BunnyPhoneHost.skyEligible(service, pkg)
             val previous = access.current
-            if (!access.switch(pkg, windowId, eligible)) return
+            val state = when {
+                eligible && windowId >= 0 -> SkyAccess.AVAILABLE
+                pkg == null || pkg == service.packageName -> SkyAccess.UNAVAILABLE
+                pkg in BunnyPhoneHost.blocked(service) -> SkyAccess.BLOCKED
+                else -> SkyAccess.PROTECTED
+            }
+            if (!access.switch(pkg, windowId, eligible)) {
+                if (!active) window.foreground(++page,state)
+                return
+            }
             page++
+            val pending = arrival
             if (previous != null) window.invalidatePage()
+            window.foreground(page,state)
+            if (!active && previous != null && !paused) pause()
+            pending?.invoke(active && valid() && service.safeForResume(target))
             // Optional invalidation hint only. Consumers must request a fresh
             // proof; neither this notification nor the target id is authority.
-            channel?.invokeMethod("foregroundChanged", mapOf("sessionId" to id,
+            if (profile == null && pending == null) channel?.invokeMethod("foregroundChanged", mapOf("sessionId" to id,
                 "runId" to fence.run, "revision" to fence.revision,
                 "targetId" to access.current?.id, "ready" to active))
             if (active) {
@@ -445,7 +492,7 @@ internal object SkydiveBridge {
             if (
                 !paused || !active || !valid() || !service.safeForResume(target) || !fence.resume()
             ) {
-                window.notice("请先返回已授权目标")
+                window.notice("请先返回可操作的应用")
                 return
             }
             paused = false
@@ -502,6 +549,7 @@ internal object SkydiveBridge {
         }
 
         fun close() {
+            arrival?.invoke(false)
             access.close()
             runCatching { service.unregisterReceiver(screen) }
             if (::window.isInitialized) window.close()
