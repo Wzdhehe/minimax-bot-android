@@ -149,7 +149,7 @@
 
   ```bash
   cd /workspace/v18/models
-  dsh-go/tooling/bunny-reliability/v18-models/run-kotlin-contract.sh
+  bash dsh-go/tooling/bunny-reliability/v18-models/run-kotlin-contract.sh
   # 期望全部通过时：FINDING-01 当前失败；实际输出：
   # FAIL  FINDING-01 execute/allowed fail to revalidate keyguard, root package and selected target:
   # AssertionError: locked execute=true/ran=true allowed=true;
@@ -224,7 +224,7 @@ DSH_TEST_FONT_DIR=/workspace/.tools/fonts \
 # 3) Kotlin/JVM：真实 SkydiveBridge/SkyState/PhoneFlow/PhoneSafety
 #    期望 11 PASS / 1 FAIL（FINDING-01）；退出码 1 是失败项复现，不是脚本缺失
 cd /workspace/v18/models
-dsh-go/tooling/bunny-reliability/v18-models/run-kotlin-contract.sh
+bash dsh-go/tooling/bunny-reliability/v18-models/run-kotlin-contract.sh
 
 # 4) 基线复跑（可选，证明基线本身健康）
 cd /workspace/v18/models
