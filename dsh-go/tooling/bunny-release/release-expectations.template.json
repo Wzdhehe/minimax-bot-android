@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "applicationId": "io.github.ccch1mneyyy.dsh_app.bunny.preview",
+  "versionName": "1.0.9",
+  "minVersionCode": 12262101,
+  "sha256": null,
+  "signerSha256": "REPLACE_WITH_64_HEX_RELEASE_CERT_SHA256",
+  "requiredSigningSchemes": ["v2", "v3"],
+  "minSdk": 26,
+  "targetSdk": 36,
+  "runtime": {
+    "pinCommit": "787f87af8420e55fb7f3c51e254db696e6eb3ab2",
+    "databaseLayout": "primary+bunny",
+    "nodeLibrarySha256": "86a5f246fdddbab75e2473cfc7f91ac5917bc92be6bdcd9691c61bd4177ab9af",
+    "requireOcr": true,
+    "requireUbuntu": true,
+    "requireAccessibility": true,
+    "requireOverlay": true,
+    "requireBrowser": true,
+    "requireDuplex": true,
+    "overlayMode": "accessibility"
+  },
+  "forbiddenPermissions": [],
+  "requiredPermissions": [],
+  "maxBytes": null
+}

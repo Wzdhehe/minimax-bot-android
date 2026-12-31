@@ -6,6 +6,14 @@
 ## V20.2 正式签名基础设施
 
 独立分支 fix/v20.2-release-ci，基于 f41959fe。新增手动 ARM64 Release 工作流，分离无密钥构建、独立验包和受保护签名。原运行 51950515210 的 Debug 私钥在已检查产物里无法恢复。主控须先保护 main 和 release/bunny，接入 A 组 Release 变体与无签名补丁、保留固定 Node 归档、由持有人离线备份密钥并设置 bunny-production。详见[接入、迁移与验收](qa/v20.2-release-ci.md)。本地 10 项定向测试通过，包含真实 Android 工具处理合成包。未触发正式构建、修改 Secrets、发布或真机验证。
+## V20.2 Release 验包与性能专项（fix/v20.2-release-verification）
+
+基线 f41959fe。新增独立 `dsh-go/tooling/bunny-release/`（`verify_release.py`、`audit_release_surfaces.py`、`verify-release-ci.sh`、`release-expectations.template.json`、`test_release_verification.py`）与 `docs/qa/v20.2-{release-verification,release-risks,release-acceptance,apk-size}.md`；未改产品源码、Gradle、CI、签名、原断言和依赖锁，旧 Debug 验包保留。
+
+- 合成 APK/源码审计单测 21/21 通过；`audit_release_surfaces.py` 7/7 检查通过，warnings=29（Dart debugPrint 14、Android 插值日志 15）。仅为合成夹具与静态源码结果，没有真实 APK 通过结论。
+- Release 验包需要真实 expectations（包名/pin/数据库布局/证书指纹/SHA-256/体积预算）与 Android SDK `apksigner`/`apkanalyzer`；模板为 preview 示例并含占位符，B 组须按实际变体替换；`--expected-sha256` 与 expectations 摘要冲突按退出 2 fail-closed。
+- 产品侧阻断：preview Release 构建任务仅允许 debug；`src/bunny` 清单/res/assets（含 bunny-browser.js）只挂 debug sourceSet；无 `key.properties` 时 Release 回退 debug 签名；`BotCodeAssets` preview 分支要求 debuggable；`.bunny.preview` 包名门控浏览器/Skydive/Ubuntu/MCP/账号/插件能力。需 B 组决策修复，不得靠关闭 require 字段或改验收工具绕过。
+- 未构建/验证真实 Release APK，未运行真实 apksigner/apkanalyzer/R8/CI，未做真机或性能测量；历史 Debug APK 下载因限速取消，体积报告引用既有 `docs/V5-APK-SIZE.md`，本轮未在线复核。
 
 ## V20.1 联合复测候选
 
