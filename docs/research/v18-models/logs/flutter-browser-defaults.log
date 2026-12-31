@@ -1,0 +1,10 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v18/models/dsh-go/tooling/bunny-reliability/v18-models/flutter_browser_defaults_test.dart
+00:00 +0: BROWSER-FLUTTER-01 native default payload is enabled/vision with publicAuto false
+00:00 +1: BROWSER-FLUTTER-02 settings show default switches but warn public auto is not armed yet
+00:01 +2: BROWSER-FLUTTER-03 dispatch gates default mode on publicAuto, auto mode bypasses preference per V18 contract
+00:01 +3: All tests passed!
+EXIT=0

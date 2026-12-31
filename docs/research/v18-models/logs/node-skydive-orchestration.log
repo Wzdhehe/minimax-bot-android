@@ -1,0 +1,53 @@
+TAP version 13
+# Subtest: HANDOFF-01 model selection is isolated; keywords never route; every call uses the one selected model
+ok 1 - HANDOFF-01 model selection is isolated; keywords never route; every call uses the one selected model
+  ---
+  duration_ms: 20.201934
+  type: 'test'
+  ...
+# Subtest: HANDOFF-02 old action running: recording transcript text-only reply does not stop the old action
+ok 2 - HANDOFF-02 old action running: recording transcript text-only reply does not stop the old action
+  ---
+  duration_ms: 15.640508
+  type: 'test'
+  ...
+# Subtest: HANDOFF-03 new action while old action awaits first step: takeover aborts old plan; stale callback invalid
+ok 3 - HANDOFF-03 new action while old action awaits first step: takeover aborts old plan; stale callback invalid
+  ---
+  duration_ms: 21.093375
+  type: 'test'
+  ...
+# Subtest: HANDOFF-04 old action with issued gesture + unknown result blocks new action and never retries
+ok 4 - HANDOFF-04 old action with issued gesture + unknown result blocks new action and never retries
+  ---
+  duration_ms: 37.295139
+  type: 'test'
+  ...
+# Subtest: HANDOFF-05 deny, wrong command, approve without native grant, duplicate approve, timeout and unknown
+ok 5 - HANDOFF-05 deny, wrong command, approve without native grant, duplicate approve, timeout and unknown
+  ---
+  duration_ms: 18.843945
+  type: 'test'
+  ...
+# Subtest: HANDOFF-06 emergency pause/cancel stop immediately; cancel never deadlocks and reopen works
+ok 6 - HANDOFF-06 emergency pause/cancel stop immediately; cancel never deadlocks and reopen works
+  ---
+  duration_ms: 26.519491
+  type: 'test'
+  ...
+# Subtest: HANDOFF-07 field-by-field mismatch matrix: session/run/revision/target/page/app/command
+ok 7 - HANDOFF-07 field-by-field mismatch matrix: session/run/revision/target/page/app/command
+  ---
+  duration_ms: 47.24996
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 387.750195
+EXIT=0

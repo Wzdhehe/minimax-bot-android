@@ -1,0 +1,140 @@
+TAP version 13
+# (node:4024) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: interrupted phone batch keeps committed and uncertain step numbers
+ok 1 - interrupted phone batch keeps committed and uncertain step numbers
+  ---
+  duration_ms: 4.698334
+  type: 'test'
+  ...
+# Subtest: subscription only label, exact capabilities and no fallback to another payer
+ok 2 - subscription only label, exact capabilities and no fallback to another payer
+  ---
+  duration_ms: 0.354578
+  type: 'test'
+  ...
+# Subtest: no thoughts, partial JSON, injected authority or unseen targets
+ok 3 - no thoughts, partial JSON, injected authority or unseen targets
+  ---
+  duration_ms: 0.99718
+  type: 'test'
+  ...
+# Subtest: independent model, real serialization, owner rotation, stale selection and duplicate order
+ok 4 - independent model, real serialization, owner rotation, stale selection and duplicate order
+  ---
+  duration_ms: 13.794498
+  type: 'test'
+  ...
+# Subtest: pending batch survives delayed query and partial action, no double executor or replay
+ok 5 - pending batch survives delayed query and partial action, no double executor or replay
+  ---
+  duration_ms: 8.705737
+  type: 'test'
+  ...
+# Subtest: latest only, page mismatch and unknown handoff stop all execution
+ok 6 - latest only, page mismatch and unknown handoff stop all execution
+  ---
+  duration_ms: 3.483976
+  type: 'test'
+  ...
+# Subtest: pause waits for outstanding step and denies resume after unknown effect
+ok 7 - pause waits for outstanding step and denies resume after unknown effect
+  ---
+  duration_ms: 2.943909
+  type: 'test'
+  ...
+# Subtest: visual observe uses one private reference, no pixels in state, no run created
+ok 8 - visual observe uses one private reference, no pixels in state, no run created
+  ---
+  duration_ms: 2.272131
+  type: 'test'
+  ...
+# Subtest: unreadable surface hands back without another model call
+ok 9 - unreadable surface hands back without another model call
+  ---
+  duration_ms: 1.675578
+  type: 'test'
+  ...
+# Subtest: product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions
+ok 10 - product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions
+  ---
+  duration_ms: 24.160033
+  type: 'test'
+  ...
+# Subtest: isolated control follows authorized app only and cannot resume a cancelled goal
+ok 11 - isolated control follows authorized app only and cannot resume a cancelled goal
+  ---
+  duration_ms: 4.888193
+  type: 'test'
+  ...
+# Subtest: scope changes and old account replies invalidate device admission
+ok 12 - scope changes and old account replies invalidate device admission
+  ---
+  duration_ms: 2.285588
+  type: 'test'
+  ...
+# Subtest: valid transfer while first gesture is outstanding waits at its boundary and seals the old tail
+ok 13 - valid transfer while first gesture is outstanding waits at its boundary and seals the old tail
+  ---
+  duration_ms: 5.483514
+  type: 'test'
+  ...
+# Subtest: stale page needs another observe approval, then new target is replanned
+ok 14 - stale page needs another observe approval, then new target is replanned
+  ---
+  duration_ms: 2.778716
+  type: 'test'
+  ...
+# Subtest: preflight rejects replaced commands and another target before any handoff
+ok 15 - preflight rejects replaced commands and another target before any handoff
+  ---
+  duration_ms: 1.820421
+  type: 'test'
+  ...
+# Subtest: non-action waiting question emits only visible caption, bounded monotonic sequence
+ok 16 - non-action waiting question emits only visible caption, bounded monotonic sequence
+  ---
+  duration_ms: 1.463899
+  type: 'test'
+  ...
+# Subtest: unavailable vision and malformed streams never become device actions
+ok 17 - unavailable vision and malformed streams never become device actions
+  ---
+  duration_ms: 0.950511
+  type: 'test'
+  ...
+# Subtest: synthetic image and disabled thinking are serialized only for the selected role
+ok 18 - synthetic image and disabled thinking are serialized only for the selected role
+  ---
+  duration_ms: 0.301108
+  type: 'test'
+  ...
+# synthetic host ms {
+#   firstActionMs: 0,
+#   observeMs: 0,
+#   executeMs: 0,
+#   verifiedMs: 0,
+#   batchMs: 1
+# } requests 2 batches 1
+# Subtest: host-only timing sample separates observation, tool arrival, operation and terminal check
+ok 19 - host-only timing sample separates observation, tool arrival, operation and terminal check
+  ---
+  duration_ms: 3.288698
+  type: 'test'
+  ...
+# Subtest: planner deadline never cancels the executing task or admits a late action
+ok 20 - planner deadline never cancels the executing task or admits a late action
+  ---
+  duration_ms: 3.137964
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 438.149345
+EXIT=0

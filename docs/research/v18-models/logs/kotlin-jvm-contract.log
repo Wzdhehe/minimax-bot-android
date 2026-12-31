@@ -1,0 +1,16 @@
+PASS  SKYFENCE-01 monotonic render, handoff idempotency, activation and retired runs
+PASS  SKYFENCE-02 busy handoff returns unknown, blocks activation and fences resume
+OBSERVE SKYFENCE-03: render(run-2, rev=2) accepted before grant; pending cleared; late activate=false
+PASS  SKYFENCE-03 out-of-order next-run render before grant clears pending (observation)
+PASS  SKYINPUT-01 voice lifecycle ordering, cancel and late-event rejection
+PASS  SKY-CAPTIONS-01 monotonic sequence, final reply and stale reply retirement
+PASS  PHONE-GATE-01 approval binding, single use, revoke, expiry, foreground-only and step order
+PASS  PHONE-SAFETY-01 restricted apps/inputs and plan validation
+PASS  BRIDGE-01 real SkydiveBridge open/target/approve/handoff/checkGrant/new-run handshake
+PASS  BRIDGE-02 handoff/grant field mismatch matrix and read-only grant path
+PASS  BRIDGE-03 open rejects locked/multi-profile/busy; used session id cannot be reused
+PASS  BRIDGE-04 halt pause immediately blocks execute, resume requires valid target, no-session legacy check
+FAIL  FINDING-01 execute/allowed fail to revalidate keyguard, root package and selected target: AssertionError: locked execute=true/ran=true allowed=true; rootChanged execute=true/ran=true allowed=true; targetChanged execute=true/ran=true allowed=true
+SUMMARY passed=11 failed=1
+FAILED_CASE FINDING-01 execute/allowed fail to revalidate keyguard, root package and selected target
+EXIT=1

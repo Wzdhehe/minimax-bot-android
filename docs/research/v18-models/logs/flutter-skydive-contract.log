@@ -1,0 +1,15 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v18/models/dsh-go/tooling/bunny-reliability/v18-models/flutter_skydive_contract_test.dart
+00:00 +0: MODEL-01 display name only aliases subscription DeepSeek-Flash; others keep model id
+00:00 +1: MODEL-02 model sheet shows exact label and sends provider/model/effort=none without opening overlay
+00:01 +2: STATE-01 out-of-order snapshots and event field mismatches are rejected without rendering
+00:01 +3: STATE-02 pending watch ignores out-of-order snapshots then applies the newest valid one
+00:01 +4: APPROVAL-01 duplicate approve executes once; old callbacks rejected after new run
+00:01 +5: APPROVAL-02 read approval skips handoff; unknown handoff skips native grant but commits unknown
+00:01 +6: APPROVAL-03 target/page/command mismatch fails closed or reobserves; failed grant reopens cleanly
+00:01 +7: VOICE-01 recording/ASR during old action keeps old run; cancel and new run invalidate old callbacks
+00:01 +8: All tests passed!
+EXIT=0
