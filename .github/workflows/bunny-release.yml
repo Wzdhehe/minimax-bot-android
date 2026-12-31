@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Bunny ARM64 Release
+run-name: Bunny ARM64 Release · ${{ inputs.commit }} · run ${{ github.run_number }}
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Exact lowercase 40-character HEAD of protected release/bunny
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bunny-production-signing
+  cancel-in-progress: false
+env:
+  TARGET: ${{ inputs.commit }}
+  PACKAGE_ID: ${{ vars.BUNNY_APPLICATION_ID }}
+  POLICY: control/.github/bunny-release
+jobs:
+  build:
+    if: github.repository_id == '1442982636' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      digest: ${{ steps.apk.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          sparse-checkout: .github/bunny-release
+          persist-credentials: false
+      - name: Admit protected release HEAD and retrieve pinned build input
+        id: admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_BLOB: ${{ vars.BUNNY_NODE_BLOB_ID }}
+        run: python3 -I "$POLICY/release.py" admit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.commit }}
+          path: product
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.2
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17.0.17+10'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Build unsigned arm64Release with bundled OCR and Ubuntu
+        id: apk
+        env:
+          CODE: ${{ steps.admission.outputs.code }}
+        run: bash "$POLICY/build.sh"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          sparse-checkout: .github/bunny-release
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: incoming
+      - name: Verify unsigned payload and manifest without signing credentials
+        id: check
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          python3 -I "$POLICY/release.py" verify
+  sign:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+    environment: bunny-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          sparse-checkout: .github/bunny-release
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: incoming
+      - name: Recheck trusted heads and reject superseded dispatches after approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          test "${RUNNER_DEBUG:-0}" != 1
+          python3 -I "$POLICY/release.py" current
+      - name: Sign only the independently verified digest
+        env:
+          EXPECTED: ${{ needs.verify.outputs.digest }}
+          CERT_SHA256: ${{ vars.BUNNY_CERT_SHA256 }}
+          VERSION_FLOOR: ${{ vars.BUNNY_VERSION_FLOOR }}
+          STORE_B64: ${{ secrets.BUNNY_RELEASE_P12_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.BUNNY_RELEASE_PASSWORD }}
+        run: python3 -I "$POLICY/release.py" sign
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bunny-ARM64-Release-${{ github.run_number }}-${{ inputs.commit }}
+          path: |
+            signed/*.apk
+            signed/BUILD-INFO.json
+            signed/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

@@ -6,6 +6,10 @@ local.properties
 .idea/
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.p12.b64
+*.keystore.b64
 
 # Python test and tooling bytecode
 __pycache__/
