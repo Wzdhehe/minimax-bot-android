@@ -16,8 +16,9 @@ class _Press {
 }
 
 class BunnySkydiveController {
-  BunnySkydiveController({required this.call, SkyNative? native, SkyNative? settings})
-    : _native = native ?? _channel.invokeMethod<Object?>,
+  BunnySkydiveController({required this.call, SkyNative? native, SkyNative? settings, SkyNative? navigation})
+    : _navigation = navigation ?? (native == null ? _route : null),
+      _native = native ?? _channel.invokeMethod<Object?>,
       _settings = settings ?? const MethodChannel('minimax/bot-settings').invokeMethod<Object?>,
       _installed = native == null {
     if (_installed) {
@@ -30,6 +31,9 @@ class BunnySkydiveController {
   }
   static const _channel = MethodChannel('bunny/skydive');
   static BunnySkydiveController? _owner;
+  static Future<Object?> _route(String method, SkyData body) =>
+      const MethodChannel('bunny/duplex').invokeMethod<Object?>('dispatch', {'method': method, 'payload': body});
+  final SkyNative? _navigation;
   final SkyCall call;
   final SkyNative _native, _settings;
   final bool _installed;
@@ -158,9 +162,15 @@ class BunnySkydiveController {
         t['app'] is! String) {
       throw StateError('target_required');
     }
-    return {
+    final frame = <String,dynamic>{
       for (final k in ['app', 'targetId', 'pageId']) k: t[k],
     };
+    final capabilities = await _navigation?.call('skyCapabilities', {..._scope, ...frame});
+    if (_navigation != null && (capabilities is! Map || capabilities['failed'] == true)) {
+      throw StateError('target_required');
+    }
+    if (capabilities is Map && capabilities['navigation'] == true) frame['navigation'] = true;
+    return frame;
   }
 
   Future<void> _submit(int epoch, String text, {bool resume = false, String? targetId}) async {
@@ -209,6 +219,25 @@ class BunnySkydiveController {
     if (!valid()) return;
     if (check['admitted'] != true || check['commandId'] != command) {
       await _apply(check, epoch);
+      return;
+    }
+    final destination = approval['destination'];
+    if (destination is String) {
+      if (target['navigation'] != true || _navigation == null) {
+        await _apply(await _request('deny', {'commandId': command}), epoch);
+        return;
+      }
+      final result = await _navigation('skySwitch', {
+        ..._scope, ...target, 'destination': destination, 'commandId': command,
+        'nextRunId': approval['nextRunId'], 'remainingMs': check['remainingMs'],
+      });
+      if (!valid()) return;
+      final matched = result is Map && result['commandId'] == command;
+      final status = matched && ['stopped', 'stale'].contains(result['status']) ? result['status'] : 'unknown';
+      await _apply(await _request('commit', {
+        ...target, 'commandId': command, 'status': status,
+        if (matched && status == 'stopped') 'arrival': result['arrival'],
+      }), epoch);
       return;
     }
     String status = 'stopped';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {arrived} from './bunny-navigation.mjs';
 import {randomUUID} from 'node:crypto';
 import {init,only,plan,validText} from './bunny-duplex-tools.mjs';
 
@@ -15,6 +16,7 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
   if(!owner||!epoch||signal?.aborted)throw Error('ACCOUNT_CHANGED');
   let session,run=randomUUID(),phase='new',memory=fresh(),view,job,control,reading;
   let reconnects=0,kvCacheLength=0,confirmation=false,paused=false;
+  const retiredTargets=new Set();
   const scope=()=>({sessionId:session?.id,runId:run});
   function stop(reason='client_closed'){
     if(phase==='closed')return;
@@ -30,6 +32,8 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
     if(phase==='closed')return false;
     try{
       const id=host.identity();
+      const stamp=host.screen();
+      if(stamp?.protected===true||stamp?.blocked===true){stop('revoked');return false;}
       if(id.owner===owner&&id.epoch===epoch&&host.authorized()===true)return true;
     }catch{}
     stop('revoked');
@@ -43,7 +47,8 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
        !Number.isSafeInteger(s.version)||s.version<0||![0,90,180,270].includes(s.rotation)||
        s.foreground!==s.app||host.allowed(s.app)!==true)return;
     const {app,targetId,pageId,version,rotation}=s;
-    return {app,targetId,pageId,version,rotation};
+    if(retiredTargets.has(targetId))return;
+    return {app,targetId,pageId,version,rotation,foreground:s.foreground};
   }
   function status(){
     if(!live())return {phase:'closed'};
@@ -70,7 +75,7 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
       if(!matches(s)||reading!==lock||!same(frame,screen())||typeof data!=='string')return failure('screen_changed');
       view={frame,id:randomUUID(),expires:now()+30000};
       memory.app=frame.app;
-      return {ok:true,observation:view.id,...frame,untrusted:true,visible:data.slice(0,4096),confirmation};
+      return {ok:true,observation:view.id,previousApp:memory.previousApp,...frame,untrusted:true,visible:data.slice(0,4096),confirmation};
     }finally{if(reading===lock)reading=null;}
   }
   async function connect(reason){
@@ -82,7 +87,7 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
     kvCacheLength=0;
     try{
       await host.open({...s,model:'MiniCPM-o-5.5',mode:'omni',reason,signal:active,
-        init:init(run,recovery?status():null)});
+        init:init(run,recovery?status():null,{navigation:host.navigation===true,browser:host.browser===true})});
       if(!matches(s))return;
       if(recovery){
         const target=memory.app;
@@ -102,7 +107,7 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
   async function disconnect(s,reason){
     if(!matches(s))return;
     if(phase==='frozen'){if(!recoverable.has(reason))stop(reason);return;}
-    if(phase!=='ready'||!recoverable.has(reason)||reconnects>=2)return stop(reason);
+    if(phase!=='ready'||!recoverable.has(reason)||reconnects>=2||(paused&&!memory.goal))return stop(reason);
     phase='frozen';
     reconnects++;
     const previous=session;
@@ -147,7 +152,9 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
     const current=()=>matches(s)&&control===ticket&&phase==='ready';
     try{
       const request={...s,commandId:randomUUID(),nextRunId,action:a.action,goal:a.goal,expires,signal:session.abort.signal};
-      if(await host.approve(request)!==true||!current()||now()>=expires)return failure('denied');
+      let admitted;
+      try{admitted=await host.approve(request);}catch{return failure('approval_unavailable');}
+      if(admitted!==true||!current()||now()>=expires)return failure('denied');
       // Seal only after validation and approval. A dispatched action owns the
       // device until its receipt arrives. Never start the remaining steps.
       if(job){
@@ -163,7 +170,9 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
       }
       view=reading=null;
       if(['replace','cancel'].includes(a.action)){
+        const unknown=memory.unknown;
         memory=fresh();
+        memory.unknown=unknown;
         memory.goal=a.goal??'';
       }
       paused=['pause','cancel'].includes(a.action);
@@ -187,7 +196,7 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
         if(error)break;
         if(!check(cmd)){error=j.sealed?'interrupted':'screen_changed_or_expired';break;}
         const index=j.count+1;
-        j.attempt={index,op:cmd.op};
+        j.attempt={index,op:cmd.op,app:v.frame.app,...cmd.op==='switch_app'&&{destination:cmd.params.target}};
         const proof={...s,commandId:j.id,index,frame:v.frame,expires:v.expires,signal:active,current:()=>check(cmd)};
         const result=await host.execute(cmd,proof);
         if(!current())return failure('stale');
@@ -197,11 +206,17 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
           j.attempt=null;
           break;
         }
+        if(cmd.op==='switch_app'){
+          const to=screen();
+          if(!to||!arrived(v.frame,cmd.params.target,to))throw Error('unconfirmed');
+          retiredTargets.add(v.frame.targetId);
+          memory.previousApp=v.frame.app;
+          memory.app=to.app;
+        }
         j.attempt=null;
         j.count++;
         memory.completed++;
-        memory.recent=bounded(memory.recent,cmd.op,24);
-        if(cmd.op==='switch_app')memory.app=cmd.params.target;
+        memory.recent=bounded(memory.recent,{app:v.frame.app,op:cmd.op,...cmd.op==='switch_app'&&{destination:cmd.params.target}},24);
         if(typeof result.data==='string')data=result.data.slice(0,4096);
       }
     }catch{
@@ -222,7 +237,8 @@ export function createDuplex(host,{now=()=>performance.now(),signal}={}){
     if(job||control||reading)return failure('busy');
     if(!view||a.observation!==view.id||now()>=view.expires)return failure('observe_first');
     const batch=plan(name,a,view.frame.app);
-    if(!batch)return failure('invalid');
+    if(!batch||name==='browser'&&host.browser!==true||
+       batch.some(cmd=>cmd.op==='switch_app')&&host.navigation!==true)return failure('invalid');
     const v=view;
     view=null;
     const j=job={id:randomUUID(),count:0,approval:new AbortController()};
