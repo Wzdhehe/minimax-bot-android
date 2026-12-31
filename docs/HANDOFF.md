@@ -3,6 +3,12 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20.3 正式出包接线 · fix/v20.3-release-pipeline
+
+基线 afdcdae6，已只读核对 QA e3684bae 和 e7f22718。[首次设置与恢复](qa/v20.3-release-pipeline.md) 取代下文旧版出包步骤。手动 preflight、unsigned、signed 共用受保护 main 和 release/bunny。无密钥构建后独立验包，签名使用 bunny-production 审批，签后自动调用 main 的 C 工具。A 的 build.sh、Gradle 和 C 工具未修改。当前 main 尚未部署或保护，候选分支和环境需主控建立。原 Node 附件有期限，持有人须保留外层 ZIP 并决定镜像授权。
+
+本地 B 测试 23 项、独立签名夹具 17 项、C 合成测试 21 项通过。未触发 Actions、生成正式密钥、改设置或验证真实 APK。首轮先验证 unsigned、R8 与权限，再由持有人配置正式签名。历史 Debug 证书不能用于正式覆盖升级。
+
 ## V20.2 联合候选 · 尚无真实 APK
 
 从 f41959fe 合入 A a1cab955、B 412d4985、C d3f9b4c2。下方各组预检描述针对旧基线。已在 build.sh 同时传入 bunnyArm64Release 和 bunnyUnsignedRelease。Gradle 仅在明确选择 Bunny Release 时允许未签名暂存，拒绝同时提供 key.properties。无需再次应用 docs/bunny-v202-unsigned.patch。
