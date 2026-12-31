@@ -98,7 +98,10 @@ void main() {
           for (final op in ['ptc', 'skydive']) {
             pending[op] = Completer<BunnyData>();
           }
-          await t.tap(find.byKey(const Key('bunny.models.execution')));
+          final execution = find.byKey(const Key('bunny.models.execution'));
+          await t.scrollUntilVisible(execution, -200, scrollable: find.descendant(of: find.byKey(const Key('bunny.preferences.sections')), matching: find.byType(Scrollable)).first);
+          await t.pumpAndSettle();
+          await t.tap(execution);
           await t.pump();
           await t.pump(const Duration(milliseconds: 64));
           expect(find.byType(BackButton), findsWidgets);
@@ -112,13 +115,15 @@ void main() {
           await t.pumpAndSettle();
           expect(t.widget<SwitchListTile>(find.byKey(const Key('bunny.preferences.ptc'))).value, isTrue);
           await back();
-          final skySettings = find.byKey(const Key('bunny.models.skydiveSettings'));
-          await t.ensureVisible(skySettings);
+          if (const bool.fromEnvironment('BUNNY_PREVIEW')) {
+            final skySettings = find.byKey(const Key('bunny.models.skydiveSettings'));
+          await t.scrollUntilVisible(skySettings, 180, scrollable: find.descendant(of: find.byKey(const Key('bunny.preferences.sections')), matching: find.byType(Scrollable)).first);
           await t.pumpAndSettle();
           await t.tap(skySettings);
           await t.pumpAndSettle();
           expect(t.widget<SwitchListTile>(find.byKey(const Key('bunny.preferences.skydive'))).value, isTrue);
           await back();
+          }
           if (cold) await back();
         }
       });
@@ -293,8 +298,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('bunny.preferences')).last);
     await t.pumpAndSettle();
-    final exec = find.byKey(const Key('bunny.models.skydiveSettings'));
-    await t.ensureVisible(exec);
+    final exec = find.byKey(const Key(bool.fromEnvironment('BUNNY_PREVIEW') ? 'bunny.models.skydiveSettings' : 'bunny.models.execution'));
+    await t.scrollUntilVisible(exec, 180, scrollable: find.descendant(of: find.byKey(const Key('bunny.preferences.sections')), matching: find.byType(Scrollable)).first);
     await t.pumpAndSettle();
     await t.tap(exec);
     await t.pumpAndSettle();

@@ -237,10 +237,12 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     var editing = false
         private set
 
-    private val input =
-        SkydiveBridge.voiceFactory
+    private val recorder = SkydiveBridge.voiceFactory
             ?.invoke(c) { data -> main.post { if (!owner.dead) voiceEvent(data) } }
-            ?.let { voice ->
+    fun prepare(activity: android.app.Activity, reply: (Boolean) -> Unit) {
+        recorder?.prepare(activity, reply) ?: reply(false)
+    }
+    private val input = recorder?.let { voice ->
                 SkyInput(voice) { type, id, text -> owner.emit(type, id, text.ifEmpty { null }) }
             }
     private val voiceMode
@@ -283,6 +285,11 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             return
         }
         focus(false)
+        // IME dismissal is asynchronous. Never queue text for a later foreground app.
+        if (!owner.ready() || !owner.service.safeForResume(owner.target)) {
+            notice("目标页面未就绪，文字已保留，请稍后重试")
+            return
+        }
         owner.emit("submit", value = text)
         draft.text.clear()
         savedStart = 0
@@ -425,7 +432,15 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun render(a: Map<*, *>) {
-        activity = (a["activity"] as? String)?.take(48)?.ifBlank { null } ?: "待命"
+        activity = when (a["issue"]) {
+            "select_model" -> "请选择模型"
+            "phone_busy" -> "手机操作进行中"
+            "planning_timeout" -> "等待模型超时，请重试"
+            "phone_outcome_unknown" -> "操作结果未知，请手动检查"
+            "page_changed", "stale" -> "页面已变化，请重新确认"
+            null, "" -> (a["activity"] as? String)?.take(48)?.ifBlank { null } ?: "待命"
+            else -> "操作未完成，请检查目标页面或模型设置"
+        }
         if (owner.ready() && input?.active == null && status.text != activity) notice(activity)
         val effort = (a["selection"] as? Map<*, *>)?.get("effort") as? String
         val title =
@@ -529,7 +544,13 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             else -> {
                 if (type == "transcript" && waiting) clear()
                 interrupt()
-                notice(if (type == "voiceError" || type=="voiceCancelled") "请重录" else if (owner.paused) "已暂停" else activity)
+                notice(when {
+                    type == "voiceError" && value == "foreground_required" -> "回 Bunny 准备录音"
+                    type == "voiceError" && value == "asr_unconfigured" -> "请配置语音识别"
+                    type == "voiceError" || type == "voiceCancelled" -> "请重录"
+                    owner.paused -> "已暂停"
+                    else -> activity
+                })
             }
         }
     }

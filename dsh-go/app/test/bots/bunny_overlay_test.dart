@@ -74,9 +74,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Return to overlay'));
     await t.pumpAndSettle();
+    expect(calls, ['open']);
+    await t.tap(find.byKey(const Key('sky.launch.prepareVoice')));
+    await t.pumpAndSettle();
     await t.tap(find.text('Collapse overlay'));
     await t.pumpAndSettle();
-    expect(calls, ['open', 'collapse']);
+    expect(calls, ['open', 'prepareVoice', 'collapse']);
     expect(await BunnyPhone.ownsOverlay(), isTrue);
     await t.pumpWidget(const SizedBox());
   });

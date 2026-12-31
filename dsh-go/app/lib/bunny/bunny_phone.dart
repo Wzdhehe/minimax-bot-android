@@ -344,7 +344,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
               if (failed) Text(t('未能更新，请重试', 'Could not update. Try again.'), style: TextStyle(color: color.error)),
               if (state?['pointerAnimation'] is bool && state?['pointerSpeed'] is int)
                 ...pointerControls(state!['pointerAnimation'] as bool, state!['pointerSpeed'] as int),
-              if (state?['skyOptions'] case final List options when options.isNotEmpty)
+              if (state?['skyOptions'] case final List options when !widget.embedded && options.isNotEmpty)
                 ListTile(
                   key: const Key('sky.model'),
                   title: Text(t('模型与思考','Model and thinking')),
@@ -747,6 +747,18 @@ class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver 
               : () => widget.settings(context)),
           child: Text(!ready ? enabled && !connected ? t('打开无障碍设置','Open accessibility settings') : t('前往设置','Set up')
               : opened ? t('返回原窗口','Return to overlay') : t('打开悬浮窗','Open overlay')),
+        ),
+        if (opened) TextButton(
+          key: const Key('sky.launch.prepareVoice'),
+          onPressed: busy ? null : () => refresh(() async {
+            final ok = await const MethodChannel('bunny/skydive')
+                .invokeMethod<bool>('prepareVoice', {'sessionId': state?['overlaySession']});
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok == true
+                ? t('请在 15 秒内切入目标应用并按住说话', 'Switch to the target and hold to talk within 15 seconds.')
+                : t('请检查麦克风授权后重试，或使用文字', 'Check microphone access and retry, or type instead.'))));
+          }),
+          child: Text(t('准备跨应用录音（不开麦）', 'Prepare voice access without recording')),
         ),
         if (opened) TextButton(
           onPressed: busy ? null : () => refresh(() => const MethodChannel('bunny/skydive')

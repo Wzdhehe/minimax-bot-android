@@ -244,6 +244,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
       trailing: Icon(Icons.chevron_right_rounded, size: 20, color: colors.outline),
       onTap: locked || !enabled ? null : () => _run(action ?? () => home._setting(id), navigating: true),
     );
+    final hasSkyPane = Theme.of(context).platform == TargetPlatform.android && const bool.fromEnvironment('BUNNY_PREVIEW');
     final tr = home.label;
     final chatTitle = tr('聊天偏好', 'Chat preferences');
     final storageTitle = tr('存储管理', 'Storage management');
@@ -284,6 +285,8 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
               enabled: archive != null,
               action: () => _chooseDays(false),
             ),
+            if (!hasSkyPane)
+              RepaintBoundary(child: _ExecutionToggle(call: home._taskCall, run: _run, op: 'skydive', locked: locked)),
             RepaintBoundary(child: _ExecutionToggle(call: home._taskCall, run: _run, op: 'ptc', locked: locked)),
           ]),
           const SizedBox(height: 20),

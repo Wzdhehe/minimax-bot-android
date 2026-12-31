@@ -47,8 +47,18 @@ class Harness {
     if (method == 'target') {
       return {...scope, 'app': 'test.fixture', 'targetId': 'chosen', 'pageId': 'page', 'ready': ready};
     }
+    if (method == 'phoneApprove' || method == 'handoff') {
+      expect(data['targetId'], 'chosen');
+      expect(data['pageId'], 'page');
+    }
     if (method == 'handoff') return {'commandId': data['commandId'], 'status': status};
-    if (method == 'phoneApprove') return true;
+    if (method == 'phoneApprove') {
+      expect(data['overlaySession'], session);
+      expect(data['runId'], scope['runId']);
+      expect(data['revision'], scope['revision']);
+      expect(data['commandId'], 'grant');
+      return true;
+    }
     return null;
   }
 

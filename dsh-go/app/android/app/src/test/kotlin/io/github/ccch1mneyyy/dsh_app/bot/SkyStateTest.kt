@@ -5,6 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SkyStateTest {
+    @Test fun scopedHandoffGrantsOnceAndAllowsSameRunContinuation() {
+        val gate = SkyFence("session")
+        assertTrue(gate.render("session", "", 1))
+        assertEquals("stopped", gate.handoff("session", "", 1, "next", "id"))
+        assertFalse(gate.begin())
+        assertFalse(gate.activate("wrong"))
+        assertTrue(gate.activate("id"))
+        assertFalse(gate.activate("id"))
+        assertTrue(gate.begin())
+        gate.end()
+        assertTrue(gate.render("session", "next", 2))
+        assertEquals("stopped", gate.handoff("session", "next", 2, "next", "second"))
+        assertTrue(gate.activate("second"))
+        assertTrue(gate.render("session", "next", 3))
+        assertFalse(gate.render("session", "", 4))
+    }
+
     @Test
     fun safeEdgesAndCaptions() {
         for (density in 1..4) for (offset in listOf(0, 48, 72)) for (height in

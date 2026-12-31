@@ -68,6 +68,8 @@ internal data class SkyStamp(
 )
 
 internal interface SkyVoice {
+    fun prepare(activity: android.app.Activity, reply: (Boolean) -> Unit) = reply(false)
+
     fun start(id: SkyStamp)
 
     fun finish(id: String)

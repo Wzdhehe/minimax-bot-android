@@ -41,6 +41,8 @@ internal object SkydiveBridge {
     val voiceFactory: ((Context, (Map<String, Any>) -> Unit) -> SkyVoice)? = { context, emit ->
         val voice = SkydiveVoice(context, emit)
         object : SkyVoice {
+            override fun prepare(activity: Activity, reply: (Boolean) -> Unit) =
+                voice.prepareFromVisible(activity, reply)
             override fun start(id: SkyStamp) {
                 voice.start(id.session, id.run, id.revision, id.press)
             }
@@ -127,6 +129,15 @@ internal object SkydiveBridge {
                                             }
                                     owner.window.expand(true)
                                     mapOf("sessionId" to owner.id)
+                                }
+                                "prepareVoice" -> {
+                                    val a = activity.get()
+                                    if (a != null && a.hasWindowFocus() && s != null && s.id == sid &&
+                                        !s.dead && permission(a)) {
+                                        s.window.prepare(a) { result.success(it && s === current) }
+                                        return@setMethodCallHandler
+                                    }
+                                    false
                                 }
                                 "target" -> s?.proof(args) ?: mapOf("ready" to false)
                                 "halt" -> {
@@ -221,10 +232,10 @@ internal object SkydiveBridge {
                 s.approved == args["commandId"] && s.approved != null &&
                 s.offered?.get("requestId") == args["id"] &&
                 s.offered?.get("question") == args["question"] &&
-                (s.offered?.get("read") == true || s.fence.activate(s.approved!!)) &&
                 args["overlaySession"] == s.id &&
                 args["runId"] == s.fence.run &&
-                (args["revision"] as? Number)?.toLong() == s.fence.revision,
+                (args["revision"] as? Number)?.toLong() == s.fence.revision &&
+                (s.offered?.get("read") == true || s.fence.activate(s.approved!!)),
             "phone_busy",
         )
     }
@@ -351,6 +362,9 @@ internal object SkydiveBridge {
                 data,
                 object : MethodChannel.Result {
                     override fun success(result: Any?) {
+                        // A rejected late recording event cannot invalidate a newer run.
+                        if (result == false && data.containsKey("pressId") &&
+                            (stamp.run != fence.run || stamp.revision != fence.revision)) return
                         if (result == false) notImplemented()
                     }
 
