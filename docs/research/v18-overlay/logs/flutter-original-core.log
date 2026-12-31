@@ -1,0 +1,30 @@
+# suite: flutter original-core
+# cmd: <workspace>/.tools/flutter/bin/flutter --no-version-check test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/bots/bunny_overlay_test.dart test/bots/bunny_phone_test.dart test/bots/bunny_skydive_scope_test.dart test/bots/bunny_skydive_test.dart
+# cwd: <work>/flutter/dsh-go/app
+# started: 2026-12-31T05:23:30.674Z
+# exit: 0
+00:00 +0: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_overlay_test.dart
+00:00 +0: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place
+00:02 +1: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_overlay_test.dart: existing overlay reopens and collapses with its session
+00:02 +2: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_overlay_test.dart: model and effort use the bound session only
+00:03 +3: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart
+00:04 +3: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary Phone Use requires matching active app and excludes sensitive or visual plans
+00:04 +4: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected
+00:06 +5: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary observation uses a single native grant in foreground
+00:06 +6: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests
+00:06 +7: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: failed or stale decisions revoke only the pending grant
+00:06 +8: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=true
+00:06 +9: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false
+00:06 +10: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_phone_test.dart: Phone Use is separately installed, enabled, scoped and removed
+00:07 +11: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_scope_test.dart
+00:08 +11: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and selects only explicit packages
+00:10 +12: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart
+00:12 +12: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: simulated 15 seconds and silence gap: no input before release, one terminal dispatch, no edit
+00:12 +13: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: cancel, empty, error, reverse callbacks, owner rotation and one hundred openings
+00:13 +14: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: release before recordingStarted discards all delayed voice events
+00:13 +15: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff unknown gates native grant
+00:13 +16: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stale gates native grant
+00:13 +17: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stopped gates native grant
+00:13 +18: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: unconfirmed foreground and revoked session cannot submit
+00:13 +19: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_skydive_test.dart: settings choose disabled effort without opening overlay
+00:13 +20: All tests passed!

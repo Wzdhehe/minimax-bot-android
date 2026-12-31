@@ -1,0 +1,7 @@
+# Kotlin host-JVM harness toolchain
+java=<workspace>/.v18-tools/jdk/bin/java
+flutter=<workspace>/.tools/flutter/bin/flutter
+flutterJar=<flutter-root>/bin/cache/artifacts/engine/android-arm64/flutter.jar
+jars={"compiler":"<kotlin-libs>/kotlin-compiler-embeddable-2.1.21.jar","stdlib":"<kotlin-libs>/kotlin-stdlib-2.1.21.jar","reflect":"<kotlin-libs>/kotlin-reflect-2.1.21.jar","script":"<kotlin-libs>/kotlin-script-runtime-2.1.21.jar","trove":"<kotlin-libs>/trove4j-1.0.20200330.jar","coroutines":"<kotlin-libs>/kotlinx-coroutines-core-jvm-1.8.0.jar","daemon":"<kotlin-libs>/kotlin-daemon-embeddable-2.1.21.jar","annotations":"<kotlin-libs>/annotations-24.1.0.jar","androidAll":"<kotlin-libs>/android-all.jar","junit":"<kotlin-libs>/junit.jar","hamcrest":"<kotlin-libs>/hamcrest.jar","json":"<kotlin-libs>/json.jar","okhttp":"<kotlin-libs>/okhttp-4.12.0.jar","okio":"<kotlin-libs>/okio-jvm-3.6.0.jar"}
+missing=[]
+note=SkydiveVoiceStub.kt replaces product SkydiveVoice; SkydiveVoiceTest and real ASR/RECORD_AUDIO are NOT run

@@ -1,0 +1,8 @@
+# suite: flutter pub-get
+# cmd: <workspace>/.tools/flutter/bin/flutter --no-version-check pub get --offline --enforce-lockfile
+# cwd: <work>/flutter/dsh-go/app
+# started: 2026-12-31T05:23:18.511Z
+# exit: 0
+Resolving dependencies...
+Downloading packages...
+Got dependencies!

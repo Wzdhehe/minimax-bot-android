@@ -1,0 +1,318 @@
+# suite: node original-core
+# cmd: /usr/local/bin/node --test --test-concurrency=1 dsh-go/tooling/android-node-probe/test-bunny-skydive.mjs dsh-go/tooling/android-node-probe/test-bunny-phone.mjs
+# cwd: <work>/node
+# started: 2026-12-31T05:28:28.160Z
+# exit: 0
+TAP version 13
+# Subtest: full access cannot skip Android approval or change task scope
+ok 1 - full access cannot skip Android approval or change task scope
+  ---
+  duration_ms: 17.763305
+  type: 'test'
+  ...
+# Subtest: denied, malformed and injected plans never start
+ok 2 - denied, malformed and injected plans never start
+  ---
+  duration_ms: 0.610819
+  type: 'test'
+  ...
+# Subtest: known batch stops and releases on first failed receipt
+ok 3 - known batch stops and releases on first failed receipt
+  ---
+  duration_ms: 0.548674
+  type: 'test'
+  ...
+# Subtest: successful receipt reports step numbers and untrusted labels only
+ok 4 - successful receipt reports step numbers and untrusted labels only
+  ---
+  duration_ms: 0.419483
+  type: 'test'
+  ...
+# Subtest: openai-completions dispatches a full line before the stream ends
+ok 5 - openai-completions dispatches a full line before the stream ends
+  ---
+  duration_ms: 11.004898
+  type: 'test'
+  ...
+# Subtest: anthropic-messages dispatches a full line before the stream ends
+ok 6 - anthropic-messages dispatches a full line before the stream ends
+  ---
+  duration_ms: 1.321204
+  type: 'test'
+  ...
+# Subtest: openai-responses dispatches a full line before the stream ends
+ok 7 - openai-responses dispatches a full line before the stream ends
+  ---
+  duration_ms: 0.980188
+  type: 'test'
+  ...
+# Subtest: google-generative-ai dispatches a full line before the stream ends
+ok 8 - google-generative-ai dispatches a full line before the stream ends
+  ---
+  duration_ms: 1.181685
+  type: 'test'
+  ...
+# Subtest: task refresh retains only the approved monotone suffix
+ok 9 - task refresh retains only the approved monotone suffix
+  ---
+  duration_ms: 1.401014
+  type: 'test'
+  ...
+# Subtest: invalid, duplicate or incomplete planning commands stop the stream
+ok 10 - invalid, duplicate or incomplete planning commands stop the stream
+  ---
+  duration_ms: 1.51181
+  type: 'test'
+  ...
+# Subtest: cancelled tasks release ownership without dispatching later steps
+ok 11 - cancelled tasks release ownership without dispatching later steps
+  ---
+  duration_ms: 0.61101
+  type: 'test'
+  ...
+# Subtest: task resumes after approval with real planner payload and untrusted receipt
+ok 12 - task resumes after approval with real planner payload and untrusted receipt
+  ---
+  duration_ms: 1.839972
+  type: 'test'
+  ...
+# Subtest: stopping from overlay invalidates a pending success receipt
+ok 13 - stopping from overlay invalidates a pending success receipt
+  ---
+  duration_ms: 0.421176
+  type: 'test'
+  ...
+# Subtest: each mode asks first even for read-only access and full permissions
+ok 14 - each mode asks first even for read-only access and full permissions
+  ---
+  duration_ms: 18.24843
+  type: 'test'
+  ...
+# Subtest: identical second observe cannot reuse a previous result or permission
+ok 15 - identical second observe cannot reuse a previous result or permission
+  ---
+  duration_ms: 1.874727
+  type: 'test'
+  ...
+# Subtest: sensitive input never becomes a visible plan
+ok 16 - sensitive input never becomes a visible plan
+  ---
+  duration_ms: 2.335076
+  type: 'test'
+  ...
+# Subtest: resumed task hides phone tools when another session owns the phone or the app changed
+ok 17 - resumed task hides phone tools when another session owns the phone or the app changed
+  ---
+  duration_ms: 1.498335
+  type: 'test'
+  ...
+# Subtest: rejected value stays out of approval, tool events and model follow-up
+ok 18 - rejected value stays out of approval, tool events and model follow-up
+  ---
+  duration_ms: 1.690062
+  type: 'test'
+  ...
+# Subtest: window image requires explicit model input and native availability
+ok 19 - window image requires explicit model input and native availability
+  ---
+  duration_ms: 0.402751
+  type: 'test'
+  ...
+# Subtest: tool offers optional image input and binds the recipient, ignoring model-supplied overrides
+ok 20 - tool offers optional image input and binds the recipient, ignoring model-supplied overrides
+  ---
+  duration_ms: 2.966674
+  type: 'test'
+  ...
+# Subtest: approved observation forwards one transient frame and never logs its reference
+ok 21 - approved observation forwards one transient frame and never logs its reference
+  ---
+  duration_ms: 1.566522
+  type: 'test'
+  ...
+# Subtest: planner observes twice under one approval and keeps image references out of final chat
+ok 22 - planner observes twice under one approval and keeps image references out of final chat
+  ---
+  duration_ms: 1.97808
+  type: 'test'
+  ...
+# Subtest: vision permission cannot be reused after model changes
+ok 23 - vision permission cannot be reused after model changes
+  ---
+  duration_ms: 0.244686
+  type: 'test'
+  ...
+# Subtest: a cancelled or failed vision request releases the device
+ok 24 - a cancelled or failed vision request releases the device
+  ---
+  duration_ms: 1.288293
+  type: 'test'
+  ...
+# Subtest: visual taps reject missing frames, invalid positions and subsequent points on the same frame
+ok 25 - visual taps reject missing frames, invalid positions and subsequent points on the same frame
+  ---
+  duration_ms: 0.82006
+  type: 'test'
+  ...
+# Subtest: main chat exposes only ready device plugins, no worker required
+ok 26 - main chat exposes only ready device plugins, no worker required
+  ---
+  duration_ms: 7.03903
+  type: 'test'
+  ...
+# Subtest: long presses and horizontal scrolling are distinct exact approvals
+ok 27 - long presses and horizontal scrolling are distinct exact approvals
+  ---
+  duration_ms: 0.495023
+  type: 'test'
+  ...
+# Subtest: Skydive seek shows direction and physical move bound; no hidden extra budget
+ok 28 - Skydive seek shows direction and physical move bound; no hidden extra budget
+  ---
+  duration_ms: 0.325097
+  type: 'test'
+  ...
+# Subtest: Skydive planner DONE cannot skip a final approved check or replay earlier actions
+ok 29 - Skydive planner DONE cannot skip a final approved check or replay earlier actions
+  ---
+  duration_ms: 0.898927
+  type: 'test'
+  ...
+# (node:7232) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: interrupted phone batch keeps committed and uncertain step numbers
+ok 30 - interrupted phone batch keeps committed and uncertain step numbers
+  ---
+  duration_ms: 4.821123
+  type: 'test'
+  ...
+# Subtest: subscription only label, exact capabilities and no fallback to another payer
+ok 31 - subscription only label, exact capabilities and no fallback to another payer
+  ---
+  duration_ms: 0.48288
+  type: 'test'
+  ...
+# Subtest: no thoughts, partial JSON, injected authority or unseen targets
+ok 32 - no thoughts, partial JSON, injected authority or unseen targets
+  ---
+  duration_ms: 1.345359
+  type: 'test'
+  ...
+# Subtest: independent model, real serialization, owner rotation, stale selection and duplicate order
+ok 33 - independent model, real serialization, owner rotation, stale selection and duplicate order
+  ---
+  duration_ms: 14.299563
+  type: 'test'
+  ...
+# Subtest: pending batch survives delayed query and partial action, no double executor or replay
+ok 34 - pending batch survives delayed query and partial action, no double executor or replay
+  ---
+  duration_ms: 7.949439
+  type: 'test'
+  ...
+# Subtest: latest only, page mismatch and unknown handoff stop all execution
+ok 35 - latest only, page mismatch and unknown handoff stop all execution
+  ---
+  duration_ms: 3.078182
+  type: 'test'
+  ...
+# Subtest: pause waits for outstanding step and denies resume after unknown effect
+ok 36 - pause waits for outstanding step and denies resume after unknown effect
+  ---
+  duration_ms: 2.887716
+  type: 'test'
+  ...
+# Subtest: visual observe uses one private reference, no pixels in state, no run created
+ok 37 - visual observe uses one private reference, no pixels in state, no run created
+  ---
+  duration_ms: 2.356165
+  type: 'test'
+  ...
+# Subtest: unreadable surface hands back without another model call
+ok 38 - unreadable surface hands back without another model call
+  ---
+  duration_ms: 1.677219
+  type: 'test'
+  ...
+# Subtest: product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions
+ok 39 - product compactor isolates task summaries, preserves latest corrections and rejects oversized instructions
+  ---
+  duration_ms: 30.239848
+  type: 'test'
+  ...
+# Subtest: isolated control follows authorized app only and cannot resume a cancelled goal
+ok 40 - isolated control follows authorized app only and cannot resume a cancelled goal
+  ---
+  duration_ms: 4.514361
+  type: 'test'
+  ...
+# Subtest: scope changes and old account replies invalidate device admission
+ok 41 - scope changes and old account replies invalidate device admission
+  ---
+  duration_ms: 2.09048
+  type: 'test'
+  ...
+# Subtest: valid transfer while first gesture is outstanding waits at its boundary and seals the old tail
+ok 42 - valid transfer while first gesture is outstanding waits at its boundary and seals the old tail
+  ---
+  duration_ms: 3.497995
+  type: 'test'
+  ...
+# Subtest: stale page needs another observe approval, then new target is replanned
+ok 43 - stale page needs another observe approval, then new target is replanned
+  ---
+  duration_ms: 4.628003
+  type: 'test'
+  ...
+# Subtest: preflight rejects replaced commands and another target before any handoff
+ok 44 - preflight rejects replaced commands and another target before any handoff
+  ---
+  duration_ms: 1.79047
+  type: 'test'
+  ...
+# Subtest: non-action waiting question emits only visible caption, bounded monotonic sequence
+ok 45 - non-action waiting question emits only visible caption, bounded monotonic sequence
+  ---
+  duration_ms: 1.295005
+  type: 'test'
+  ...
+# Subtest: unavailable vision and malformed streams never become device actions
+ok 46 - unavailable vision and malformed streams never become device actions
+  ---
+  duration_ms: 0.93793
+  type: 'test'
+  ...
+# Subtest: synthetic image and disabled thinking are serialized only for the selected role
+ok 47 - synthetic image and disabled thinking are serialized only for the selected role
+  ---
+  duration_ms: 0.336027
+  type: 'test'
+  ...
+# synthetic host ms {
+#   firstActionMs: 0,
+#   observeMs: 0,
+#   executeMs: 0,
+#   verifiedMs: 0,
+#   batchMs: 0
+# } requests 2 batches 1
+# Subtest: host-only timing sample separates observation, tool arrival, operation and terminal check
+ok 48 - host-only timing sample separates observation, tool arrival, operation and terminal check
+  ---
+  duration_ms: 17.32685
+  type: 'test'
+  ...
+# Subtest: planner deadline never cancels the executing task or admits a late action
+ok 49 - planner deadline never cancels the executing task or admits a late action
+  ---
+  duration_ms: 2.735924
+  type: 'test'
+  ...
+1..49
+# tests 49
+# suites 0
+# pass 49
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1633.961147

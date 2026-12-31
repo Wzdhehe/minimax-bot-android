@@ -1,0 +1,11 @@
+# suite: kotlin v18-overlay
+# cmd: <workspace>/.v18-tools/jdk/bin/java -cp <work>/kotlin/classes:<kotlin-libs>/android-all.jar:<kotlin-libs>/junit.jar:<kotlin-libs>/hamcrest.jar:<kotlin-libs>/json.jar:<kotlin-libs>/kotlin-stdlib-2.1.21.jar:<kotlin-libs>/annotations-24.1.0.jar:<kotlin-libs>/okhttp-4.12.0.jar:<kotlin-libs>/okio-jvm-3.6.0.jar:<flutter-root>/bin/cache/artifacts/engine/android-arm64/flutter.jar org.junit.runner.JUnitCore io.github.ccch1mneyyy.dsh_app.bot.V18SkyOverlayTest
+# cwd: <work>
+# started: 2026-12-31T05:29:26.284Z
+# exit: 0
+JUnit version 4.13.2
+..........
+Time: 0.318
+
+OK (10 tests)
+

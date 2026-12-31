@@ -1,0 +1,29 @@
+# suite: flutter original-legacy
+# cmd: <workspace>/.tools/flutter/bin/flutter --no-version-check test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/bots/bunny_v17_feel_test.dart test/bots/bunny_v14_settings_test.dart
+# cwd: <work>/flutter/dsh-go/app
+# started: 2026-12-31T05:25:26.931Z
+# exit: 0
+00:00 +0: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart
+00:00 +0: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: staggered settings reads cold=true
+FEEL cold=true build=68620 paint=98840 markdown=0 simple=0 archive=40 late=[build=1700 paint=10680 markdown=0 simple=0 archive=0] calls={list: 20, ptc: 20, state: 20, skydive: 20} status=20 ms=62560
+00:07 +1: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: staggered settings reads cold=false
+FEEL cold=false build=45024 paint=56757 markdown=0 simple=0 archive=40 late=[build=1700 paint=10680 markdown=0 simple=0 archive=0] calls={list: 20, ptc: 20, state: 20, skydive: 20} status=0 ms=45510
+00:11 +2: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: mixed fast scroll maintains content and skips simple sentence parsing
+FEEL mixed build=707 paint=2068 markdown=9 simple=0 archive=0 calls=0 peak=2319.236421733823 drift=0.0 end=0.0
+00:11 +3: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: links lists formulas and syntax retain their markdown renderer
+00:12 +4: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: prepend and stacked approvals preserve edit, composing=true
+FEEL settlement=-96.50492020911088 response=0.4950797908891218
+FEEL prepend build=2342 paint=1887 markdown=0 simple=0 archive=0 shift=0.4950797908891218 calls=(history, state, task/inbox)
+00:12 +5: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: prepend and stacked approvals preserve edit, composing=false
+FEEL settlement=-96.50492020911088 response=0.4950797908891218
+FEEL prepend build=2342 paint=1887 markdown=0 simple=0 archive=0 shift=0.4950797908891218 calls=(history, state, task/inbox)
+00:13 +6: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: narrow large text back while reading and stale switch result
+00:13 +7: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v17_feel_test.dart: popped execution route does not chain a state read during reverse transition
+00:13 +8: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart
+00:15 +8: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart: Drawer and top settings share the same clean root
+00:17 +9: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart: Storage discards late response and preserves settings position on small dark screen
+00:18 +10: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart: PTC retry only repeats PTC, never Skydive
+00:18 +11: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart: permission summary updates after sheet, persists on reopen
+00:19 +12: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart: cancel device grant and reload authenticated name on return
+00:19 +13: <hostroot>/.v18-run/flutter/dsh-go/app/test/bots/bunny_v14_settings_test.dart: English chat route and back
+00:20 +14: All tests passed!

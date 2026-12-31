@@ -1,0 +1,18 @@
+# V18 overlay verification summary
+pin=91fef8a8e35021db9bb08387a194e138ce28e85d
+head=91fef8a8e35021db9bb08387a194e138ce28e85d
+branch=qa/v18-overlay
+pin_check=PASS
+
+[PASS] baseline/pin exit=0 log=pin-check.log note=91fef8a8e35021db9bb08387a194e138ce28e85d
+[PASS] flutter/original-core exit=0 log=flutter-original-core.log
+[PASS] flutter/original-legacy exit=0 log=flutter-original-legacy.log
+[FAIL] flutter/v18-overlay exit=1 log=flutter-v18-overlay.log
+[PASS] node/original-core exit=0 log=node-original-core.log
+[FAIL] node/v18-overlay exit=1 log=node-v18-overlay.log
+[PASS] kotlin/compile exit=0 log=kotlin-compile.log
+[PASS] kotlin/original-core exit=0 log=kotlin-original-core.log
+[PASS] kotlin/v18-overlay exit=0 log=kotlin-v18-overlay.log
+
+boundary=host-only evidence; no phone frame-rate, battery or real accessibility/IME/ASR claim.
+blocked=SkydiveVoiceTest/real ASR and RECORD_AUDIO chain are not run (missing nativemedia/voice/accounts; SkydiveVoiceStub used).

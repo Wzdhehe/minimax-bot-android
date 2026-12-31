@@ -1,0 +1,49 @@
+# suite: flutter v18-overlay
+# cmd: <workspace>/.tools/flutter/bin/flutter --no-version-check test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/v18_overlay/v18_overlay_extra_test.dart
+# cwd: <work>/flutter/dsh-go/app
+# started: 2026-12-31T05:26:42.073Z
+# exit: 1
+00:00 +0: loading <hostroot>/.v18-run/flutter/dsh-go/app/test/v18_overlay/v18_overlay_extra_test.dart
+00:00 +0: drawer has a single Skydive entry and settings controls appear once in the Skydive pane
+00:02 +1: model and thinking dialog uses the live catalog and never fabricates options
+00:02 +2: model effort selection sends exact effort and default omits it without opening overlay
+00:02 +3: pointer animation and speed controls keep scoped values and disable speed when animation is off
+00:02 +4: allowed app list groups selected first, searches by name and package, hides blocked and locked rows
+00:04 +5: narrow, landscape, large text, keyboard and top insets keep launch controls reachable
+00:04 +6: narrow landscape large-text settings keep plugin controls reachable through scroll
+00:04 +7: blocked apps search remains usable with keyboard on short landscape large text
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: null
+  Actual: FlutterError:<A RenderFlex overflowed by 27 pixels on the bottom.>
+blocked apps search must not overflow the body when IME opens
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file://<hostroot>/.v18-run/flutter/dsh-go/app/test/v18_overlay/v18_overlay_extra_test.dart:623:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file://<hostroot>/.v18-run/flutter/dsh-go/app/test/v18_overlay/v18_overlay_extra_test.dart line 623
+The test description was:
+  blocked apps search remains usable with keyboard on short landscape large text
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:05 +7 -1: blocked apps search remains usable with keyboard on short landscape large text [E]
+  Test failed. See exception logs above.
+  The test description was: blocked apps search remains usable with keyboard on short landscape large text
+  
+00:05 +7 -1: controller idle for 60 virtual seconds and 30 open-close cycles make bounded host calls with no scheduled frames
+00:05 +8 -1: real channel handler rotates owner, processes events and clears on dispose
+00:05 +9 -1: focus not restored rejects submit, keeps draft ownership and closes without host input
+00:05 +10 -1: approval, stop, continue and close events preserve exact grant scope and order
+00:05 +11 -1: approval page change reobserves, stale check and deny never grant, resume blocked when focus lost
+00:05 +12 -1: caption passes only five visible fields, clears on null, preserves waiting and keeps draft null
+00:05 +13 -1: Some tests failed.
+
+Failing tests:
+  <hostroot>/.v18-run/flutter/dsh-go/app/test/v18_overlay/v18_overlay_extra_test.dart: blocked apps search remains usable with keyboard on short landscape large text

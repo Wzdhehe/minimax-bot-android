@@ -1,0 +1,64 @@
+# suite: node v18-overlay
+# cmd: /usr/local/bin/node --test --test-concurrency=1 dsh-go/tooling/bunny-reliability/v18-overlay/node/test-v18-overlay.mjs
+# cwd: <work>/node
+# started: 2026-12-31T05:28:29.838Z
+# exit: 1
+TAP version 13
+# (node:7245) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: idle for 60 virtual seconds and 30 open/close toggles issue zero host stream requests
+ok 1 - idle for 60 virtual seconds and 30 open/close toggles issue zero host stream requests
+  ---
+  duration_ms: 10.343995
+  type: 'test'
+  ...
+# Subtest: empty catalog open keeps select_model issue visible to the native window
+not ok 2 - empty catalog open keeps select_model issue visible to the native window
+  ---
+  duration_ms: 1.572434
+  type: 'test'
+  location: '<hostroot>/.v18-run/node/dsh-go/tooling/bunny-reliability/v18-overlay/node/test-v18-overlay.mjs:105:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + undefined
+    - 'select_model'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'select_model'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<hostroot>/.v18-run/node/dsh-go/tooling/bunny-reliability/v18-overlay/node/test-v18-overlay.mjs:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: empty model blocks planning and no option is fabricated
+ok 3 - empty model blocks planning and no option is fabricated
+  ---
+  duration_ms: 4.028625
+  type: 'test'
+  ...
+# Subtest: model effort is validated, omitted when default and not inherited across owners
+ok 4 - model effort is validated, omitted when default and not inherited across owners
+  ---
+  duration_ms: 2.088256
+  type: 'test'
+  ...
+# Subtest: target mismatch and page change close or reject before action or model call
+ok 5 - target mismatch and page change close or reject before action or model call
+  ---
+  duration_ms: 8.192622
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 4
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 360.813145

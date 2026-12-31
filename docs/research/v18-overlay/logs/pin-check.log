@@ -1,0 +1,14 @@
+# V18 pin and boundary check
+expected_pin=91fef8a8e35021db9bb08387a194e138ce28e85d
+repo=<repo>
+head=91fef8a8e35021db9bb08387a194e138ce28e85d
+branch=qa/v18-overlay
+pin_object=present
+pin_is_ancestor=yes
+committed_paths=[]
+outside_committed=[]
+tracked_worktree_changes_vs_pin=[]
+outside_worktree=[]
+status_paths=["dsh-go/tooling/bunny-reliability/v18-overlay/"]
+outside_status=[]
+pin_check=PASS
