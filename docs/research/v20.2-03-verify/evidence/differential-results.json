@@ -1,0 +1,94 @@
+{
+  "boundary": "synthetic fixtures only; not a real APK result",
+  "cases": [
+    {
+      "case": "synthetic_positive",
+      "oursExit": 0,
+      "oursPassed": true,
+      "cExit": 0,
+      "cPassed": true
+    },
+    {
+      "case": "c_gap_missing_ocr_pipeline_lib",
+      "oursExit": 1,
+      "oursFailures": [
+        "missing_preview_payload",
+        "missing_native_library"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_missing_ocr_model_asset",
+      "oursExit": 1,
+      "oursFailures": [
+        "missing_preview_payload"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_missing_phone_use_asset",
+      "oursExit": 1,
+      "oursFailures": [
+        "missing_preview_payload"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_v1_signature_missing",
+      "oursExit": 1,
+      "oursFailures": [
+        "missing_signing_scheme"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_permission_short_name_spoof",
+      "oursExit": 1,
+      "oursFailures": [
+        "missing_permission"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_stale_ubuntu_build_inputs",
+      "oursExit": 1,
+      "oursFailures": [
+        "ubuntu_boot_pins_mismatch"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_legacy_version_code",
+      "oursExit": 1,
+      "oursFailures": [
+        "wrong_version_code"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    },
+    {
+      "case": "c_gap_unpinned_mbot_package",
+      "oursExit": 1,
+      "oursFailures": [
+        "wrong_package",
+        "wrong_package"
+      ],
+      "cExit": 0,
+      "cPassed": true,
+      "cFailures": []
+    }
+  ]
+}

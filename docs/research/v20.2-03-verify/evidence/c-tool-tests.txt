@@ -1,0 +1,28 @@
+test_ci_wrapper_single_command (test_release_verification.ReleaseVerifierTests.test_ci_wrapper_single_command) ... ok
+test_debuggable_testonly_and_packaging_flags (test_release_verification.ReleaseVerifierTests.test_debuggable_testonly_and_packaging_flags) ... ok
+test_feature_markers_ocr_browser_duplex (test_release_verification.ReleaseVerifierTests.test_feature_markers_ocr_browser_duplex) ... ok
+test_flutter_aot_and_abi_failures (test_release_verification.ReleaseVerifierTests.test_flutter_aot_and_abi_failures) ... ok
+test_identity_versions_and_sdk (test_release_verification.ReleaseVerifierTests.test_identity_versions_and_sdk) ... ok
+test_manifest_service_permission_and_overlay_failures (test_release_verification.ReleaseVerifierTests.test_manifest_service_permission_and_overlay_failures) ... ok
+test_manifest_tool_failure_is_reported (test_release_verification.ReleaseVerifierTests.test_manifest_tool_failure_is_reported) ... ok
+test_missing_or_invalid_expectations_and_tools_fail_closed (test_release_verification.ReleaseVerifierTests.test_missing_or_invalid_expectations_and_tools_fail_closed) ... ok
+test_native_node_and_ubuntu_libraries (test_release_verification.ReleaseVerifierTests.test_native_node_and_ubuntu_libraries) ... ok
+test_runtime_assets_and_pin (test_release_verification.ReleaseVerifierTests.test_runtime_assets_and_pin) ... ok
+test_sha256_mismatch_and_explicit_pin (test_release_verification.ReleaseVerifierTests.test_sha256_mismatch_and_explicit_pin) ... ok
+test_signature_failures (test_release_verification.ReleaseVerifierTests.test_signature_failures) ... ok
+test_ubuntu_asset_failures (test_release_verification.ReleaseVerifierTests.test_ubuntu_asset_failures) ... ok
+test_valid_synthetic_release_passes (test_release_verification.ReleaseVerifierTests.test_valid_synthetic_release_passes) ... ok
+test_zip_integrity_payload_and_credentials (test_release_verification.ReleaseVerifierTests.test_zip_integrity_payload_and_credentials) ... /usr/lib/python3.11/zipfile.py:1594: UserWarning: Duplicate name: 'classes.dex'
+  return self._open_to_write(zinfo, force_zip64=force_zip64)
+ok
+test_frame_probe_timer_gate (test_release_verification.SurfaceAuditTests.test_frame_probe_timer_gate) ... ok
+test_performance_contract_mutations (test_release_verification.SurfaceAuditTests.test_performance_contract_mutations) ... ok
+test_ports_servers_and_log_warnings (test_release_verification.SurfaceAuditTests.test_ports_servers_and_log_warnings) ... ok
+test_probe_guards (test_release_verification.SurfaceAuditTests.test_probe_guards) ... ok
+test_real_repository_surface_audit (test_release_verification.SurfaceAuditTests.test_real_repository_surface_audit) ... ok
+test_webview_and_debug_env_guards (test_release_verification.SurfaceAuditTests.test_webview_and_debug_env_guards) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 16.119s
+
+OK

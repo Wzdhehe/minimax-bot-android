@@ -1,0 +1,16 @@
+test_constants_match_real_a_b_conventions (test_post_sign_verify.PostSignTests.test_constants_match_real_a_b_conventions) ... ok
+test_differential_c_gaps_are_rejected_by_independent_gate (test_post_sign_verify.PostSignTests.test_differential_c_gaps_are_rejected_by_independent_gate) ... ok
+test_differential_exact_permission_vs_c_short_name (test_post_sign_verify.PostSignTests.test_differential_exact_permission_vs_c_short_name) ... ok
+test_differential_legacy_version_code_and_manifest_receipt (test_post_sign_verify.PostSignTests.test_differential_legacy_version_code_and_manifest_receipt) ... ok
+test_differential_package_not_pinned_to_preview_in_c (test_post_sign_verify.PostSignTests.test_differential_package_not_pinned_to_preview_in_c) ... ok
+test_differential_stale_ubuntu_build_inputs (test_post_sign_verify.PostSignTests.test_differential_stale_ubuntu_build_inputs) ... ok
+test_differential_v1_scheme_and_apksigner_min_sdk (test_post_sign_verify.PostSignTests.test_differential_v1_scheme_and_apksigner_min_sdk) ... ok
+test_payload_manifest_and_receipt_mutations (test_post_sign_verify.PostSignTests.test_payload_manifest_and_receipt_mutations) ... ok
+test_receipt_and_certificate_failures (test_post_sign_verify.PostSignTests.test_receipt_and_certificate_failures) ... ok
+test_synthetic_nested_signed_artifact_directory_is_accepted (test_post_sign_verify.PostSignTests.test_synthetic_nested_signed_artifact_directory_is_accepted) ... ok
+test_synthetic_positive_passes_and_tools_receive_real_convention_args (test_post_sign_verify.PostSignTests.test_synthetic_positive_passes_and_tools_receive_real_convention_args) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 18.756s
+
+OK

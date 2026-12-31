@@ -1,0 +1,15 @@
+test_archive_and_credential_failures (test_release.Policy.test_archive_and_credential_failures) ... ok
+test_cli_fails_before_signing_and_redacts (test_release.Policy.test_cli_fails_before_signing_and_redacts) ... ok
+test_digest_and_sidecar (test_release.Policy.test_digest_and_sidecar) ... ok
+test_manifest (test_release.Policy.test_manifest) ... ok
+test_protected_head_and_latest (test_release.Policy.test_protected_head_and_latest) ... ok
+test_runtime_and_ocr (test_release.Policy.test_runtime_and_ocr) ... ok
+test_source (test_release.Policy.test_source) ... ok
+test_version (test_release.Policy.test_version) ... ok
+test_workflow_boundary (test_release.Policy.test_workflow_boundary) ... ok
+test_single_use_fixture (test_signing.Signing.test_single_use_fixture) ... skipped 'requires Android fixture tools'
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.116s
+
+OK (skipped=1)

@@ -1,0 +1,16 @@
+Environment probe for real signed-artifact verification
+date_utc=2026-12-31T19:01:33Z
+branch=qa/v20.2-03-verify
+head=afdcdae6df7b872ad50b36b1ad792d799f83bef6
+origin_fix_v20_2_combined=afdcdae6df7b872ad50b36b1ad792d799f83bef6
+java=missing
+keytool=missing
+apksigner=missing
+zipalign=missing
+apkanalyzer=missing
+aapt2=missing
+flutter=missing
+ANDROID_HOME=<unset>
+ANDROID_SDK_ROOT=<unset>
+workspace_apk_aab_p12_jks_keystore_candidates=0
+note=No real signed APK, Android SDK tool, JDK/keytool, or release keystore was available; real Release verification is BLOCKED and was not simulated.

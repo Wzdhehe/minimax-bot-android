@@ -1,0 +1,222 @@
+{
+  "schema": "bunny-release-surface-audit-v1",
+  "root": "<repo>",
+  "checks": [
+    {
+      "id": "runtime.probe_guards",
+      "status": "pass"
+    },
+    {
+      "id": "webview.debug_disabled",
+      "status": "pass"
+    },
+    {
+      "id": "debug.frame_probe_release_disabled",
+      "status": "pass"
+    },
+    {
+      "id": "debug.env_guards",
+      "status": "pass"
+    },
+    {
+      "id": "performance.default_off_manual_export",
+      "status": "pass"
+    },
+    {
+      "id": "network.no_debug_ports",
+      "status": "pass"
+    },
+    {
+      "id": "network.loopback_servers",
+      "status": "pass"
+    }
+  ],
+  "failures": [],
+  "warnings": [
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/links/app_links.dart",
+      "line": 302,
+      "code": "debugPrint('link handler failed for ${uri.scheme}://${uri.host}: $error\\n$stack');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/remote/relay/dsh_remote_backend.dart",
+      "line": 40,
+      "code": "onDirectFallback: (_) => debugPrint('[dsh-remote] automatic transport fallback'),"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/remote/relay/dsh_remote_backend.dart",
+      "line": 240,
+      "code": "debugPrint("
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/state/chat_error_text.dart",
+      "line": 10,
+      "code": "debugPrint('$action: $error');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/state/goal_dock_state.dart",
+      "line": 283,
+      "code": "debugPrint('goals/get: $e');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/state/goal_dock_state.dart",
+      "line": 367,
+      "code": "debugPrint('$action: $error');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/state/permission_default_repair.dart",
+      "line": 35,
+      "code": "debugPrint('Permissions: cleared the stored Auto default for new chats');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/state/permission_default_repair.dart",
+      "line": 40,
+      "code": "debugPrint('Permissions: could not clear the stored Auto default: $error');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/ui/engine/diagnostics_export_card.dart",
+      "line": 88,
+      "code": "debugPrint('Diagnostics export failed: $error');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/ui/features/feature_format.dart",
+      "line": 17,
+      "code": "debugPrint('Feature request failed: $error');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/ui/features/jobs_page.dart",
+      "line": 142,
+      "code": "debugPrint('Job output failed: $e');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/ui/features/permission_page.dart",
+      "line": 52,
+      "code": "debugPrint('Permission default failed: $e');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/wallpaper/wallpaper_render.dart",
+      "line": 127,
+      "code": "debugPrint('wallpaper: bake failed: $error');"
+    },
+    {
+      "rule": "dart_debug_print",
+      "path": "dsh-go/app/lib/wallpaper/wallpaper_render.dart",
+      "line": 214,
+      "code": "debugPrint('wallpaper: unreadable: $error');"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/islands/IslandsPlugin.kt",
+      "line": 62,
+      "code": "Log.i(TAG, \"attach $id textZoom(default)=${view.settings.textZoom}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/launch/LaunchScreen.kt",
+      "line": 215,
+      "code": "Log.i(TAG, \"splash: handed to the app, icon elsewhere: $rect\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/nativemedia/NativeMediaPlugin.kt",
+      "line": 269,
+      "code": "Log.i(TAG, \"listening: voice-communication source, echo canceller ${if (c.echoCancelled) \"on\" else \"unavailable\"}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/nativemedia/NativeMediaPlugin.kt",
+      "line": 296,
+      "code": "Log.i(TAG, \"speech: ${if (hadClip) \"clip released\" else \"no clip\"} in ${(SystemClock.elapsedRealtimeNanos() - t0) / 1000} µs, then notify\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/nativemedia/NativeMediaPlugin.kt",
+      "line": 352,
+      "code": "Log.i(TAG, \"event $kind${reason?.let { \" ($it)\" } ?: \"\"}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlay.kt",
+      "line": 336,
+      "code": "Log.i(TAG, \"overlay ${d.visibility.name.lowercase()}: ${d.why}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlay.kt",
+      "line": 422,
+      "code": "Log.i(TAG, \"overlay permission probe failed: ${e.javaClass.simpleName}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlay.kt",
+      "line": 677,
+      "code": "Log.i(TAG, \"overlay add failed (${want.name.lowercase()}): ${e.javaClass.simpleName}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlay.kt",
+      "line": 1174,
+      "code": "Log.i(TAG, \"bubble answer ${a.kind.name.lowercase()}: $result\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlay.kt",
+      "line": 1503,
+      "code": "Log.i(TAG, \"ask sent (${if (chat?.sessionId == null) \"new chat\" else \"same chat\"})\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetOverlay.kt",
+      "line": 1583,
+      "code": "Log.i(TAG, \"pet mic: configs=${mine.size} silenced=$silenced dshService=${DshService.isRunning} petService=${PetOverlayService.running}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/A11yKeeper.kt",
+      "line": 62,
+      "code": "Log.i(TAG, \"accessibility service ${if (step == KeeperPlan.Step.ADD) \"re-added\" else \"rebound\"}\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ControlOverlay.kt",
+      "line": 886,
+      "code": "Log.i(TAG, \"guarded '$text': $lastGuardVerdict\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ControlOverlay.kt",
+      "line": 898,
+      "code": "Log.i(TAG, \"guarded '$text': refused accessibility click\")"
+    },
+    {
+      "rule": "android_verbose_log_interpolation",
+      "path": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/PhoneA11yService.kt",
+      "line": 131,
+      "code": "Log.i(TAG, \"accessibility service gone: $reason\")"
+    }
+  ],
+  "summary": {
+    "checks": 7,
+    "failedChecks": 0,
+    "failures": 0,
+    "warnings": 29,
+    "androidFiles": 308,
+    "dartFiles": 864,
+    "debugPrintFindings": 14,
+    "androidVerboseLogFindings": 15
+  },
+  "passed": true
+}
