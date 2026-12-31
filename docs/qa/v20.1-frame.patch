@@ -1,0 +1,38 @@
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/Duplex.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/Duplex.kt
+@@ -56,4 +56,5 @@
+ }
+
+ /** Revalidate the same protected view after serialization, immediately before enqueue. */
+-internal class Frame(val jpeg: ByteArray, val width: Int, val height: Int, val current: () -> Boolean)
++internal class Frame(val jpeg: ByteArray, val width: Int, val height: Int,
++    val commit: (((() -> Boolean) -> Boolean))? = null, val current: () -> Boolean)
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/OmniEngine.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/OmniEngine.kt
+@@ -285,7 +285,14 @@
+                 input.put("audio_base64", Base64.getEncoder().encodeToString(ByteArray(64000)))
+                 JSONObject().put("type","input.append").put("input",input).toString()
+             } else message
+-            if (!send(packet)) return
++            val ws = socket ?: return
++            if (ws.queueSize() > 896 * 1024) return stop("backpressure")
++            val enqueue = { ws.send(packet) }
++            val accepted = runCatching {
++                frame.commit?.invoke(enqueue) ?: (frame.current() && enqueue())
++            }.getOrDefault(false)
++            if (!accepted) return stop("scope_lost")
++            state = state.copy(sentJsonBytes = state.sentJsonBytes + packet.toByteArray().size)
+             encoding = false
+             lastInput = now()
+             if (firstInput == 0L) firstInput = lastInput
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt
+@@ -197,7 +197,7 @@
+                         PhoneOcrPolicy.filter(nodes, PhoneOcr.read(bytes)) == null) return null
+                     if (!current()) return null
+                     accepted = true
+-                    return Frame(bytes, width, height, ::current)
++                    return Frame(bytes, width, height, epoch::enqueue, ::current)
+                 } finally {
+                     if (!accepted) bytes.fill(0)
+                 }

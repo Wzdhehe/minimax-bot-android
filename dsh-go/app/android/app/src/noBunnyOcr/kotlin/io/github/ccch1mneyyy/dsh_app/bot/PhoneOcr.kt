@@ -2,5 +2,5 @@
 package io.github.ccch1mneyyy.dsh_app.bot
 
 internal object PhoneOcr {
-    fun read(@Suppress("UNUSED_PARAMETER") jpeg: ByteArray): List<String> = emptyList()
+    fun read(@Suppress("UNUSED_PARAMETER") jpeg: ByteArray): OcrRead = OcrRead.Failure.UNAVAILABLE
 }
