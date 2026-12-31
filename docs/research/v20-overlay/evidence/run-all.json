@@ -1,0 +1,206 @@
+{
+  "baseline": "4b134ef767213cacb4653da50a7cc73b0f93538f",
+  "branch": "qa/v20-overlay",
+  "environment": {
+    "platform": "win32",
+    "node": "v24.14.0",
+    "flutter": "D:\\toolchains\\flutter\\bin\\flutter.bat",
+    "dshTestFontDir": "D:\\toolchains\\test-fonts",
+    "kotlinc": "D:\\toolchains\\kotlinc\\bin\\kotlinc.bat",
+    "androidJar": "D:\\android-sdk\\platforms\\android-35\\android.jar"
+  },
+  "note": "Host-only synthetic verification. No Android device, real account, key, screenshot or paid model.",
+  "counts": {
+    "pass": 9,
+    "redConfirmed": 3,
+    "bad": 0,
+    "skippedToolchain": 0
+  },
+  "results": [
+    {
+      "name": "static Android contract audit",
+      "kind": "static",
+      "expected": "pass",
+      "status": "PASS",
+      "artifact": "D:\\mbotapp-qa-v20-overlay\\docs\\research\\v20-overlay\\evidence\\static-contract.json",
+      "command": "C:\\Program Files\\nodejs\\node.exe D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\static\\check-android-contract.mjs --json-out=D:\\mbotapp-qa-v20-overlay\\docs\\research\\v20-overlay\\evidence\\static-contract.json",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 71,
+      "output": "wrote D:\\mbotapp-qa-v20-overlay\\docs\\research\\v20-overlay\\evidence\\static-contract.json\nPASS open_without_target [dsh-go/app/lib/bunny/bunny_phone.dart:238; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:126; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:230]\nPASS launch_copy_no_selection_promise [dsh-go/app/lib/bunny/bunny_phone.dart:580]\nPASS blocked_list_search_and_toggle [dsh-go/app/lib/bunny/bunny_phone.dart:464; dsh-go/app/lib/bunny/bunny_phone.dart:419; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:178]\nPASS blocked_host_enforcement [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:36; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:183; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:74]\nPASS system_protection_and_copy [dsh-go/app/lib/bunny/bunny_phone.dart:502; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneSafety.kt:9; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ProtectedPages.kt:21; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:393]\nPASS mode_switch_host [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:128; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:97; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:55]\nPASS mode_switch_ui_copy [dsh-go/app/lib/bunny/bunny_duplex.dart:151; dsh-go/app/lib/bunny/bunny_duplex.dart:153; dsh-go/app/lib/bunny/bunny_duplex.dart:162]\nPASS keyboard_landscape_layout [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:815; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:875; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt:73]\nPASS swipe_up_cancel [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:747; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:751; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt:124]\nPASS subtitle_native_contract [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:160; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:54; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:203]\nPASS mute_uploads_silence_and_controls [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:67; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:174; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/NativeMedia.kt:94]\nPASS emergency_stop_contract [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:140; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:251; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexLink.kt:383; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/DuplexService.kt:78]\nPASS manifest_wiring [dsh-go/app/android/app/src/main/AndroidManifest.xml:216; dsh-go/app/android/app/src/bunny/AndroidManifest.xml:30; dsh-go/app/android/app/build.gradle.kts:113]\nFINDING STATIC-V20-API34 (P2) Full-duplex requires Android 14 (API 34) but UI offers it on minSdk 26 and failure copy only blames microphone permission [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/DuplexService.kt:80; dsh-go/app/lib/bunny/bunny_phone.dart:600; dsh-go/app/lib/bunny/bunny_duplex.dart:152; dsh-go/app/android/app/build.gradle.kts:73]\nFINDING STATIC-V20-L10N (P3) Duplex mode/editor UI is hard-coded Chinese (no locale branch/ARB) [dsh-go/app/lib/bunny/bunny_duplex.dart:150; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:65]\nsummary: 13/13 static checks passed, 2 findings\n",
+      "error": null
+    },
+    {
+      "name": "node node/control-idle-fresh.test.mjs",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "C:\\Program Files\\nodejs\\node.exe --test D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\node\\control-idle-fresh.test.mjs",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 249,
+      "output": "✔ CONTROL: fresh idle return is ready with no offer or model request (2.6967ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 202.2025\n",
+      "error": null
+    },
+    {
+      "name": "node node/control-pause-safety.test.mjs",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "C:\\Program Files\\nodejs\\node.exe --test D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\node\\control-pause-safety.test.mjs",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 233,
+      "output": "✔ CONTROL: unknown attempted step blocks resume replay (10.899ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 186.4472\n",
+      "error": null
+    },
+    {
+      "name": "node node/control-target-mismatch.test.mjs",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "C:\\Program Files\\nodejs\\node.exe --test D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\node\\control-target-mismatch.test.mjs",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 245,
+      "output": "✔ CONTROL: input with a different target closes the session (3.6809ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 200.0398\n",
+      "error": null
+    },
+    {
+      "name": "node red idle-return tests",
+      "kind": "red",
+      "expected": "fail",
+      "status": "RED_CONFIRMED",
+      "expectedRed": [
+        "idle return after completed task replays stale goal",
+        "idle allowed-app switch after completed task invents a stale observation offer"
+      ],
+      "command": "C:\\Program Files\\nodejs\\node.exe --test D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\node\\red-idle-return.test.mjs",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 239,
+      "output": "✖ RED: idle return after completed task replays stale goal (11.7391ms)\n✖ RED: idle allowed-app switch after completed task invents a stale observation offer (2.77ms)\nℹ tests 2\nℹ suites 0\nℹ pass 0\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 192.8007\n\n✖ failing tests:\n\ntest at dsh-go\\tooling\\bunny-reliability\\v20-overlay\\node\\red-idle-return.test.mjs:8:1\n✖ RED: idle return after completed task replays stale goal (11.7391ms)\n  AssertionError [ERR_ASSERTION]: idle resume after completed task must return to ready without stale offer: {\"phase\":\"paused\",\"hasApproval\":true,\"approvalQuestion\":\"Phone Use · qa.synthetic.one · observe\\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？\",\"approvalTargetId\":\"qa:return\",\"pending\":false,\"modelRequestsAfterResume\":0}\n  + actual - expected\n  \n    {\n  +   hasApproval: true,\n  -   hasApproval: false,\n      modelRequestsAfterResume: 0,\n      pending: false,\n  +   phase: 'paused'\n  -   phase: 'ready'\n    }\n  \n      at TestContext.<anonymous> (file:///D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/node/red-idle-return.test.mjs:40:10)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: { phase: 'paused', hasApproval: true, pending: false, modelRequestsAfterResume: 0 },\n    expected: { phase: 'ready', hasApproval: false, pending: false, modelRequestsAfterResume: 0 },\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n\ntest at dsh-go\\tooling\\bunny-reliability\\v20-overlay\\node\\red-idle-return.test.mjs:52:1\n✖ RED: idle allowed-app switch after completed task invents a stale observation offer (2.77ms)\n  AssertionError [ERR_ASSERTION]: completed idle task must not ask to observe its old goal on app switch\n  + actual - expected\n  \n  + {\n  +   commandId: 'bac51d2d-73df-4d8c-8422-d6ea2594db26',\n  +   nextRunId: '8a2eabf5-d193-4be8-a72c-d28b92e2c898',\n  +   op: 'phone_flow',\n  +   pageId: 'page-2',\n  +   question: 'Phone Use · qa.synthetic.one · observe\\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？',\n  +   read: true,\n  +   requestId: 'perm_sky-c2766995-fd0e-44f7-b700-52a2d3d1bdc4',\n  +   targetId: 'qa:second-page'\n  + }\n  - undefined\n  \n      at TestContext.<anonymous> (file:///D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/node/red-idle-return.test.mjs:66:10)\n      at async Test.run (node:internal/test_runner/test:1125:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: { commandId: 'bac51d2d-73df-4d8c-8422-d6ea2594db26', question: 'Phone Use · qa.synthetic.one · observe\\n本次将打开应用并向当前会话模型提供可见文字。只允许这一次？', requestId: 'perm_sky-c2766995-fd0e-44f7-b700-52a2d3d1bdc4', nextRunId: '8a2eabf5-d193-4be8-a72c-d28b92e2c898', op: 'phone_flow', read: true, pageId: 'page-2', targetId: 'qa:second-page' },\n    expected: undefined,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "error": null
+    },
+    {
+      "name": "kotlin SkyLogicCheck (648 geometry + presentation/swipe/fence/captions/safety)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "compile": {
+        "command": "D:\\toolchains\\kotlinc\\bin\\kotlinc.bat -jvm-target 17 -cp D:\\android-sdk\\platforms\\android-35\\android.jar D:\\mbotapp-qa-v20-overlay\\dsh-go\\app\\android\\app\\src\\main\\kotlin\\io\\github\\ccch1mneyyy\\dsh_app\\bot\\SkyState.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\app\\android\\app\\src\\main\\kotlin\\io\\github\\ccch1mneyyy\\dsh_app\\bot\\SkyPresentation.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\app\\android\\app\\src\\main\\kotlin\\io\\github\\ccch1mneyyy\\dsh_app\\bot\\PhoneSafety.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\app\\android\\app\\src\\main\\kotlin\\io\\github\\ccch1mneyyy\\dsh_app\\phone\\a11y\\ProtectedPages.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\app\\android\\app\\src\\main\\kotlin\\io\\github\\ccch1mneyyy\\dsh_app\\phone\\a11y\\UiTree.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\kotlin\\SkyLogicCheck.kt -d D:\\temp\\v20-overlay-kotlin-run\\sky",
+        "cwd": "D:\\mbotapp-qa-v20-overlay",
+        "exitCode": 0,
+        "signal": null,
+        "durationMs": 8952,
+        "output": "",
+        "error": null
+      },
+      "command": "java -cp D:\\temp\\v20-overlay-kotlin-run\\sky;D:\\toolchains\\kotlinc\\lib\\kotlin-stdlib.jar;D:\\android-sdk\\platforms\\android-35\\android.jar io.github.ccch1mneyyy.dsh_app.bot.SkyLogicCheckKt",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 288,
+      "output": "geometry cases=648 plus landscape/tiny\r\npresentation transitions passed\r\nswipe+fence passed\r\ncaptions+safety passed\r\nV20 SkyLogicCheck: all assertions passed\r\n",
+      "error": null
+    },
+    {
+      "name": "kotlin DuplexLogicCheck (controls/mute/speaker/captions)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "compile": {
+        "command": "D:\\toolchains\\kotlinc\\bin\\kotlinc.bat -jvm-target 17 D:\\mbotapp-qa-v20-overlay\\dsh-go\\app\\android\\app\\src\\main\\kotlin\\io\\github\\ccch1mneyyy\\dsh_app\\bot\\DuplexState.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\kotlin\\stubs\\org\\json\\JSONObject.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\kotlin\\stubs\\io\\github\\ccch1mneyyy\\dsh_app\\accounts\\Vault.kt D:\\mbotapp-qa-v20-overlay\\dsh-go\\tooling\\bunny-reliability\\v20-overlay\\kotlin\\DuplexLogicCheck.kt -d D:\\temp\\v20-overlay-kotlin-run\\duplex",
+        "cwd": "D:\\mbotapp-qa-v20-overlay",
+        "exitCode": 0,
+        "signal": null,
+        "durationMs": 7420,
+        "output": "",
+        "error": null
+      },
+      "command": "java -cp D:\\temp\\v20-overlay-kotlin-run\\duplex;D:\\toolchains\\kotlinc\\lib\\kotlin-stdlib.jar io.github.ccch1mneyyy.dsh_app.bot.DuplexLogicCheckKt",
+      "cwd": "D:\\mbotapp-qa-v20-overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 187,
+      "output": "duplex controls passed\r\nduplex captions passed\r\nV20 DuplexLogicCheck: all assertions passed\r\n",
+      "error": null
+    },
+    {
+      "name": "flutter required bunny_v20_navigation_test.dart",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "D:\\toolchains\\flutter\\bin\\flutter.bat test --no-pub -r expanded --concurrency=1 test/bots/bunny_v20_navigation_test.dart",
+      "cwd": "D:\\mbotapp-qa-v20-overlay\\dsh-go\\app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 6916,
+      "output": "00:00 +0: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_v20_navigation_test.dart\n00:00 +0: ordinary navigation rejects duplicate and late receipts\nDart ordinary navigation: scoped switch, refusal, late and duplicate replies passed\n00:00 +1: All tests passed!\n",
+      "error": null
+    },
+    {
+      "name": "flutter existing V20 suites (6 files, Preview wiring)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "D:\\toolchains\\flutter\\bin\\flutter.bat test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/bots/bunny_overlay_test.dart test/bots/bunny_phone_test.dart test/bots/bunny_duplex_test.dart test/bots/bunny_skydive_test.dart test/bots/bunny_skydive_scope_test.dart test/bots/bunny_v20_navigation_test.dart",
+      "cwd": "D:\\mbotapp-qa-v20-overlay\\dsh-go\\app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 25339,
+      "output": "00:00 +0: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_overlay_test.dart\n00:00 +0: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=false\n00:00 +1: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=true\n00:01 +2: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place\n00:02 +3: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: existing overlay reopens and collapses with its session\n00:02 +4: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: model and effort use the bound session only\n00:02 +5: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart\n00:04 +5: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary Phone Use requires matching active app and excludes sensitive or visual plans\n00:04 +6: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected\n00:05 +7: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary observation uses a single native grant in foreground\n00:05 +8: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests\n00:06 +9: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: failed or stale decisions revoke only the pending grant\n00:06 +10: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=true\n00:06 +11: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false\n00:06 +12: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_phone_test.dart: Phone Use is separately installed, enabled, scoped and removed\n00:06 +13: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_duplex_test.dart\n00:07 +13: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)\n00:10 +14: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(700.0, 320.0)\n00:10 +15: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: secure editor handles keyboard, rotation and failed write without enabling\n00:11 +16: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart\n00:12 +16: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: simulated 15 seconds and silence gap: no input before release, one terminal dispatch, no edit\n00:12 +17: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: cancel, empty, error, reverse callbacks, owner rotation and one hundred openings\n00:12 +18: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: release before recordingStarted discards all delayed voice events\n00:12 +19: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff unknown gates native grant\n00:12 +20: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stale gates native grant\n00:12 +21: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stopped gates native grant\n00:12 +22: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: unconfirmed foreground and revoked session cannot submit\n00:12 +23: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: settings choose disabled effort without opening overlay\n00:13 +24: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_scope_test.dart\n00:14 +24: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and blocks only explicitly denied packages\n00:16 +25: loading D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_v20_navigation_test.dart\n00:18 +25: D:/mbotapp-qa-v20-overlay/dsh-go/app/test/bots/bunny_v20_navigation_test.dart: ordinary navigation rejects duplicate and late receipts\nDart ordinary navigation: scoped switch, refusal, late and duplicate replies passed\n00:18 +26: All tests passed!\n",
+      "error": null
+    },
+    {
+      "name": "flutter V20 controls (restore + UI contracts)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "D:\\toolchains\\flutter\\bin\\flutter.bat test --no-pub -r expanded --concurrency=1 ..\\tooling\\bunny-reliability\\v20-overlay\\flutter\\control_restore_test.dart ..\\tooling\\bunny-reliability\\v20-overlay\\flutter\\contract_ui_test.dart",
+      "cwd": "D:\\mbotapp-qa-v20-overlay\\dsh-go\\app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 6933,
+      "output": "00:00 +0: loading D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart\n00:00 +0: D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart: CONTROL: restore keeps models and leaves draft native-owned\n00:00 +1: D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart: CONTROL: unlocked app switch updates Node target through foreground op\n00:00 +2: loading D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart\n00:00 +2: D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: launch needs no selected app and asks no target\n00:01 +3: D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: blocked-app search, toggles and locked protection rows\n00:02 +4: D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: general and duplex modes mutually switch with scoped copy\n00:02 +5: D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: failed mode switch shows retry copy and keeps current mode\n00:02 +6: All tests passed!\n",
+      "error": null
+    },
+    {
+      "name": "flutter red input-switch test",
+      "kind": "red",
+      "expected": "fail",
+      "status": "RED_CONFIRMED",
+      "expectedRed": [
+        "submit after switching app while editing loses the session and draft"
+      ],
+      "command": "D:\\toolchains\\flutter\\bin\\flutter.bat test --no-pub -r expanded --concurrency=1 ..\\tooling\\bunny-reliability\\v20-overlay\\flutter\\red_input_switch_test.dart",
+      "cwd": "D:\\mbotapp-qa-v20-overlay\\dsh-go\\app",
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 3437,
+      "output": "00:00 +0: loading D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/red_input_switch_test.dart\n00:00 +0: RED: submit after switching app while editing loses the session and draft\n00:00 +0 -1: RED: submit after switching app while editing loses the session and draft [E]\n  Expected: true\n    Actual: <false>\n  session closed instead of foreground+input on B: {foregroundChangedReturn: false, foregroundOpsBeforeSubmit: [], submitReturn: false, inputTargets: [qa:1, qa:2], nativeCloseCalls: 1, nodeClosed: true}\n  \n  package:matcher                                                                   expect\n  package:flutter_test/src/widget_tester.dart 473:18                                expect\n  ..\\tooling\\bunny-reliability\\v20-overlay\\flutter\\red_input_switch_test.dart 75:5  main.<fn>\n  \n00:00 +0 -1: Some tests failed.\n\nFailing tests:\n  D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/red_input_switch_test.dart: RED: submit after switching app while editing loses the session and draft\n",
+      "error": null
+    },
+    {
+      "name": "flutter red resume-close test",
+      "kind": "red",
+      "expected": "fail",
+      "status": "RED_CONFIRMED",
+      "expectedRed": [
+        "rejected resume closes the overlay and drops draft/model state"
+      ],
+      "command": "D:\\toolchains\\flutter\\bin\\flutter.bat test --no-pub -r expanded --concurrency=1 ..\\tooling\\bunny-reliability\\v20-overlay\\flutter\\red_resume_close_test.dart",
+      "cwd": "D:\\mbotapp-qa-v20-overlay\\dsh-go\\app",
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 3278,
+      "output": "00:00 +0: loading D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/red_resume_close_test.dart\n00:00 +0: RED: rejected resume closes the overlay and drops draft/model state\n00:00 +0 -1: RED: rejected resume closes the overlay and drops draft/model state [E]\n  Expected: true\n    Actual: <false>\n  rejected resume closed the session: {pauseReturn: true, resumeReturn: false, nativeCloseCalls: 1, nativeMethods: [open, render, render, target, close], rendersAfterOpen: 2, nodeClosed: true, nodeCalls: [open, pause, foreground, resume, close]}\n  \n  package:matcher                                                                   expect\n  package:flutter_test/src/widget_tester.dart 473:18                                expect\n  ..\\tooling\\bunny-reliability\\v20-overlay\\flutter\\red_resume_close_test.dart 44:5  main.<fn>\n  \n00:00 +0 -1: Some tests failed.\n\nFailing tests:\n  D:/mbotapp-qa-v20-overlay/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/red_resume_close_test.dart: RED: rejected resume closes the overlay and drops draft/model state\n",
+      "error": null
+    }
+  ]
+}
