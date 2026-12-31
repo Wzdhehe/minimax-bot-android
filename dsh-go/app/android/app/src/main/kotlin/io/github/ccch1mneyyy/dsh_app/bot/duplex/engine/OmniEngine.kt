@@ -10,7 +10,6 @@ import java.nio.ByteOrder
 import java.util.Base64
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 internal const val OMNI = "wss://api.modelbest.cn/v1/realtime?model=MiniCPM-o-5.5&mode=omni"
 
@@ -48,7 +47,7 @@ internal class OmniEngine(
     private val timer = java.util.concurrent.ScheduledThreadPoolExecutor(1)
     private var readyDeadline: java.util.concurrent.Future<*>? = null
     private val encoder = Executors.newSingleThreadExecutor()
-    private val encoding = AtomicBoolean()
+    private var encoding = false
     private val audio = AudioUnits()
     private val seen = HashSet<String>()
     private val pending = HashSet<String>()
@@ -105,10 +104,14 @@ internal class OmniEngine(
             val type = obj.getString("type")
             when (type) {
                 "session.closed" -> return stop(when (val reason = obj.optString("reason")) {
-                    "client_closed", "timeout", "input_mode_error", "tool_result_error" -> reason
+                    "client_closed", "timeout", "input_mode_error", "tool_result_error",
+                    "model_protocol_error", "backend_error", "worker_removed" -> reason
                     else -> "remote_closed"
                 })
-                "error" -> return stop("server_error")
+                "error" -> return stop(when (val code = obj.optString("code")) {
+                    "queue_full", "worker_busy", "session_failed" -> code
+                    else -> "server_error"
+                })
                 "session.created" -> {
                     if (state.phase != Phase.INITIALIZING) return
                     check(media.valid())
@@ -166,8 +169,15 @@ internal class OmniEngine(
         val call = obj.optJSONObject("call")
         val name = call?.opt("name") as? String
         val args = call?.optJSONObject("arguments")
-        if (!obj.isNull("error") || name == null || name !in names || args == null) {
+        if (!obj.isNull("error") || name.isNullOrBlank() || args == null) {
             state = state.copy(rejectedCalls = state.rejectedCalls + 1)
+            return
+        }
+        // A syntactically valid but unregistered function is an application
+        // rejection. Only parse errors receive an automatic server result.
+        if (name !in names) {
+            state = state.copy(rejectedCalls = state.rejectedCalls + 1)
+            send(toolResult(id, "Tool unavailable"))
             return
         }
         response()
@@ -197,10 +207,13 @@ internal class OmniEngine(
         }, rate)
     }
 
+    private fun toolResult(callId: String, content: String) =
+        JSONObject().put("type", "input.tool_result").put("tool_call_id", callId)
+            .put("content", content).toString()
+
     @Synchronized override fun result(callId: String, content: String): Boolean {
         if (!live || content.length > 65536 || !media.valid() || !pending.remove(callId)) return false
-        return send(JSONObject().put("type", "input.tool_result").put("tool_call_id", callId)
-            .put("content", content).toString())
+        return send(toolResult(callId, content))
     }
 
     @Synchronized override fun external(eventId: String, content: String): Boolean {
@@ -213,10 +226,11 @@ internal class OmniEngine(
         val begin = now()
         synchronized(this) {
             if (!live) return
-            if (!encoding.compareAndSet(false, true) || socket!!.queueSize() != 0L) {
+            if (encoding || socket!!.queueSize() != 0L) {
                 state = state.copy(droppedFrames = state.droppedFrames + 1)
                 return stop("backpressure")
             }
+            encoding = true
             encoder.execute {
                 try {
                     val encoded = audio.encode(samples)
@@ -225,7 +239,6 @@ internal class OmniEngine(
                 } catch (_: Exception) { stop("capture_failed") }
                 finally {
                     samples.fill(0)
-                    encoding.set(false)
                 }
             }
         }
@@ -236,19 +249,27 @@ internal class OmniEngine(
         val dimensions = frame.width to frame.height
         require(frame.width > 0 && frame.height > 0 && frame.jpeg.size in 1..524288)
         val jpeg = Base64.getEncoder().encodeToString(frame.jpeg)
-        synchronized(this) {
+        val id = synchronized(this) {
             if (!live) return
             if (size != null && size != dimensions) return stop("resolution_changed")
             size = dimensions
-            val input = JSONObject().put("input_id", "unit_" + (state.units + 1).toString().padStart(6, '0'))
-                .put("audio_base64", encoded).put("video_frames", JSONArray().put(jpeg))
-            val message = JSONObject().put("type", "input.append").put("input", input).toString()
-            if (!media.valid() || !frame.current()) return stop("scope_lost")
+            "unit_" + (state.units + 1).toString().padStart(6, '0')
+        }
+        // Neither a large JSON payload nor Binder traversal may hold the
+        // lifecycle lock. A close racing this work wins before enqueue.
+        val input = JSONObject().put("input_id", id).put("audio_base64", encoded)
+            .put("video_frames", JSONArray().put(jpeg))
+        val message = JSONObject().put("type", "input.append").put("input", input).toString()
+        if (!frame.current()) return stop("scope_lost")
+        synchronized(this) {
+            if (!live) return
+            if (!media.valid()) return stop("scope_lost")
             if (now() - begin >= 1000) {
                 state = state.copy(droppedFrames = state.droppedFrames + 1)
                 return stop("stale_frame")
             }
             if (!send(message)) return
+            encoding = false
             lastInput = now()
             if (firstInput == 0L) firstInput = lastInput
             state = state.copy(units = state.units + 1, captureEncodeMs = elapsed,

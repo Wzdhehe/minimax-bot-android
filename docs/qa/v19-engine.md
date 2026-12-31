@@ -28,3 +28,37 @@ git apply docs/qa/v19-engine-wiring.patch
 ## 初测
 
 JDK 21、API 35 stubs、Kotlin JVM 17、OkHttp 4.12、org.json 20240303、JUnit 4.13.2。独立编译 engine 与单测，EngineTest 8 通过。基线归档应用接线补丁后，使用隔离的 SkydiveBridge 拒绝型替身、noBunnyOcr 及宿主既有依赖，PhoneFlowTest 25 通过。未运行 Flutter/Gradle 全构建、设备、付费服务。
+
+## 复核与复现
+
+JVM 代理条件为 Linux，JDK 21.0.13，kotlinc-jvm 2.2.21，jvm-target 17。配置 CP 指向 android.jar (API 35)、OkHttp 4.12.0、Okio JVM 3.6.0、Kotlin stdlib、org.json 20240303、JUnit 4.13.2 和 Hamcrest，org.json 放在 android.jar 前面。无需联网和凭据。
+
+```sh
+src=dsh-go/app/android/app/src
+bot=kotlin/io/github/ccch1mneyyy/dsh_app/bot
+pkg=io.github.ccch1mneyyy.dsh_app.bot
+out=$(mktemp -d)
+kotlinc -jvm-target 17 -cp "$CP" "$src/main/$bot/duplex/engine/"*.kt \
+    "$src/test/$bot/duplex/engine/"*.kt -d "$out"
+java -cp "$out:$CP" org.junit.runner.JUnitCore "$pkg.duplex.engine.EngineTest"
+java -Xmx256m -Dduplex.units=3600 -cp "$out:$CP" org.junit.runner.JUnitCore "$pkg.duplex.engine.EngineTest"
+```
+
+- Loopback.kt 使用本地 127.0.0.1 随机端口和合成身份。真实 OkHttp 握手，校验 Bearer 和扩展提议，服务端回送 permessage-deflate 与双向 no_context_takeover。逐帧校验 mask、RSV1、独立 inflate，核验完整 64000 字节静音与唯一一张合成 JPEG。首包对照 JPEG 13182 字节，未压缩帧 103022 字节、协商后 2249 字节，含客户端 mask 与帧头，不含握手、TLS/TCP 或回复。真实生产协商以 Stats 为准，未协商时保持原协议。不代表真实语音、动态图像或设备成本。
+- 收到 error 的调用或结构解析失败的 ID 不执行也不回传。结构有效但未声明的函数仅回一次 Tool unavailable。已声明函数的业务参数校验和授权交给 B；B 应通过 result 回传失败原因。
+- 0cf2e31 上增加 endCannotWaitBehindWindowTraversal 后，10 个用例中 1 个失败。用栅栏阻塞末次窗口复核时 500ms 内无法关闭。现把该遍历及序列化移到状态锁外，提交时重新检查 live 和授权。500ms 是主机回归断言，不承诺 Android 时延。
+- 加速测试曾出现 EOF。对端已读到包时，本地 writer 与编码器可能还未释放，下一单元会触发背压。现由发送提交点释放编码标记，加速夹具只等待本地队列排空并响应 ping。独立 4 秒墙钟测试不给 committed，阻塞编码栅栏仍要求终止且零补发。
+- PhoneFlowTest 为单独的宿主接线回归，非真实 Skydive 控制验证。用 git archive 导出固定基线 Android src，git apply --check 再 apply 接线，编译 BunnyPhoneHost/BunnyPhoneService/PhoneFlow/PhoneOverlay/PhoneSafety/PhoneScreenshot/PhoneOcrPolicy、ScreenMask/ProtectedPages/UiTree、noBunnyOcr 的 PhoneOcr、PhoneFlowTest 与引擎。宿主另提供既有 model classpath 和仅作符号解析的拒绝型 SkydiveBridge 替身。完整 Android 工程可在接线后从 app/android 运行 ./gradlew :app:testDebugUnitTest --tests '*EngineTest' --tests '*PhoneFlowTest'，该 Gradle 命令本轮未实测。
+
+## 最终宿主结果
+
+| 条件 | 结果 | 墙钟与计数 |
+|---|---|---|
+| EngineTest 默认 | PASS 11/11 | 6.849s，含 120 个加速单元 1188ms、269518 帧字节 |
+| 同一套件 -Xmx256m，3600 单元 | PASS 11/11 | 34.426s，其中加速发包 27657ms、8089957 帧字节、0 丢帧 |
+| 接线 PhoneFlowTest | PASS 25/25 | 2.445s，最终引擎类优先，替身边界同上 |
+| 归档应用补丁 | PASS | git apply --check、apply、逆向 check |
+
+以上两次 11 项为同组用例。加速输入代表 3600 秒合成数据量，不是连续运行一小时；另有 4 个实际秒无 committed 的发送检查。最终 FAIL 0。真机麦克风与扬声器并发、焦点/来电、AEC/NS 效果、Android 前台限制、撤权及锁屏时延、真实窗口截图/OCR 时延与保护、真实平台事件及压缩、付费使用量、网络和电池均 NOT_RUN / UNKNOWN。特别注意全尺寸窗口读回仍有瞬时内存成本，低信息页面的 OCR 或慢网可能触发保守终止。OkHttp 应用层检查解码后的消息长度，不能替代服务端帧大小限制。
+
+设备验收建议使用专用合成窗口与测试通道，依次验证显式启动、首帧、播报中插话、本地静音、转入密码输入页、锁屏/切号/撤销、通知结束、杀进程，核对终态后没有后续发送、重连或录放音。未完成持续视觉授权、B/C 归属与原生事件接线前不得开放入口。

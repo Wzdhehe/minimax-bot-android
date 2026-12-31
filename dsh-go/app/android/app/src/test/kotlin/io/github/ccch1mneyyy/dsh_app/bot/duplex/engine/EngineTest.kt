@@ -32,6 +32,7 @@ internal class FakeMedia : Media {
     var width = 360
     var current = true
     var active = true
+    var onVerify: () -> Unit = {}
     var beforeFrame: () -> Unit = {}
     val played = CopyOnWriteArrayList<Pair<Int,Float>>()
     override fun start(unit: (ShortArray) -> Unit, stop: (String) -> Unit) {
@@ -42,7 +43,7 @@ internal class FakeMedia : Media {
     override fun valid() = active
     override fun capture(profile: Profile): Frame {
         beforeFrame()
-        return Frame(image.clone(), width, 640) { current }
+        return Frame(image.clone(), width, 640) { onVerify(); current }
     }
     override fun play(samples: FloatArray, rate: Int) { played.add(rate to samples.first()) }
     override fun mute(value: Boolean) { if (value) played.clear() }
@@ -94,6 +95,10 @@ internal class Fixture(audio: Boolean = true, deflate: Boolean = true, ready: Bo
         val frames = body.getJSONArray("video_frames")
         assertEquals(1, frames.length())
         assertArrayEquals(image, Base64.getDecoder().decode(frames.getString(0)))
+        // An accelerated source can outrun the writer even after the peer
+        // receives the frame. Synchronize on local drain, never a server ack.
+        waitFor { engine.stats().queuedBytes == 0L }
+        assertEquals(Phase.LIVE, engine.stats().phase)
         return peer.bytes
     }
 
@@ -140,7 +145,7 @@ class EngineTest {
             p.event(done.replace("ok","bad").dropLast(1) + ""","error":"parse"}""")
             p.event(done.replace("ok","bad"))
             p.event(done.replace("ok","broken").replace("{}","[]"))
-            p.event(done.replace("clock","absent").replace("ok","other"))
+            repeat(2) { p.event(done.replace("clock","absent").replace("ok","other")) }
             repeat(2) { p.event(done) }
             p.event("""{"type":"response.think.delta","steps":[{"kind":"text","text":"hidden"}]}""")
             p.event("""{"type":"response.spoken.delta","steps":[{"kind":"pending","text":"x"},{"kind":"text","text":"hello"}]}""")
@@ -158,9 +163,16 @@ class EngineTest {
             assertEquals(listOf(null,null,null,"hello"), f.endings.map { it.second })
             assertFalse(e.result("bad","x"))
             assertFalse(e.result("early","x"))
+            val rejected = p.read()
+            assertEquals("input.tool_result", rejected.getString("type"))
+            assertEquals("other", rejected.getString("tool_call_id"))
+            assertEquals("Tool unavailable", rejected.getString("content"))
+            assertFalse(e.result("other","x"))
             assertTrue(e.result("ok","x"))
             assertFalse(e.result("ok","x"))
-            assertEquals("input.tool_result", p.read().getString("type"))
+            val result = p.read()
+            assertEquals("input.tool_result", result.getString("type"))
+            assertEquals("ok", result.getString("tool_call_id"))
             assertTrue(e.external("sample","event"))
             assertEquals("input.standalone_event", p.read().getString("type"))
         }
@@ -243,6 +255,54 @@ class EngineTest {
             assertFalse(f.engine.external("late","x"))
             assertEquals(1,f.media.releases)
             assertEquals(1, f.states.count { it == Phase.CLOSED })
+        }
+    }
+
+    @Test fun endCannotWaitBehindWindowTraversal() {
+        Fixture().use { f ->
+            val traversal = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val closed = CountDownLatch(1)
+            f.media.onVerify = { traversal.countDown(); resume.await(3, TimeUnit.SECONDS) }
+            f.media.feed(ShortArray(16000))
+            assertTrue(traversal.await(2, TimeUnit.SECONDS))
+            val closer = Thread { f.engine.close(); closed.countDown() }
+            closer.start()
+            try {
+                assertTrue("close blocked by window recheck", closed.await(500, TimeUnit.MILLISECONDS))
+                assertEquals(1, f.media.releases)
+                assertEquals(0L, f.engine.stats().units)
+            } finally {
+                resume.countDown()
+                closer.join()
+            }
+        }
+    }
+
+    @Test fun noAcknowledgementNeededAcrossRealSeconds() {
+        Fixture().use { f ->
+            val begin = System.nanoTime()
+            repeat(4) { i ->
+                val deadline = begin + (i + 1) * 1_000_000_000L
+                TimeUnit.NANOSECONDS.sleep(maxOf(0L, deadline - System.nanoTime()))
+                f.unit()
+            }
+            assertEquals(4L, f.engine.stats().units)
+            assertEquals(-1L, f.engine.stats().committedIndex)
+        }
+    }
+
+    @Test fun acceleratedOmniSession() {
+        Fixture().use { f ->
+            val begin = System.nanoTime()
+            val count = Integer.getInteger("duplex.units", 120).coerceIn(120,3600)
+            var wire = 0L
+            repeat(count) { wire += f.unit() }
+            val stats = f.engine.stats()
+            assertEquals(count.toLong(), stats.units)
+            assertEquals(0L, stats.droppedFrames)
+            assertTrue(stats.queuedBytes <= 1048576L)
+            println("units=" + count + " wire=" + wire + " elapsedMs=" + (System.nanoTime() - begin) / 1000000)
         }
     }
 

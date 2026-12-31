@@ -64,6 +64,11 @@ internal class Loopback : AutoCloseable {
             val key = ByteArray(4).also(input::readFully)
             val data = ByteArray(n).also(input::readFully)
             for (i in data.indices) data[i] = (data[i].toInt() xor key[i % 4].toInt()).toByte()
+            if ((op and 15) == 9) {
+                check(n <= 125 && out.size() == 0)
+                peer.getOutputStream().write(byteArrayOf(-118, n.toByte()) + data)
+                return read()
+            }
             out.write(data)
         } while ((op and 128) == 0)
         if (!compressed) return JSONObject(out.toString("UTF-8"))
