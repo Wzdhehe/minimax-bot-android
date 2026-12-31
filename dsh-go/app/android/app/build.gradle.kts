@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Properties
@@ -44,6 +45,21 @@ val ubuntuBundle: File? = when {
     else -> null
 }
 
+// Release is an explicit, single-ABI build. Read only pre-staged inputs.
+val bunnyRelease = providers.gradleProperty("bunnyArm64Release").orNull == "true"
+val bunnyManifestHash = if (bunnyRelease) {
+    require(bunnyPreview && ubuntuMode == "required" && ubuntuBundle != null) {
+        "Bunny ARM64 Release requires BUNNY_PREVIEW=true and bunnyUbuntuMode=required"
+    }
+    require(providers.gradleProperty("target-platform").orNull == "android-arm64") {
+        "Pass --target-platform android-arm64"
+    }
+    val input = File(mobileProducts, "arm64-v8a/assets/mbot/product-manifest.json")
+    require(input.isFile && input.length() in 1L..65536L) { "Stage the Bunny ARM64 runtime first" }
+    val bytes = providers.fileContents(layout.projectDirectory.file(input.absolutePath)).asBytes.get()
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+} else ""
+
 // versionCode is the build minute, same encoding as tooling/build_number.py:
 // (year - 2026) * 10^8 + MMDDhhmm at UTC+8. tooling/build-apk.sh passes it as
 // --build-number; this covers builds that skip the script (flutter run, the
@@ -64,7 +80,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        buildConfigField("String", "BUNNY_RELEASE_SHA256", "\"$bunnyManifestHash\"")
         // Install the Bot product alongside upstream DSH without overwriting
         // its app data. The namespace stays stable for existing JNI bindings.
         applicationId = if (bunnyPreview) "io.github.ccch1mneyyy.dsh_app.bunny.preview" else "io.github.ccch1mneyyy.dsh_app.mbot"
@@ -108,7 +126,7 @@ android {
         getByName("main").java.srcDirs(File(ubuntuModule, "java"), File(ubuntuModule, "client"),
             File(ubuntuModule, "android"))
         // Overlay all launcher aliases and system splash resources only for the preview.
-        if (bunnyPreview) getByName("debug").apply {
+        if (bunnyPreview) getByName(if (bunnyRelease) "release" else "debug").apply {
             res.srcDir("src/bunny/res")
             manifest.srcFile("src/bunny/AndroidManifest.xml")
             assets.srcDir("src/bunny/assets")
@@ -161,6 +179,14 @@ android {
         release {
             // Use the release key when configured; local builds without key.properties fall back to debug.
             signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
+            if (bunnyRelease) {
+                isMinifyEnabled = true
+                isDebuggable = false
+                isJniDebuggable = false
+                // Keep the dynamic launcher, overlay and offline WebView resources.
+                isShrinkResources = false
+                proguardFiles("bunny-release.pro")
+            }
             // Ours on top of Flutter's: phone control's privileged process and
             // its TLS libraries are reached by class name (see the file).
             proguardFiles("proguard-rules.pro")
@@ -170,10 +196,11 @@ android {
 
 // Keep unrelated variants out of AGP's native dependency graph for the single APK.
 // All existing staging and pre-build checks still apply to the selected variant.
-if (bunnyPreview && providers.gradleProperty("bunnySingleArm64").orNull == "true") {
+if (bunnyRelease || (bunnyPreview && providers.gradleProperty("bunnySingleArm64").orNull == "true")) {
     require(ubuntuMode == "required" && ubuntuBundle != null)
     androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
-        if (variant.name != "arm64Debug") variant.enable = false
+        val selected = if (bunnyRelease) "arm64Release" else "arm64Debug"
+        if (variant.name != selected) variant.enable = false
     }
 }
 
@@ -183,7 +210,22 @@ ubuntuBundle?.let { bundle ->
         commandLine(providers.gradleProperty("mbotPython").orElse("python3").get(),
             "-B", "verify_bundle.py", File(bundle,"boot").absolutePath, File(bundle,"engine").absolutePath)
     }
-    tasks.configureEach { if (name == "preArm64DebugBuild") dependsOn(checkUbuntu) }
+    tasks.configureEach {
+        if (name == "preArm64DebugBuild" || (bunnyRelease && name == "preArm64ReleaseBuild")) {
+            dependsOn(checkUbuntu)
+        }
+    }
+}
+
+if (bunnyRelease) {
+    tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+        systemProperty("bunny.release.assets", File(mobileProducts, "arm64-v8a/assets").absolutePath)
+    }
+    // Leave signing configuration to the signer. Never ship the local Debug fallback.
+    val debugFallback = android.buildTypes.getByName("release").signingConfig?.name == "debug"
+    tasks.matching { it.name == "packageArm64Release" }.configureEach {
+        doFirst { check(!debugFallback) { "Bunny ARM64 Release refuses Debug signing" } }
+    }
 }
 
 // A missing or stale product assembly is a build failure, not an apparently
@@ -200,8 +242,8 @@ for ((flavor, abi) in listOf("X64" to "x86_64", "Arm64" to "arm64-v8a")) {
     tasks.configureEach {
         if (name.startsWith("pre${flavor}") && name.endsWith("Build")) {
             dependsOn(verifier)
-            if (bunnyPreview && name !in setOf("preX64DebugBuild", "preArm64DebugBuild")) {
-                doFirst { error("Bunny Preview requires x64 or arm64 debug") }
+            if (bunnyPreview && !bunnyRelease && name !in setOf("preX64DebugBuild", "preArm64DebugBuild")) {
+                doFirst { error("Bunny Release requires explicit bunnyArm64Release opt-in") }
             }
         }
     }
