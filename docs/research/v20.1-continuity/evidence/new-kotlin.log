@@ -1,0 +1,16 @@
+PASS V20.1-K01 ordinary: first switch lock, single flight, no replay
+PASS V20.1-K02 ordinary: second switch while first execution in flight
+PASS V20.1-K03 ordinary: consecutive A-B-C-A rotates identity and rejects stale snapshots
+PASS V20.1-K04 ordinary: wrong package, malformed, same-package and busy reject without side effects
+PASS V20.1-K05 ordinary: launch exception yields unknown and never replays
+PASS V20.1-K06 ordinary: timeout returns unknown once, late receipt never replays
+PASS V20.1-K07 ordinary: pause during switch returns unknown; resume needs fresh observation
+PASS V20.1-K08 ordinary: busy fence handoff unknown, pauses and rejects late grant
+PASS V20.1-K09 policy/navigation/draft invariants
+PASS V20.1-K10 duplex controls: terminal phase preserved by state, CLOSED overwrite characterized
+PASS V20.1-K11 duplex listener: V20.1 phase mapping, minimal revoke, stale tool result
+PASS V20.1-K12 duplex action in-flight pause converges; late completion cannot unlock next action
+PASS V20.1-K13 sensitive page stops duplex, minimal revoke and late receipts isolated
+PASS V20.1-K14 omni engine: frame proof/stamp/commit, capture switch stops, mute audio isolation
+PASS V20.1-K15 high-frequency duplicate events stay inert
+V20.1 Kotlin tests: 15 passed, 0 failed

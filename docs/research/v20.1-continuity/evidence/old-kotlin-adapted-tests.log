@@ -1,0 +1,25 @@
+PASS ordinary: execution lock, approval and host gate
+PASS ordinary: second switch while first execution is in flight
+PASS ordinary: consecutive switches rotate identity and reject stale snapshots
+PASS ordinary: wrong-package arrival is unknown and never replays
+PASS ordinary: malformed, denied, same-package and busy requests leave no side effects
+PASS ordinary: launch exception returns unknown without replay
+PASS ordinary: timeout yields one unknown reply and late receipt does not replay
+PASS ordinary: pause during switch yields unknown and resume needs fresh observation
+PASS ordinary: busy fence handoff returns unknown, pauses and rejects late grant
+PASS skydive policy: same-app switch preserves targetId; returning rotates identity
+PASS sky navigation: permits and safe gate by policy, regex and page
+FAIL duplex port: disconnect maps to recovering and scope loss maps to error :: java.lang.AssertionError: scope_lost ends connection in error :: expected=ERROR actual=RESTRICTED
+     at same:29 <- testListenerStateMapping$lambda$25:602 <- test:34 <- testListenerStateMapping:575
+PASS duplex port: tool completion rejected after page or target change
+PASS duplex port: routed window valid stays true across allowed switch
+FAIL omni engine: current frame append sends one input and counts unit :: java.lang.AssertionError: final frame proof checked once :: expected=1 actual=2
+     at same:29 <- testEngineAppendBaseline$lambda$30:672 <- test:34 <- testEngineAppendBaseline:664
+PASS omni engine: false frame proof stops with scope_lost and no send
+PASS omni engine: final media.valid false stops with scope_lost
+PASS omni engine: capture path sends frame then switch proof stops next frame
+PASS omni engine: proof exception during capture stops with capture_failed
+PASS omni engine: null capture stops with capture_denied
+PASS omni engine: socket failure reports disconnected terminal
+Kotlin tests: 19 passed, 2 failed
+Failed: duplex port: disconnect maps to recovering and scope loss maps to error; omni engine: current frame append sends one input and counts unit

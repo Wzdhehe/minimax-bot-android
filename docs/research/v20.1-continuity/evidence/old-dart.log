@@ -1,0 +1,30 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+00:00 +0: loading /workspace/v20.1-continuity/tmp/dsh-go/tooling/bunny-reliability/v20-continuity/dart/v20_continuity_test.dart
+00:00 +0: foregroundChanged: not-ready ignored, stale targetId dropped, fresh proof synced
+00:00 +1: foregroundChanged: transient target failure does not close; old approval cannot execute after change
+00:00 +1 -1: foregroundChanged: transient target failure does not close; old approval cannot execute after change [E]
+  Expected: <1>
+    Actual: <0>
+  
+  package:matcher                                                                                                      expect
+  package:flutter_test/src/widget_tester.dart 473:18                                                                   expect
+  /workspace/v20.1-continuity/tmp/dsh-go/tooling/bunny-reliability/v20-continuity/dart/v20_continuity_test.dart 141:5  main.<fn>
+  
+00:00 +1 -1: resume requires fresh target proof and foreground sync before resume commit
+00:00 +1 -2: resume requires fresh target proof and foreground sync before resume commit [E]
+  Expected: <1>
+    Actual: <0>
+  
+  package:matcher                                                                                                      expect
+  package:flutter_test/src/widget_tester.dart 473:18                                                                   expect
+  /workspace/v20.1-continuity/tmp/dsh-go/tooling/bunny-reliability/v20-continuity/dart/v20_continuity_test.dart 209:5  main.<fn>
+  
+00:00 +1 -2: duplex agent poll failure shuts down once without replaying or answering twice
+00:00 +2 -2: Some tests failed.
+
+Failing tests:
+  /workspace/v20.1-continuity/tmp/dsh-go/tooling/bunny-reliability/v20-continuity/dart/v20_continuity_test.dart: foregroundChanged: transient target failure does not close; old approval cannot execute after change
+  /workspace/v20.1-continuity/tmp/dsh-go/tooling/bunny-reliability/v20-continuity/dart/v20_continuity_test.dart: resume requires fresh target proof and foreground sync before resume commit

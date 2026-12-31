@@ -1,0 +1,23 @@
+# V20.1 continuity acceptance environment (sanitized)
+collected_at_utc: 2026-12-31T16:48:25Z
+repository: Wzdhehe/minimax-bot-android
+base_branch: fix/v20.1-combined
+base_commit: f41959fea4b49da24f984f4b218720ab4ebe4d05
+qa_branch: qa/v20.1-continuity
+qa_worktree: /workspace/v20.1-continuity/work
+old_qa_branch: qa/v20-continuity
+old_qa_commit: 3fb893d846bad31b49c767e49ee9e3700ef6fa45
+host_os: Linux 5.10.134-18.0.16.lifsea8.x86_64 x86_64 (Debian 12 amd64 cloud sandbox)
+node: v22.19.0
+python: 3.11.2
+flutter: 3.50.4 (stable, revision fd84ba6db8)
+dart: 3.14.4
+java: OpenJDK 21.0.5 LTS (Zulu21.38+21-CA)
+kotlin_compiler_embeddable: 2.1.21
+git: 2.39.5
+android_runtime: none (host JVM with android-all.jar stub and independent AndroidOs/AndroidView fakes; no device/emulator)
+network_services: none (synthetic local Node/Dart/JVM fakes only)
+notes:
+- Node old/new tests need temporary re2js@2.11.0 at dsh-go/tooling/mobile-runtime-bundle/node_modules; installed under /workspace/v20.1-continuity/tmp/npm-re2js and symlinked only for the run, never committed.
+- Flutter run used --no-pub with PUB_CACHE=/workspace/.tools/pub-cache, HOME=/workspace/.home, DSH_TEST_FONT_DIR=/workspace/.tools/fonts; .dart_tool is temporary and not committed.
+- All logs are from synthetic data; no accounts, real content, paid services, or phone connections were used.

@@ -1,0 +1,104 @@
+TAP version 13
+# Subtest: V20.1-01 first switch lock: check once, commit once, fresh observe, run kept
+ok 1 - V20.1-01 first switch lock: check once, commit once, fresh observe, run kept
+  ---
+  duration_ms: 19.644675
+  type: 'test'
+  ...
+# Subtest: V20.1-02 commit without check is refused and clears the offer
+ok 2 - V20.1-02 commit without check is refused and clears the offer
+  ---
+  duration_ms: 3.403359
+  type: 'test'
+  ...
+# Subtest: V20.1-03 continuous manual foreground A-B-C-A: retired ids, fresh observe, no model/step replay
+ok 3 - V20.1-03 continuous manual foreground A-B-C-A: retired ids, fresh observe, no model/step replay
+  ---
+  duration_ms: 3.398781
+  type: 'test'
+  ...
+# Subtest: V20.1-04 denial, same-package, malformed packages, navigation off: no side effects
+ok 4 - V20.1-04 denial, same-package, malformed packages, navigation off: no side effects
+  ---
+  duration_ms: 5.497042
+  type: 'test'
+  ...
+# Subtest: V20.1-05 protocol 2 in-band refusals and duplicate commandId stay open without replay
+ok 5 - V20.1-05 protocol 2 in-band refusals and duplicate commandId stay open without replay
+  ---
+  duration_ms: 2.064638
+  type: 'test'
+  ...
+# Subtest: V20.1-06 timeout, late commit and unconfirmed arrivals lock unknown with no replay
+ok 6 - V20.1-06 timeout, late commit and unconfirmed arrivals lock unknown with no replay
+  ---
+  duration_ms: 7.638775
+  type: 'test'
+  ...
+# Subtest: V20.1-07 pause during attempted step converges to paused but stays unknown; no replay
+ok 7 - V20.1-07 pause during attempted step converges to paused but stays unknown; no replay
+  ---
+  duration_ms: 2.494437
+  type: 'test'
+  ...
+# Subtest: V20.1-08 pause pending switch clears offer; unknown pause takes over; resume needs fresh observation
+ok 8 - V20.1-08 pause pending switch clears offer; unknown pause takes over; resume needs fresh observation
+  ---
+  duration_ms: 2.380523
+  type: 'test'
+  ...
+# Subtest: V20.1-09 invalidateOnly cannot bind empty package; beforeInput sync requires fresh observation
+ok 9 - V20.1-09 invalidateOnly cannot bind empty package; beforeInput sync requires fresh observation
+  ---
+  duration_ms: 1.931677
+  type: 'test'
+  ...
+# Subtest: V20.1-10 restricted answer terminates attempt even for expired RPC and isolates next attempt
+ok 10 - V20.1-10 restricted answer terminates attempt even for expired RPC and isolates next attempt
+  ---
+  duration_ms: 10.524209
+  type: 'test'
+  ...
+# Subtest: V20.1-11 recoverable disconnect reconnects, keeps task, rejects old session scope
+ok 11 - V20.1-11 recoverable disconnect reconnects, keeps task, rejects old session scope
+  ---
+  duration_ms: 5.129019
+  type: 'test'
+  ...
+# Subtest: V20.1-12 unknown gesture result latches confirmation, no replay, local confirm clears
+ok 12 - V20.1-12 unknown gesture result latches confirmation, no replay, local confirm clears
+  ---
+  duration_ms: 6.289244
+  type: 'test'
+  ...
+# Subtest: V20.1-13 switch_app exclusive through bridge keeps task and fresh observation
+ok 13 - V20.1-13 switch_app exclusive through bridge keeps task and fresh observation
+  ---
+  duration_ms: 5.702779
+  type: 'test'
+  ...
+# COST noopForeground ops=5000 totalMs=58.4 msPerOp=0.012
+# COST sameTargetPageFlip ops=1000 totalMs=6.6 msPerOp=0.007
+# COST rejectedCheck ops=2000 totalMs=17.4 msPerOp=0.009
+# Subtest: V20.1-14 high-frequency no-op foreground and repeated check (host timing)
+ok 14 - V20.1-14 high-frequency no-op foreground and repeated check (host timing)
+  ---
+  duration_ms: 99.042517
+  type: 'test'
+  ...
+# IDLE ordinaryIdleTimers=0 bridgeWatchdogMs=45000 watchdogUnref=true intervals=0
+# Subtest: V20.1-15 idle path: ordinary idle ops schedule no timers; bridge watchdog is single unref timer
+ok 15 - V20.1-15 idle path: ordinary idle ops schedule no timers; bridge watchdog is single unref timer
+  ---
+  duration_ms: 30.794341
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1593.784871

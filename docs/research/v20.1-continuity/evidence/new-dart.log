@@ -1,0 +1,12 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1-continuity/work/dsh-go/tooling/bunny-reliability/v20.1-continuity/dart/v201_continuity_test.dart
+00:00 +0: V20.1-D1 nativeEvent submit ids, accepted match, duplicate and refusal stay open
+00:00 +1: V20.1-D2 foregroundChanged: not-ready ignored; superseded proof dropped; only latest syncs
+00:00 +2: V20.1-D3 foregroundChanged IME proof failure sends invalidateOnly only, stays open and recovers
+00:00 +3: V20.1-D4 stale approval target change keeps session open (old line 141 diff)
+00:00 +4: V20.1-D5 resume without target proof keeps session open (old line 209 diff), then recovers
+00:00 +5: V20.1-D6 unexpected transport error still closes once without replay
+00:00 +6: All tests passed!
