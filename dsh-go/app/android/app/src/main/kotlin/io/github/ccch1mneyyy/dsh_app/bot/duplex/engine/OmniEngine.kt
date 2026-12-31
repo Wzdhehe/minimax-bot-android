@@ -104,11 +104,12 @@ internal class OmniEngine(
             val type = obj.getString("type")
             when (type) {
                 "session.closed" -> return stop(when (val reason = obj.optString("reason")) {
-                    "client_closed", "timeout", "input_mode_error", "tool_result_error",
+                    "context_exhausted", "client_closed", "timeout", "input_mode_error", "tool_result_error",
                     "model_protocol_error", "backend_error", "worker_removed" -> reason
                     else -> "remote_closed"
                 })
-                "error" -> return stop(when (val code = obj.optString("code")) {
+                "error" -> return stop(when (val code = obj.optJSONObject("error")?.optString("code") ?: obj.optString("code")) {
+                    "context_full", "context_exhausted" -> "context_exhausted"
                     "queue_full", "worker_busy", "session_failed" -> code
                     else -> "server_error"
                 })
@@ -222,6 +223,14 @@ internal class OmniEngine(
             .put("content", content).toString())
     }
 
+    @Volatile private var inputEpoch = 0L
+    fun microphone(enabled: Boolean) {
+        if (enabled != (inputEpoch % 2L == 0L)) {
+            inputEpoch++
+            (media as? NativeMedia)?.microphone(enabled)
+        }
+    }
+
     private fun sample(samples: ShortArray) {
         val begin = now()
         synchronized(this) {
@@ -231,11 +240,12 @@ internal class OmniEngine(
                 return stop("backpressure")
             }
             encoding = true
+            val captured = inputEpoch
             encoder.execute {
                 try {
                     val encoded = audio.encode(samples)
                     val frame = media.capture(profile) ?: return@execute stop("capture_denied")
-                    try { append(frame, encoded, begin) } finally { frame.jpeg.fill(0) }
+                    try { append(frame, encoded, begin, captured) } finally { frame.jpeg.fill(0) }
                 } catch (_: Exception) { stop("capture_failed") }
                 finally {
                     samples.fill(0)
@@ -244,7 +254,7 @@ internal class OmniEngine(
         }
     }
 
-    private fun append(frame: Frame, encoded: String, begin: Long) {
+    private fun append(frame: Frame, encoded: String, begin: Long, captured: Long) {
         val elapsed = now() - begin
         val dimensions = frame.width to frame.height
         require(frame.width > 0 && frame.height > 0 && frame.jpeg.size in 1..524288)
@@ -268,7 +278,12 @@ internal class OmniEngine(
                 state = state.copy(droppedFrames = state.droppedFrames + 1)
                 return stop("stale_frame")
             }
-            if (!send(message)) return
+            val packet = if (captured != inputEpoch || captured % 2L != 0L) {
+                audio.clear()
+                input.put("audio_base64", Base64.getEncoder().encodeToString(ByteArray(64000)))
+                JSONObject().put("type","input.append").put("input",input).toString()
+            } else message
+            if (!send(packet)) return
             encoding = false
             lastInput = now()
             if (firstInput == 0L) firstInput = lastInput

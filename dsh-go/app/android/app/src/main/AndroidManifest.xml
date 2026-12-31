@@ -213,6 +213,8 @@
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false" />
         </service>
 
+        <service android:name=".bot.duplex.engine.DuplexService" android:exported="false"
+            android:foregroundServiceType="microphone" android:stopWithTask="true" />
         <service android:name=".bot.SkydiveMicService" android:exported="false"
             android:foregroundServiceType="microphone" />
 

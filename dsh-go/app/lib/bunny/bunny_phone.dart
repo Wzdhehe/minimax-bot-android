@@ -755,10 +755,10 @@ class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver 
                 .invokeMethod<bool>('prepareVoice', {'sessionId': state?['overlaySession']});
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok == true
-                ? t('已允许麦克风，请切入目标后手动开始会话', 'Microphone granted. Switch to the target to start.')
-                : t('请在授权后手动开始会话', 'Start manually after granting access.'))));
+                ? t('请在 30 秒内切入目标应用，点击开始全双工会话', 'Switch to the target and start within 30 seconds.')
+                : t('请授权麦克风后重新准备', 'Grant microphone access and prepare again.'))));
           }),
-          child: Text(t('检查麦克风权限（不连接）', 'Check microphone permission without connecting')),
+          child: Text(t('准备全双工（不开麦、不连接）', 'Prepare duplex without recording or connecting')),
         ),
         if (opened && state?['duplex'] != true) TextButton(
           key: const Key('sky.launch.prepareVoice'),

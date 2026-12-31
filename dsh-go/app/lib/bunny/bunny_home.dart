@@ -2998,7 +2998,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _showSky() async {
-    if (mounted && widget.taskChat == null && !await DuplexHost.openIfSelected() && mounted) await skydive.open();
+    if (mounted && widget.taskChat == null && !await DuplexHost.openIfSelected(client.call) && mounted) await skydive.open();
   }
 
   void _openSkydive() {

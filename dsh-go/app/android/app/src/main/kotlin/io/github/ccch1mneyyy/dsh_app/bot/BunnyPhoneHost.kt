@@ -75,6 +75,10 @@ internal object BunnyPhoneHost {
         if (service === value) { service = null; stop() }
     }
     fun busy() = gate.busy()
+    fun duplexGrant(c: Context, id: String, question: String, app: String) {
+        require(SkydiveBridge.duplex && SkydiveBridge.allowed(app) && inScope(c, app))
+        gate.approve(id, question, app)
+    }
     fun haltBatch() = gate.stop()
     fun stop() { SkydiveBridge.shutdown(); haltBatch() }
     fun clearTarget(c: Context) {

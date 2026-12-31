@@ -2,9 +2,13 @@
 package io.github.ccch1mneyyy.dsh_app.bot
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Rect
+import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.Frame
+import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.Profile
+import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.WindowGrant
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -98,7 +102,103 @@ class BunnyPhoneService : AccessibilityService() {
     internal fun canCaptureWindow() = Build.VERSION.SDK_INT >= 34 &&
         ((serviceInfo?.capabilities ?: 0) and android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT) != 0
 
+    // The caller must bind a revocable grant to this account, foreground
+    // target, user and explicit continuous visual consent (not a one-shot token).
+    @android.annotation.TargetApi(34)
+    internal fun duplexLabels(app: String): String {
+        val v = snapshot(app)
+        require(v.safeForImage)
+        return v.labels().joinToString("\n").take(4096)
+    }
+    internal fun duplexWindow(app: String, authorized: () -> Boolean): WindowGrant {
+        val service = this
+        return object : WindowGrant {
+            private var window: Int? = null
+            override fun valid() = BunnyPhoneHost.service === service && canCaptureWindow() &&
+                authorized() && safeForResume(app)
+
+            override fun capture(profile: Profile): Frame? {
+                fun verify() { ensurePhone(valid(), "phone_stopped") }
+                verify()
+                val before = snapshot(app)
+                if (!before.safeForImage || (window != null && window != before.window)) return null
+                window = before.window
+                fun layout(v: View) = v.items.map { it.label to Rect().also(it.node::getBoundsInWindow) }
+                val positions = layout(before)
+                val nodes = before.labels()
+                fun current(): Boolean {
+                    verify()
+                    val after = snapshot(app)
+                    return after.safeForImage && after.window == before.window &&
+                        after.labels() == nodes && layout(after) == positions
+                }
+                var width = 0
+                var height = 0
+                val bytes = PhoneScreenshot.take(service, before.window, profile.edge, profile.quality,
+                    ::verify, { w,h -> width = w; height = h }) ?: return null
+                var accepted = false
+                try {
+                    if (PhoneOcrPolicy.needed(nodes) &&
+                        PhoneOcrPolicy.filter(nodes, PhoneOcr.read(bytes)) == null) return null
+                    if (!current()) return null
+                    accepted = true
+                    return Frame(bytes, width, height, ::current)
+                } finally {
+                    if (!accepted) bytes.fill(0)
+                }
+            }
+        }
+    }
+
     internal fun surface(): PhoneSurface = WindowSession()
+    @android.annotation.TargetApi(34)
+    internal fun duplexGesture(app: String, step: Map<*, *>, valid: () -> Boolean,
+        reply: (Map<String,Any>) -> Unit) {
+        val denied = mapOf("error" to "denied")
+        if (!valid() || !snapshot(app).safeForImage) return reply(denied)
+        val op = step["op"]
+        if (op == "back") {
+            val ok = SkydiveBridge.execute(app) { valid() && performGlobalAction(GLOBAL_ACTION_BACK) }
+            return reply(if (ok) mapOf("ok" to true) else denied)
+        }
+        if (op !in listOf("tap","long_press","swipe","drag")) return reply(denied)
+        // Refuse split windows, other displays and overlays above the authorized app.
+        val root = requireNotNull(rootInActiveWindow)
+        val target = windows.single { it.id == root.windowId && it.isActive }
+        val bounds = Rect().also(target::getBoundsInScreen)
+        if (target.displayId != 0 || bounds.isEmpty || windows.any {
+            it.layer > target.layer && it.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                Rect.intersects(bounds,Rect().also(it::getBoundsInScreen))
+        }) return reply(denied)
+        fun coord(key: String, origin: Int, span: Int): Float {
+            val n = (step[key] as Number).toInt()
+            require(n in 0..999)
+            return origin+n*(span-1)/999f
+        }
+        val path = android.graphics.Path().apply {
+            moveTo(coord("x",bounds.left,bounds.width()),coord("y",bounds.top,bounds.height()))
+            if (op=="drag" || op=="swipe")
+                lineTo(coord("end_x",bounds.left,bounds.width()),coord("end_y",bounds.top,bounds.height()))
+        }
+        val duration = when(op) {
+            "tap" -> 70L
+            "long_press" -> 650L
+            else -> (step["duration_ms"] as Number).toLong().also { require(it in 50..3000) }
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path,0,duration)).build()
+        var done = false
+        fun finish(result: Map<String,Any>) {
+            if (done) return
+            done = true
+            reply(result)
+        }
+        if (!valid() || !dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription) = finish(mapOf("ok" to true))
+            override fun onCancelled(g: GestureDescription) = finish(mapOf("unknown" to true))
+        },main)) return finish(denied)
+        main.postDelayed({ finish(mapOf("unknown" to true)) },duration+1500)
+    }
 
     private class Item(val node: Node, val label: String, val editable: Boolean)
     private class View(val items: List<Item>, val window: Int, val safeForImage: Boolean) {

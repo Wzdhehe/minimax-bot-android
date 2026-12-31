@@ -259,8 +259,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             ?.invoke(c) { data -> main.post { if (!owner.dead) voiceEvent(data) } }
     fun prepare(activity: android.app.Activity, reply: (Boolean) -> Unit) {
         if (duplex) {
-            // Permission only. The Omni core acquires audio on an explicit start.
-            reply(authorized())
+            DuplexLink.prepare(activity, owner.id, reply)
         } else recorder?.prepare(activity, reply) ?: reply(false)
     }
     private val input = recorder?.let { voice ->

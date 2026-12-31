@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'bunny_duplex_agent.dart' as agent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,7 +9,44 @@ typedef DuplexCall = Future<Map> Function(String, Map);
 class DuplexHost {
   static const _channel = MethodChannel('bunny/duplex');
   static Future<Map> call(String op, Map args) async => (await _channel.invokeMapMethod(op, args))!;
-  static Future<bool> openIfSelected() async {
+  static String? _attempt;
+  static agent.BunnyDuplex? _active;
+  static Future<bool> openIfSelected(agent.DuplexCall client) async {
+    _channel.setMethodCallHandler((event) async {
+      final data = Map<String, dynamic>.from(event.arguments as Map);
+      final id = data['attempt'] as String;
+      if (event.method == 'begin') {
+        if (_active != null) return false;
+        late final agent.BunnyDuplex session;
+        session = agent.BunnyDuplex(call: client, native: (method, body) async {
+          try {
+            return Map<String,dynamic>.from(await call('dispatch', {
+              'method':method, 'payload':body, 'attempt':id,
+            }));
+          } finally {
+            if (method == 'emergencyStop' && identical(session,_active)) _active = null;
+          }
+        });
+        _active = session;
+        _attempt = id;
+        try {
+          await session.start();
+          return true;
+        } catch (_) {
+          if (identical(session,_active)) _active = null;
+          return false;
+        }
+      }
+      final active = _active;
+      if (active == null || id != _attempt) return false;
+      if (event.method == 'end') {
+        _active = null;
+        await active.stop();
+      } else {
+        await active.forward(event.method, data);
+      }
+      return true;
+    });
     try {
       return (await call('openIfSelected', const {}))['opened'] == true;
     } on MissingPluginException {

@@ -16,6 +16,11 @@ import kotlin.math.roundToInt
 @TargetApi(34)
 internal object PhoneScreenshot {
     fun take(service: AccessibilityService, window: Int, check: () -> Unit, size: (Int,Int) -> Unit): ByteArray? {
+        return take(service, window, 1280, 78, check, size, true)
+    }
+
+    fun take(service: AccessibilityService, window: Int, edge: Int, quality: Int, check: () -> Unit,
+             size: (Int,Int) -> Unit, original: Boolean = false): ByteArray? {
         val result = CompletableFuture<AccessibilityService.ScreenshotResult?>()
         val callback = object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(shot: AccessibilityService.ScreenshotResult) {
@@ -49,13 +54,13 @@ internal object PhoneScreenshot {
             if (pixels == null) return null
             try {
                 check()
-                return encode(pixels)?.also { size(pixels.width,pixels.height) }
+                return encode(pixels, edge, quality, size, original)
             } finally { pixels.recycle() }
         }
     }
 
-    private fun encode(pixels: Bitmap): ByteArray? {
-        val scale = minOf(1f, 1280f / maxOf(pixels.width,pixels.height))
+    private fun encode(pixels: Bitmap, edge: Int, quality: Int, size: (Int,Int) -> Unit, original: Boolean): ByteArray? {
+        val scale = minOf(1f, edge.toFloat() / maxOf(pixels.width,pixels.height))
         val out = Bitmap.createScaledBitmap(pixels,(pixels.width*scale).roundToInt().coerceAtLeast(1),
             (pixels.height*scale).roundToInt().coerceAtLeast(1),true)
         try {
@@ -67,7 +72,10 @@ internal object PhoneScreenshot {
             }
             if (!visible) return null
             val bytes = ByteArrayOutputStream()
-            if (!out.compress(Bitmap.CompressFormat.JPEG,78,bytes) || bytes.size() !in 1..524288) return null
+            if (!out.compress(Bitmap.CompressFormat.JPEG,quality,bytes) || bytes.size() !in 1..524288) return null
+            // Existing PhoneFlow uses original bounds for coordinate mapping.
+            if (original) size(pixels.width,pixels.height)
+            else size(out.width,out.height)
             return bytes.toByteArray()
         } finally { if (out !== pixels) out.recycle() }
     }

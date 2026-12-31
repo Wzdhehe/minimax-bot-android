@@ -84,6 +84,7 @@ internal object SkydiveBridge {
     }
 
     private var plugin: DuplexPlugin? = null
+    internal fun duplexOwner(id: String) = current?.takeIf { it.id == id && it.profile != null && !it.dead }
     val duplex get() = current?.profile != null
     fun visibleActivity() = activity.get()
     fun updated(profile: DuplexProfile) {
@@ -214,6 +215,7 @@ internal object SkydiveBridge {
             main.post { if (current === s) shutdown() }
             return
         }
+        DuplexLink.disarm(s.id)
         current = null
         permissionUntil = 0
         s.close()
@@ -271,7 +273,7 @@ internal object SkydiveBridge {
     internal class Session(val service: BunnyPhoneService, val id: String, val target: String, @Volatile var profile: DuplexProfile?) {
         val fence = SkyFence(id)
         val targetId = UUID.randomUUID().toString()
-        var page = 0L
+        @Volatile var page = 0L
         var offered: Map<*, *>? = null
         var approved: String? = null
         private fun pageId() = "$page:${service.rootInActiveWindow?.windowId}"

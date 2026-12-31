@@ -24,7 +24,15 @@ internal class NativeMedia(private val context: Context, private val grant: Wind
     private val power = context.getSystemService(PowerManager::class.java)!!
     private val lock = context.getSystemService(KeyguardManager::class.java)!!
     private val worker = Executors.newSingleThreadExecutor()
-    private var mic: AudioRecord? = null
+    @Volatile private var mic: AudioRecord? = null
+    @Volatile private var enabled = true
+    @Volatile private var generation = 0L
+    @Synchronized fun microphone(on: Boolean) {
+        if (enabled == on || closed) return
+        enabled = on
+        generation++
+        if (!on) runCatching { mic?.stop() }
+    }
     private val effects = mutableListOf<AudioEffect>()
     @Volatile private var closed = false
     @Volatile private var end: ((String) -> Unit)? = null
@@ -64,28 +72,38 @@ internal class NativeMedia(private val context: Context, private val grant: Wind
         if (AcousticEchoCanceler.isAvailable()) enable { AcousticEchoCanceler.create(record.audioSessionId) }
         if (NoiseSuppressor.isAvailable()) enable { NoiseSuppressor.create(record.audioSessionId) }
         check(valid())
-        record.startRecording()
-        check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING)
         worker.execute {
             try {
-                var checked = 0L
+                var seen = -1L
                 while (!closed) {
                     val data = ShortArray(16000)
+                    val ticket = generation
                     var count = 0
-                    while (!closed && count < data.size) {
-                        val time = SystemClock.elapsedRealtime()
-                        if (time - checked >= 100) {
-                            if (!valid() || (Build.VERSION.SDK_INT >= 29 &&
-                                record.activeRecordingConfiguration?.isClientSilenced == true)) {
-                                stop("input_revoked")
-                                return@execute
+                    if (enabled && seen != ticket) {
+                        synchronized(this) {
+                            if (!closed && enabled && ticket == generation) {
+                                record.startRecording()
+                                check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                                seen = ticket
                             }
-                            checked = time
                         }
-                        val n = record.read(data, count, minOf(data.size - count, 800), AudioRecord.READ_BLOCKING)
+                    }
+                    while (!closed && count < data.size) {
+                        if (!valid()) { stop("input_revoked"); return@execute }
+                        if (!enabled || generation != ticket || seen != ticket) {
+                            data.fill(0)
+                            Thread.sleep((data.size-count)/16L)
+                            break
+                        }
+                        if (record.activeRecordingConfiguration?.isClientSilenced == true) {
+                            stop("input_revoked"); return@execute
+                        }
+                        val n = record.read(data, count, minOf(data.size - count,1600), AudioRecord.READ_BLOCKING)
+                        if (generation != ticket) continue
                         check(n > 0)
                         count += n
                     }
+                    if (ticket != generation || !enabled) data.fill(0)
                     if (!closed) unit(data)
                 }
             } catch (_: Exception) { if (!closed) stop("microphone_failed") }
@@ -95,7 +113,7 @@ internal class NativeMedia(private val context: Context, private val grant: Wind
     override fun capture(profile: Profile) = if (valid()) grant.capture(profile) else null
     override fun play(samples: FloatArray, rate: Int) = playback.add(samples, rate)
     override fun mute(value: Boolean) = playback.mute(value)
-    override fun report(stats: Stats) = playback.report(stats.copy(recording = mic != null && !closed))
+    override fun report(stats: Stats) = playback.report(stats.copy(recording = enabled && mic != null && !closed))
 
     override fun close() {
         if (closed) return

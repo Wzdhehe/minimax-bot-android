@@ -131,6 +131,10 @@ internal class DuplexPanel(
             notice("请先切入已授权目标并核验页面")
             return
         }
+        if (!DuplexLink.prepared(owner.id)) {
+            notice("请返回 Bunny 准备全双工后再开始")
+            return
+        }
         if (!SkydiveBridge.permission(context)) {
             notice("授权后重新开始")
             return

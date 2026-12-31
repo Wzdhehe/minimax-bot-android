@@ -60,11 +60,13 @@ internal class DuplexPlugin(private val context: Context, bus: BinaryMessenger) 
     }
 
     init {
+        DuplexLink.attach(channel)
         channel.setMethodCallHandler { call, result ->
             val op = call.method
             val args = call.arguments as? Map<*, *> ?: emptyMap<String, String>()
             fun failed() = result.error("duplex_unavailable", "Skydive unavailable", null)
             when (op) {
+                "dispatch" -> DuplexLink.dispatch(channel, args, result)
                 "protect" -> {
                     val activity =
                         SkydiveBridge.visibleActivity() ?: return@setMethodCallHandler failed()
@@ -143,6 +145,7 @@ internal class DuplexPlugin(private val context: Context, bus: BinaryMessenger) 
     }
 
     fun close() {
+        DuplexLink.detach(channel)
         alive = false
         channel.setMethodCallHandler(null)
         restore()

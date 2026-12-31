@@ -16,6 +16,9 @@ internal class DuplexService : Service() {
         internal val id = UUID.randomUUID().toString()
         internal var service: DuplexService? = null
         private var engine: OmniEngine? = null
+        var keepAlive = false
+        fun ready() = owner === this && service != null && engine == null
+        fun microphone(enabled: Boolean) { engine?.microphone(enabled) }
         private val expiry = Runnable { cancel() }
 
         internal fun arm() = main.postDelayed(expiry, 30000)
@@ -31,7 +34,11 @@ internal class DuplexService : Service() {
                 check(grant.valid())
                 val target = object : Events by events {
                     override fun state(value: Stats) {
-                        if (value.phase == Phase.CLOSED) main.post { release() }
+                        if (value.phase == Phase.CLOSED) main.post {
+                            engine = null
+                            if (keepAlive && value.terminal in setOf("timeout","context_exhausted","disconnected")) arm()
+                            else release()
+                        }
                         events.state(value)
                     }
                 }
