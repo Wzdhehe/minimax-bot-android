@@ -3,6 +3,15 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20.2 Release 验包与性能专项（fix/v20.2-release-verification）
+
+基线 f41959fe。新增独立 `dsh-go/tooling/bunny-release/`（`verify_release.py`、`audit_release_surfaces.py`、`verify-release-ci.sh`、`release-expectations.template.json`、`test_release_verification.py`）与 `docs/qa/v20.2-{release-verification,release-risks,release-acceptance,apk-size}.md`；未改产品源码、Gradle、CI、签名、原断言和依赖锁，旧 Debug 验包保留。
+
+- 合成 APK/源码审计单测 21/21 通过；`audit_release_surfaces.py` 7/7 检查通过，warnings=29（Dart debugPrint 14、Android 插值日志 15）。仅为合成夹具与静态源码结果，没有真实 APK 通过结论。
+- Release 验包需要真实 expectations（包名/pin/数据库布局/证书指纹/SHA-256/体积预算）与 Android SDK `apksigner`/`apkanalyzer`；模板为 preview 示例并含占位符，B 组须按实际变体替换；`--expected-sha256` 与 expectations 摘要冲突按退出 2 fail-closed。
+- 产品侧阻断：preview Release 构建任务仅允许 debug；`src/bunny` 清单/res/assets（含 bunny-browser.js）只挂 debug sourceSet；无 `key.properties` 时 Release 回退 debug 签名；`BotCodeAssets` preview 分支要求 debuggable；`.bunny.preview` 包名门控浏览器/Skydive/Ubuntu/MCP/账号/插件能力。需 B 组决策修复，不得靠关闭 require 字段或改验收工具绕过。
+- 未构建/验证真实 Release APK，未运行真实 apksigner/apkanalyzer/R8/CI，未做真机或性能测量；历史 Debug APK 下载因限速取消，体积报告引用既有 `docs/V5-APK-SIZE.md`，本轮未在线复核。
+
 ## V20.1 联合复测候选
 
 基线 4b134ef7。已合入 A b3ce86e5、B 999eef22、C 2ba35a53。已接入 B 草稿回执，A 的撤权通知与页面入队锁已与 C 的停止和画面校验合并。下文分组接线说明仅作历史记录，联合分支勿重复应用补丁。
