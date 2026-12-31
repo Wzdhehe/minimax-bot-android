@@ -106,7 +106,7 @@ internal object SkydiveBridge {
             val finish: (Boolean) -> Unit = { ok ->
                 s.arrival = null
                 complete(ok && current() && s.target == destination && s.targetId != sourceId)
-                if (s.paused && !s.dead) s.window.paused(!s.fence.executing())
+                s.ackPause { s.window.paused(true) }
             }
             s.arrival = finish
             main.postDelayed({ if (s.arrival === finish) finish(false) },
@@ -241,6 +241,7 @@ internal object SkydiveBridge {
 
     fun shutdown() {
         val s = current ?: return
+        s.access.current?.retire()
         s.dead = true
         s.fence.pause()
         BunnyPhoneHost.haltBatch()
@@ -248,6 +249,7 @@ internal object SkydiveBridge {
             main.post { if (current === s) shutdown() }
             return
         }
+        runCatching { s.onRevoked?.invoke(SkyAccess.UNAVAILABLE) }
         DuplexLink.disarm(s.id)
         current = null
         permissionUntil = 0
@@ -264,6 +266,16 @@ internal object SkydiveBridge {
 
     fun changed(pkg: String?) {
         current?.let { if (it.target == pkg) it.page++ }
+    }
+
+    fun protectedPage(epoch: SkydivePolicy.Page) {
+        val s = current ?: return
+        if (page() !== epoch) return
+        s.restricted(SkyAccess.PROTECTED)
+        s.access.switch(null, -1, false)
+        s.window.invalidatePage()
+        s.window.foreground(++s.page, SkyAccess.PROTECTED)
+        if (!s.paused) s.pause()
     }
 
     fun page() = current?.takeUnless { it.dead }?.access?.current
@@ -305,17 +317,38 @@ internal object SkydiveBridge {
     fun execute(app: String, action: () -> Boolean): Boolean {
         val s = current ?: return action()
         ensurePhone(s.target == app && s.ready() && s.valid() && s.fence.begin(), "phone_stopped")
+        val completion = s.completion { s.window.paused(true) }
         try {
             ensurePhone(current === s && s.ready() && s.valid(), "phone_stopped")
             return action()
         } finally {
-            s.fence.end()
-            if (s.paused) main.post { if (current === s && s.paused) s.window.paused(true) }
+            completion.finish()
         }
     }
 
     internal class Session(val service: BunnyPhoneService, val id: String, @Volatile var profile: DuplexProfile?) {
         val fence = SkyFence(id)
+        @Volatile var accessState = SkyAccess.UNAVAILABLE
+            private set
+        var onRevoked: ((SkyAccess) -> Unit)? = null
+
+        fun ackPause(show: () -> Unit = { window.paused(true) }) {
+            if (!paused || dead) return
+            main.post {
+                if (current === this && paused && !dead && fence.pause()) show()
+            }
+        }
+
+        fun completion(show: () -> Unit = { window.paused(true) }) =
+            PhoneCompletion(fence) { ackPause(show) }
+
+        fun restricted(state: SkyAccess) {
+            if (dead || state == SkyAccess.AVAILABLE) return
+            access.current?.retire()
+            accessState = state
+            runCatching { onRevoked?.invoke(state) }
+        }
+
         var arrival: ((Boolean) -> Unit)? = null
         val access = SkydivePolicy {
             approved = null
@@ -392,6 +425,8 @@ internal object SkydiveBridge {
                 pkg in BunnyPhoneHost.blocked(service) -> SkyAccess.BLOCKED
                 else -> SkyAccess.PROTECTED
             }
+            accessState = state
+            if (previous != null && state != SkyAccess.AVAILABLE) restricted(state)
             if (!access.switch(pkg, windowId, eligible)) {
                 if (!active) window.foreground(++page,state)
                 return
@@ -550,6 +585,7 @@ internal object SkydiveBridge {
 
         fun close() {
             arrival?.invoke(false)
+            onRevoked = null
             access.close()
             runCatching { service.unregisterReceiver(screen) }
             if (::window.isInitialized) window.close()

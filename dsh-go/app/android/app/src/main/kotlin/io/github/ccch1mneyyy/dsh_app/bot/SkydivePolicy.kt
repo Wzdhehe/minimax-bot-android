@@ -6,7 +6,13 @@ package io.github.ccch1mneyyy.dsh_app.bot
 internal class SkydivePolicy(private val invalidate: () -> Unit) {
     // Window changes invalidate page identity but preserve an uninterrupted
     // same-app target. A return from another app always has a new target id.
-    class Page(val app: String, val window: Int, val id: String)
+    class Page(val app: String, val window: Int, val id: String) {
+        private var retired = false
+        @Synchronized internal fun retire() { retired = true }
+        // Only a nonblocking queue insertion belongs here. Never call Binder
+        // or the lifecycle callbacks while holding this monitor.
+        @Synchronized fun enqueue(send: () -> Boolean): Boolean = !retired && send()
+    }
 
     @Volatile var current: Page? = null
         private set
@@ -17,6 +23,7 @@ internal class SkydivePolicy(private val invalidate: () -> Unit) {
         val prior = current
         val next = app?.takeIf { allowed && it.isNotBlank() && window >= 0 }
         if (prior?.app == next && (next == null || prior?.window == window)) return false
+        prior?.retire()
         current = null
         if (prior != null) invalidate()
         if (!closed && next != null) current = Page(next, window,
@@ -31,6 +38,7 @@ internal class SkydivePolicy(private val invalidate: () -> Unit) {
         if (closed) return
         closed = true
         val active = current != null
+        current?.retire()
         current = null
         if (active) invalidate()
     }

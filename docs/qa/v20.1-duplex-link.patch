@@ -1,0 +1,97 @@
+--- a/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexLink.kt
++++ b/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexLink.kt
+@@ -110,16 +110,17 @@
+     fun current() = !finished && !s.paused && scoped() && SystemClock.elapsedRealtime() < deadline &&
+         SkyNavigation.permits(p,s,dest)
+     check(!s.paused && s.target != dest && SkyNavigation.safe(s,p) && s.fence.begin())
++    val completion = s.completion()
+     fun finish(result: Boolean) {
+         if (finished) return
+         val ok = runCatching { result && current() && s.target == dest && s.targetId != source &&
+             SkyNavigation.safe(s,p) }.getOrDefault(false)
+         finished = true
+-        s.fence.end()
++        completion.finish()
+         done(ok)
+     }
+     mainThread.postDelayed({ finish(false) }, (deadline-SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+-    if (!current()) return finish(false)
++    if (!runCatching { current() }.getOrDefault(false)) return finish(false)
+     try { p.switchApp(s.id,source,dest,deadline,::current,::finish) }
+     catch (_: Exception) { finish(false) }
+ }
+@@ -155,7 +156,7 @@
+     private var confirmation: Pair<String, Fields>? = null
+
+     private fun scope() = mapOf("sessionId" to session,"runId" to run)
+-    private fun safe() = !dead && req.stillCurrent() &&
++    private fun safe() = !dead && owner.accessState == SkyAccess.AVAILABLE && req.stillCurrent() &&
+         (policy != null || (owner.target == req.target && owner.targetId == req.targetId)) &&
+         SkyNavigation.safe(owner,policy)
+     fun stopIfUnsafe() { if (!runCatching { safe() }.getOrDefault(false)) fail() }
+@@ -164,7 +165,8 @@
+         val root = requireNotNull(owner.service.rootInActiveWindow)
+         check(root.packageName?.toString() == owner.target)
+         val rotation = owner.service.getSystemService(android.view.WindowManager::class.java)!!.defaultDisplay.rotation * 90
+-        return mapOf("targetId" to owner.targetId, "app" to owner.target, "foreground" to owner.target,
++        return mapOf("protected" to false, "blocked" to false,
++            "targetId" to owner.targetId, "app" to owner.target, "foreground" to owner.target,
+             "version" to owner.page, "pageId" to "${owner.page}:${root.windowId}", "rotation" to rotation)
+     }
+
+@@ -180,7 +182,10 @@
+     }
+     private fun same(frame: Any?): Boolean {
+         val map = frame as? Fields ?: return false
+-        return screen().all { (k,v) -> k == "foreground" || v.toString() == map[k]?.toString() }
++        if (map["protected"] == true || map["blocked"] == true) return false
++        return screen().all { (k,v) ->
++            k in setOf("foreground","protected","blocked") || v.toString() == map[k]?.toString()
++        }
+     }
+     private fun answer(r: Reply, value: Any, target: String? = null) = r.success(envelope(target) + ("value" to value))
+     private fun notify(method: String, fields: Map<String,Any?> = emptyMap()) {
+@@ -197,6 +202,14 @@
+     }
+
+     override fun start(generateAudio: Boolean) {
++        owner.onRevoked = { state ->
++            if (!dead && session.isNotBlank()) {
++                generation++
++                notify("event",scope() + mapOf("screen" to state.denial(), "allowed" to emptyList<String>(),
++                    "event" to mapOf("type" to "error", "code" to "revoked")))
++                resetApproval()
++            }
++        }
+         audio = generateAudio
+         sound = audio
+         lease.keepAlive = true
+@@ -213,6 +226,7 @@
+     override fun close() {
+         if (dead) return
+         dead = true
++        owner.onRevoked = null
+         generation++
+         release()
+         resetApproval()
+@@ -500,17 +514,17 @@
+                     return
+                 }
+                 check(owner.fence.begin())
++                val completion = owner.completion { owner.window.paused(true) }
+                 try {
+                     owner.service.duplexGesture(owner.target,a["params"] as Fields, {
+                     !dead && token == generation && originalRun == run && !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline
+                     }) { result ->
+-                        owner.fence.end()
++                        if (!completion.finish()) return@duplexGesture
+                         if (dead || token != generation || originalRun != run || owner.paused || !req.stillCurrent()) reject(r)
+                         else try { answer(r,result) } catch (_: Exception) { reject(r) }
+                     }
+                 } catch (error: Exception) {
+-                    owner.fence.end()
+-                    throw error
++                    if (completion.finish()) throw error
+                 }
+             }
+             "revoke" -> {

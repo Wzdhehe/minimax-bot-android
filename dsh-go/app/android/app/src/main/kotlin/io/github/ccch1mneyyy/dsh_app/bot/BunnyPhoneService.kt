@@ -4,6 +4,9 @@ package io.github.ccch1mneyyy.dsh_app.bot
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.graphics.Rect
 import io.github.ccch1mneyyy.dsh_app.bot.duplex.engine.Frame
@@ -55,28 +58,66 @@ internal class PhoneScans {
 /** Selected-window access only. No coordinate injection, clipboard or legacy bridge. */
 class BunnyPhoneService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
-    override fun onServiceConnected() { BunnyPhoneHost.connected(this) }
+    private var listening = false
+    private val changes = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (BunnyPhoneHost.service !== this@BunnyPhoneService) return
+            if (intent.action == Intent.ACTION_SCREEN_OFF) BunnyPhoneHost.stop()
+            else invalidatePolicy(intent.data?.schemeSpecificPart)
+        }
+    }
+
+    override fun onServiceConnected() {
+        if (!listening) {
+            registerReceiver(changes, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            registerReceiver(changes, IntentFilter().apply {
+                addDataScheme("package")
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+            })
+            listening = true
+        }
+        BunnyPhoneHost.connected(this)
+        refreshForeground()
+    }
+
+    internal fun invalidatePolicy(pkg: String?) = BunnyPhoneHost.invalidate(this,pkg)
+    internal fun foregroundPackage(): String? = runCatching {
+        unlocked()
+        rootInActiveWindow?.packageName?.toString()
+    }.getOrNull()
+
+    private fun detachPolicy() {
+        if (listening) unregisterReceiver(changes)
+        listening = false
+        BunnyPhoneHost.disconnected(this)
+    }
     override fun onInterrupt() { BunnyPhoneHost.stop() }
     override fun onUnbind(intent: Intent?): Boolean {
-        BunnyPhoneHost.disconnected(this)
+        detachPolicy()
         return super.onUnbind(intent)
     }
     private val monitor = Executors.newSingleThreadExecutor()
     override fun onDestroy() {
-        BunnyPhoneHost.disconnected(this)
+        detachPolicy()
         monitor.shutdownNow()
         super.onDestroy()
     }
     @Volatile private var foreground: WindowSession? = null
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        BunnyPhoneHost.configurationChanged(this)
         SkydiveBridge.reconfigure()
     }
 
     internal fun refreshForeground() {
-        if (!SkydiveBridge.opened || BunnyPhoneHost.service !== this) return
+        if (BunnyPhoneHost.service !== this) return
         val root = runCatching { unlocked(); rootInActiveWindow }.getOrNull()
-        SkydiveBridge.foreground(root?.packageName?.toString(), root?.windowId ?: -1)
+        val pkg = root?.packageName?.toString()
+        BunnyPhoneHost.foreground(this, pkg)
+        if (SkydiveBridge.opened) SkydiveBridge.foreground(pkg, root?.windowId ?: -1)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -251,11 +292,29 @@ class BunnyPhoneService : AccessibilityService() {
         val root = requireNotNull(rootInActiveWindow)
         if (SkydiveBridge.opened) ensurePhone(SkydiveBridge.page()?.window == root.windowId,"window_changed")
         ensurePhone(root.packageName?.toString()==app && BunnyPhoneHost.inScope(this,app),"app_changed")
-        guard(root)
+        val page = SkydiveBridge.page()
+        try {
+            guard(root)
+        } catch (stop: PhoneStop) {
+            if (page != null && page.app == app && page.window == root.windowId)
+                main.post { SkydiveBridge.protectedPage(page) }
+            throw stop
+        }
         root.childCount>0
     }.getOrDefault(false)
 
-    @Synchronized private fun snapshot(app: String, streaming: Boolean = false): View {
+    private fun snapshot(app: String, streaming: Boolean = false): View {
+        val epoch = SkydiveBridge.page()
+        try {
+            return inspect(app, streaming)
+        } catch (stop: PhoneStop) {
+            if (epoch != null && stop.reason == "protected_screen")
+                main.post { SkydiveBridge.protectedPage(epoch) }
+            throw stop
+        }
+    }
+
+    @Synchronized private fun inspect(app: String, streaming: Boolean): View {
         unlocked()
         ensurePhone((streaming || SkydiveBridge.allowed(app)) && BunnyPhoneHost.inScope(this,app),"app_changed")
         val epoch = SkydiveBridge.page()

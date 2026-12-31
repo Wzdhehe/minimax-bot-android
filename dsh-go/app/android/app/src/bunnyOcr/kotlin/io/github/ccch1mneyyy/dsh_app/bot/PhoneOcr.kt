@@ -14,12 +14,12 @@ internal object PhoneOcr {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "Bunny-OCR").apply { isDaemon = true } }
 
     // The worker owns its copy even if the caller consumes or wipes the frame on timeout.
-    fun read(jpeg: ByteArray): List<String> {
-        if (!busy.compareAndSet(false, true)) return emptyList()
+    fun read(jpeg: ByteArray): OcrRead {
+        if (!busy.compareAndSet(false, true)) return OcrRead.Failure.BUSY
         val copy = jpeg.copyOf()
         val result = worker.submit<List<String>> {
             try {
-                val bitmap = BitmapFactory.decodeByteArray(copy, 0, copy.size) ?: return@submit emptyList()
+                val bitmap = BitmapFactory.decodeByteArray(copy, 0, copy.size) ?: error("decode_failed")
                 try {
                     val client = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
                     try {
@@ -35,14 +35,14 @@ internal object PhoneOcr {
             }
         }
         return try {
-            result.get(300, TimeUnit.MILLISECONDS)
+            OcrRead.Success(result.get(300, TimeUnit.MILLISECONDS))
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            emptyList()
+            OcrRead.Failure.INTERRUPTED
         } catch (_: java.util.concurrent.TimeoutException) {
-            emptyList()
+            OcrRead.Failure.TIMEOUT
         } catch (_: java.util.concurrent.ExecutionException) {
-            emptyList()
+            OcrRead.Failure.FAILED
         }
     }
 }
