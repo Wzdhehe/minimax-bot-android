@@ -214,7 +214,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         page("")
     }
 
-    private var disabled = false
+    private val disabled get() = owner.dead || owner.access.current == null
     private var expanded = true
     private var dragging = false
     private var right = false
@@ -409,16 +409,12 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         notice("重新核验")
     }
 
-    fun leftTarget() {
-        disabled = true
-        panel?.close()
+    fun invalidatePage() {
+        showReview(null)
+        panel?.invalidatePage()
         interrupt()
         input?.abort()
-        focus(false)
         clear()
-        options.visibility = View.GONE
-        for (v in listOf(toggle, draft, send, hold, model, pause)) v.isEnabled = false
-        notice("请重新选择目标")
     }
 
     fun targetReady() {
@@ -523,7 +519,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         get() = model.text.toString()
 
     fun select(option: Map<*, *>) {
-        require(!disabled && !owner.dead)
+        require(!owner.dead)
         val selected = selections.firstOrNull { it == option } ?: return
         require(!holding())
         owner.emit("select", value = selected - "label")

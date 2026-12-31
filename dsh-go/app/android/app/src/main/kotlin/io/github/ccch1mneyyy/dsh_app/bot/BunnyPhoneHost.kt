@@ -29,13 +29,22 @@ internal object BunnyPhoneHost {
     private fun prefs(c: Context) = c.getSharedPreferences("bunny.phone-use", Context.MODE_PRIVATE)
     private fun enabled(c: Context) = c.packageName == PREVIEW && prefs(c).getBoolean("enabled",false) &&
         prefs(c).contains("installed")
+    fun canOpen(c: Context) = enabled(c) && service === c
+
+    // Only the trusted active overlay follows the foreground. Ordinary task
+    // Phone Use retains its selected-app and explicit allow-list contract.
+    fun skyEligible(c: Context, app: String) =
+        canOpen(c) && PhoneScope.skydive(app, blocked(c), supported(c, app))
+
     fun target(c: Context): String? {
         if (!enabled(c) || service == null) return null
+        if (SkydiveBridge.opened) return SkydiveBridge.page()?.app?.takeIf { inScope(c,it) }
         return prefs(c).getString("app",null)?.takeIf { allowed(c,it) }
     }
     private fun permitted(c: Context) = prefs(c).getStringSet("permitted",emptySet()).orEmpty()
-    fun inScope(c: Context, app: String) = enabled(c) && prefs(c).getString("app",null) == app &&
-        PhoneScope.matches(app,permitted(c),blocked(c))
+    fun inScope(c: Context, app: String) = enabled(c) &&
+        if (SkydiveBridge.opened) SkydiveBridge.page()?.app == app && app !in blocked(c)
+        else prefs(c).getString("app",null) == app && PhoneScope.matches(app,permitted(c),blocked(c))
     private fun blocked(c: Context) = prefs(c).getStringSet("blocked",emptySet()).orEmpty()
 
     @Suppress("DEPRECATION")
@@ -147,7 +156,7 @@ internal object BunnyPhoneHost {
                 val next = if (on) current + pkg else current - pkg
                 val editor = storage.edit().putStringSet("permitted",next)
                 if (!on && storage.getString("app",null)==pkg) {
-                    stop()
+                    if (!SkydiveBridge.opened) stop()
                     editor.remove("app")
                 }
                 editor.apply()
@@ -176,15 +185,16 @@ internal object BunnyPhoneHost {
                 val editor = storage.edit().putStringSet("blocked",updated.blocked)
                 if (deny) editor.putStringSet("permitted",permitted(c) - pkg)
                 if (updated.selected != selected) {
-                    stop()
+                    if (!SkydiveBridge.opened) stop()
                     editor.remove("app")
                 }
                 editor.apply()
+                if (SkydiveBridge.opened) service?.refreshForeground()
             }
             "phoneSelect" -> {
                 val pkg = args["app"] as String
                 require(storage.contains("installed") && allowed(c,pkg))
-                stop()
+                if (!SkydiveBridge.opened) stop()
                 storage.edit().putString("app",pkg).apply()
             }
             "phoneAccess" -> {
@@ -211,12 +221,16 @@ internal object BunnyPhoneHost {
         return mapOf("skyOptions" to SkydiveBridge.options, "skyModel" to SkydiveBridge.modelTitle,
             "duplex" to SkydiveBridge.duplex, "overlayOpen" to SkydiveBridge.opened, "overlaySession" to SkydiveBridge.sessionId, "permitted" to permitted(c).toList(), "pointerAnimation" to storage.getBoolean("pointerAnimation",true),
             "pointerSpeed" to storage.getInt("pointerSpeed",100), "blocked" to blocked(c).toList(), "version" to BUNDLED_VERSION.takeIf { storage.contains("installed") }, "enabled" to enabled(c),
-            "connected" to (service != null), "busy" to gate.busy(), "app" to storage.getString("app",null)?.takeIf { allowed(c,it) })
+            "connected" to (service != null), "busy" to gate.busy(), "app" to if (SkydiveBridge.opened) target(c) else storage.getString("app",null)?.takeIf { allowed(c,it) })
     }
 }
 
 
 internal object PhoneScope {
+    fun skydive(app: String, blocked: Set<String>, supported: Boolean) =
+        supported && app.isNotBlank() && app !in blocked
+
+
     fun matches(app: String, permitted: Set<String>, blocked: Set<String>) =
         app.isNotBlank() && app in permitted && app !in blocked
 }

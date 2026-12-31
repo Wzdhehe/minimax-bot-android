@@ -73,9 +73,15 @@ class BunnyPhoneService : AccessibilityService() {
         SkydiveBridge.reconfigure()
     }
 
+    internal fun refreshForeground() {
+        if (!SkydiveBridge.opened || BunnyPhoneHost.service !== this) return
+        val root = runCatching { unlocked(); rootInActiveWindow }.getOrNull()
+        SkydiveBridge.foreground(root?.packageName?.toString(), root?.windowId ?: -1)
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && SkydiveBridge.opened)
-            SkydiveBridge.foreground(rootInActiveWindow?.packageName?.toString())
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) refreshForeground()
         if (SkydiveBridge.opened && event != null) when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ->
@@ -106,23 +112,30 @@ class BunnyPhoneService : AccessibilityService() {
     // target, user and explicit continuous visual consent (not a one-shot token).
     @android.annotation.TargetApi(34)
     internal fun duplexLabels(app: String): String {
+        val epoch = requireNotNull(SkydiveBridge.page())
         val v = snapshot(app, streaming = true)
-        require(v.safeForImage)
+        require(v.safeForImage && epoch === SkydiveBridge.page())
         return v.labels().joinToString("\n").take(4096)
     }
     internal fun duplexWindow(app: String, authorized: () -> Boolean): WindowGrant {
         val service = this
+        val session = requireNotNull(SkydiveBridge.sessionId)
+        require(SkydiveBridge.page()?.app == app)
         return object : WindowGrant {
-            private var window: Int? = null
-            override fun valid() = BunnyPhoneHost.service === service && canCaptureWindow() &&
-                authorized() && safeForResume(app)
+            override fun valid(): Boolean {
+                val page = SkydiveBridge.page() ?: return false
+                return BunnyPhoneHost.service === service && canCaptureWindow() &&
+                    session == SkydiveBridge.sessionId && authorized() && safeForResume(page.app) &&
+                    SkydiveBridge.page() === page
+            }
 
             override fun capture(profile: Profile): Frame? {
-                fun verify() { ensurePhone(valid(), "phone_stopped") }
+                val epoch = SkydiveBridge.page() ?: return null
+                val app = epoch.app
+                fun verify() { ensurePhone(SkydiveBridge.page() === epoch && valid(), "phone_stopped") }
                 verify()
                 val before = snapshot(app, streaming = true)
-                if (!before.safeForImage || (window != null && window != before.window)) return null
-                window = before.window
+                if (!before.safeForImage || epoch.window != before.window) return null
                 fun layout(v: View) = v.items.map { it.label to Rect().also(it.node::getBoundsInWindow) }
                 val positions = layout(before)
                 val nodes = before.labels()
@@ -138,6 +151,7 @@ class BunnyPhoneService : AccessibilityService() {
                     ::verify, { w,h -> width = w; height = h }) ?: return null
                 var accepted = false
                 try {
+                    verify()
                     if (PhoneOcrPolicy.needed(nodes) &&
                         PhoneOcrPolicy.filter(nodes, PhoneOcr.read(bytes)) == null) return null
                     if (!current()) return null
@@ -155,10 +169,13 @@ class BunnyPhoneService : AccessibilityService() {
     internal fun duplexGesture(app: String, step: Map<*, *>, valid: () -> Boolean,
         reply: (Map<String,Any>) -> Unit) {
         val denied = mapOf("error" to "denied")
-        if (!valid() || !snapshot(app).safeForImage) return reply(denied)
+        val epoch = SkydiveBridge.page() ?: return reply(denied)
+        fun fresh() = epoch === SkydiveBridge.page() && epoch.app == app &&
+            valid() && SkydiveBridge.executing(epoch)
+        if (!fresh() || !snapshot(app).safeForImage) return reply(denied)
         val op = step["op"]
         if (op == "back") {
-            val ok = SkydiveBridge.execute(app) { valid() && performGlobalAction(GLOBAL_ACTION_BACK) }
+            val ok = fresh() && performGlobalAction(GLOBAL_ACTION_BACK)
             return reply(if (ok) mapOf("ok" to true) else denied)
         }
         if (op !in listOf("tap","long_press","swipe","drag")) return reply(denied)
@@ -199,9 +216,9 @@ class BunnyPhoneService : AccessibilityService() {
         fun finish(result: Map<String,Any>) {
             if (done) return
             done = true
-            reply(result)
+            reply(if (epoch === SkydiveBridge.page()) result else mapOf("unknown" to true))
         }
-        if (!valid() || !dispatchGesture(gesture, object : GestureResultCallback() {
+        if (!fresh() || !dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(g: GestureDescription) = finish(mapOf("ok" to true))
             override fun onCancelled(g: GestureDescription) = finish(mapOf("unknown" to true))
         },main)) return finish(denied)
@@ -230,7 +247,9 @@ class BunnyPhoneService : AccessibilityService() {
     // Resume only checks the active root. Full traversal still requires a fresh PhoneGate plan.
     internal fun safeForResume(app: String): Boolean = runCatching {
         unlocked()
+        ensurePhone(BunnyPhoneHost.inScope(this,app),"app_changed")
         val root = requireNotNull(rootInActiveWindow)
+        if (SkydiveBridge.opened) ensurePhone(SkydiveBridge.page()?.window == root.windowId,"window_changed")
         ensurePhone(root.packageName?.toString()==app && BunnyPhoneHost.inScope(this,app),"app_changed")
         guard(root)
         root.childCount>0
@@ -239,7 +258,9 @@ class BunnyPhoneService : AccessibilityService() {
     @Synchronized private fun snapshot(app: String, streaming: Boolean = false): View {
         unlocked()
         ensurePhone((streaming || SkydiveBridge.allowed(app)) && BunnyPhoneHost.inScope(this,app),"app_changed")
+        val epoch = SkydiveBridge.page()
         val root = rootInActiveWindow ?: throw PhoneStop("window_missing")
+        if (SkydiveBridge.opened) ensurePhone(epoch?.app == app && epoch.window == root.windowId,"window_changed")
         ensurePhone(root.packageName?.toString() == app,"app_changed")
         val queue = ArrayDeque<Node>()
         queue.add(root)
@@ -247,6 +268,7 @@ class BunnyPhoneService : AccessibilityService() {
         var safeForImage = true
         val items = mutableListOf<Item>()
         while (queue.isNotEmpty()) {
+            ensurePhone(SkydiveBridge.page() === epoch,"window_changed")
             val node = queue.removeFirst()
             ensurePhone(++visited <= 600 && node.childCount + queue.size <= 600,"tree_too_large")
             repeat(node.childCount) { queue.add(node.getChild(it) ?: throw PhoneStop("incomplete_tree")) }
@@ -264,6 +286,7 @@ class BunnyPhoneService : AccessibilityService() {
             if (safe.isNotEmpty() || node.isScrollable) items.add(Item(node,safe,node.isEditable))
         }
         ensurePhone(items.isNotEmpty(),"unreadable_screen")
+        ensurePhone(SkydiveBridge.page() === epoch && BunnyPhoneHost.inScope(this,app),"app_changed")
         return View(items,root.windowId,safeForImage)
     }
 
@@ -308,6 +331,7 @@ class BunnyPhoneService : AccessibilityService() {
         }
         override fun close() {
             closed = true
+            captured = null
             if (foreground === this) foreground = null
             main.post {
                 overlay?.close()

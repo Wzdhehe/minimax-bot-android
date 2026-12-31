@@ -154,6 +154,7 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
         grant = null
         val previous = active
         active = null
+        previous?.frame = null
         previous?.surface?.close()
     }
     @Synchronized fun expire() {
@@ -180,13 +181,21 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                     ensurePhone(active === owner,"phone_stopped")
                 }
             }
+            var data: ByteArray? = null
+            var annotations: List<String>? = null
             try {
                 check()
-                val data = owner.surface.observeFrame(owner.plan.app,check,labels)
-                check()
-                if (!owner.plan.select) stop(owner.surface)
-                data
+                data = owner.surface.observeFrame(owner.plan.app,check) { annotations = it }
+                // Late pixels and OCR are one delivery. Never publish annotations
+                // from a read which lost its session during capture.
+                synchronized(this) {
+                    check()
+                    if (data != null) annotations?.let(labels)
+                    if (!owner.plan.select) stop(owner.surface)
+                    data
+                }
             } catch (e: Exception) {
+                data?.fill(0)
                 stop(owner.surface)
                 throw e
             }
