@@ -357,3 +357,65 @@ test('opening with no available model preserves the selection hint',async()=>{
   try { assert.equal((await ctrl.call({op:'open'})).issue,'select_model'); }
   finally { ctrl.close(); }
 });
+
+test('ordinary switch, new observation, return to original app under same run and goal',async()=>{
+  const f=fixture({answer(n,emit){
+    if(n===1||n===2)emitTool(emit,{target:n===1?'test.other':app},'switch_app');
+    else emit(say('complete'));
+  }});
+  await f.send('open');
+  await f.input('continue both',{navigation:true});
+  let state=await f.read(),from=target,run;
+  for(const [i,to] of [{app:'test.other',targetId:'t2',pageId:'p2'},{app,targetId:'t3',pageId:'p3'}].entries()){
+    assert.equal(state.approval.destination,to.app);
+    const commandId=state.approval.commandId;
+    assert.equal((await f.send('check',{...from,commandId})).admitted,true);
+    assert.equal((await f.send('check',{...from,commandId})).admitted,false);
+    const commit={...from,commandId,status:'stopped',arrival:{...to,foreground:to.app}};
+    state=await f.send('commit',commit);
+    run??=state.runId;
+    assert.ok(run);
+    assert.equal(state.runId,run);
+    assert.equal(state.approval.read,true);
+    assert.equal(state.approval.targetId,to.targetId);
+    assert.equal((await f.send('check',{...from,commandId})).admitted,false);
+    await assert.rejects(f.send('commit',commit));
+    await f.send('commit',{...to,commandId:state.approval.commandId,status:'stopped'});
+    state=await f.read();
+    assert.equal(state.runId,run);
+    assert.match(JSON.stringify(f.requests[i+1]),/continue both/);
+    from=to;
+  }
+  assert.equal(state.caption.text,'complete');
+  assert.equal(new Set(f.epochs).size,1);
+  assert.deepEqual(f.steps,[]);
+  assert.equal(f.sessions.length,2);
+  assert.equal(f.requests[0].tools.some(t=>t.name==='browser'),false);
+  assert.ok(f.requests[0].tools.some(t=>t.name==='switch_app'));
+  f.close();
+});
+
+test('ordinary absent capability, rejected, stale and unproven switches never read destination',async()=>{
+  for(const mode of ['disabled','denied','stale','same','wrong']){
+    const f=fixture({answer:(_,emit)=>emitTool(emit,{target:'test.other'},'switch_app')});
+    await f.send('open');
+    await f.input('goal',{navigation:mode!=='disabled'});
+    const state=await f.read();
+    if(mode==='disabled'){
+      assert.equal(state.approval,undefined);
+      assert.ok(!f.requests[0].tools.some(t=>t.name==='switch_app'));
+    }else{
+      const commandId=state.approval.commandId;
+      if(mode==='denied')await f.send('deny',{commandId});
+      else if(mode==='stale')assert.equal((await f.send('check',{commandId,pageId:'changed'})).admitted,false);
+      else{
+        await f.send('check',{commandId});
+        const arrival={app:'test.other',foreground:'test.other',targetId:target.targetId,pageId:'new'};
+        if(mode==='wrong'){arrival.foreground='other.package';arrival.targetId='new';}
+        assert.equal((await f.send('commit',{commandId,status:'stopped',arrival})).phase,'takeover');
+      }
+    }
+    assert.equal(f.sessions.length,0);
+    f.close();
+  }
+});

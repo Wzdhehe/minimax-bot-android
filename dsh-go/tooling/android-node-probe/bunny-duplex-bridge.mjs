@@ -6,7 +6,7 @@ import {bunnyExecutor} from './bunny-duplex-tools.mjs';
 
 // Authenticated BunnyClient only. The native side owns media, live permission
 // checks and the kill switch. Requests are delivered once, never retried.
-export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBrowser,signal}){
+export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBrowser,signal,browser=false}){
   let active;
   function close(){
     const w=active;
@@ -17,7 +17,7 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
   }
   signal.addEventListener('abort',close,{once:true});
 
-  function start(){
+  function start(navigation){
     if(active||signal.aborted)throw Error('busy');
     const key=randomUUID(),pending=new Map(),queue=[];
     let wake,screen,allowed=[],closed=false,watchdog;
@@ -46,6 +46,10 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
           abort?.removeEventListener('abort',cancel);
           const i=queue.findIndex(item=>item.id===id);
           if(i>=0)queue.splice(i,1);
+          if(result?.screen?.protected===true||result?.screen?.blocked===true){
+            close();
+            return reject(Error('revoked'));
+          }
           if(!result||result.failed||method==='send'&&result.value!==true)return reject(Error('unavailable'));
           if(['open','observe','approve','grant','gesture','handoff'].includes(method)){
             screen=result.screen;
@@ -112,7 +116,7 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
       }finally{await withdrawBrowser(run,runId,card,client);}
     }
     const host={
-      identity,authorized:()=>!closed&&active?.key===key,
+      identity,navigation,browser,authorized:()=>!closed&&active?.key===key,
       allowed:app=>Array.isArray(allowed)&&allowed.includes(app),screen:()=>screen,
       open:async req=>{
         if(await rpc('open',req)!==true)throw Error('open_failed');
@@ -124,7 +128,7 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
         return result;
       },execute,
       send:(s,message)=>{
-        void rpc('send',{...s,message}).catch(()=>{if(active?.key===key&&agent.scope().sessionId===s.sessionId&&agent.status().phase==='ready')close();});
+        void rpc('send',{...s,message}).catch(()=>{if(active?.key===key&&agent.scope().sessionId===s.sessionId&&agent.scope().runId===s.runId&&agent.status().phase==='ready')close();});
       },
       stop:req=>{
         releaseBrowser?.(req.runId);
@@ -147,7 +151,7 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
   }
 
   async function call(b){
-    if(b.op==='start')return start();
+    if(b.op==='start')return start(b.navigation===true);
     const w=active;
     if(!w||b.key!==w.key)throw Error('expired');
     const {agent}=w;
@@ -161,6 +165,7 @@ export function duplexBridge({identity,client:broker,model,bindBrowser,releaseBr
     const s={sessionId:b.sessionId,runId:b.runId};
     const current=agent.scope();
     if(s.sessionId!==current.sessionId||s.runId!==current.runId)return {stale:true};
+    if(b.screen?.protected===true||b.screen?.blocked===true){close();return {closed:true};}
     if(b.op==='progress')return {sent:agent.progress(s,b.text)};
     if(b.op==='confirm'){
       w.update(b);

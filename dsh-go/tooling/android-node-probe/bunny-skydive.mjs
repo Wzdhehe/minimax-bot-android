@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {arrived} from './bunny-navigation.mjs';
 import {randomUUID} from 'node:crypto';
 import {payload} from './bunny-actions.mjs';
 import {runPhone,phoneStatus,visionTarget,phoneQuestion} from './bunny-phone.mjs';
@@ -41,7 +42,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       completed:w.receipt.completed.length,unknown:w.receipt.attempted??null,
       pending:!!(w.plan||w.action),...offer&&{approval:{commandId:offer.commandId,
         question:offer.question,requestId:offer.requestId,nextRunId:offer.nextRunId,op:offer.op??'phone_flow',
-        read:offer.read===true,pageId:offer.pageId,targetId:w.targetId}}};
+        read:offer.read===true,...offer.destination&&{destination:offer.destination},pageId:offer.pageId,targetId:w.targetId}}};
   }
   function record(w,messages){
     const id=randomUUID();
@@ -85,7 +86,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       }
       if(!current())return;
       const planned=await planTurn({client,context,id:w.history,turns:history,model,app,
-        vision:w.canSee&&w.lastFramePage!==w.pageId?visionTarget(model):null,goal:w.goal,latest:text,
+        navigation:w.navigation,previousApp:w.previousApp,vision:w.canSee&&w.lastFramePage!==w.pageId?visionTarget(model):null,goal:w.goal,latest:text,
         progress:{phase:w.phase,completed:w.receipt.completed,unknown:w.receipt.attempted,
           paused:w.paused,verified:w.receipt.verified===true},observation,frame,signal:active,multi:multi(),
         visible:value=>{if(current()&&!active.aborted)caption(w,id,value,false);}});
@@ -96,18 +97,18 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       }
       caption(w,id,planned.text,true,planned.op==='wait');
       if(planned.text&&!observation)record(w,[{role:'assistant',content:planned.text}]);
-      if(!planned.params&&!['pause','cancel'].includes(planned.op))return;
+      if(!planned.params&&!planned.destination&&!['pause','cancel'].includes(planned.op))return;
       if(!app||w.blocked||w.handing||(!resume&&w.paused&&planned.op!=='cancel'))fail('target_required');
       if(planned.op&&!run)return;
       if(planned.read&&device&&!follow){w.issue='phone_busy';return;}
-      if(planned.params&&w.receipt.attempted&&!w.action)fail('invalid_action');
-      if(planned.params&&resume&&!follow){observeAgain(w,text,true);return;}
+      if((planned.params||planned.destination)&&w.receipt.attempted&&!w.action)fail('invalid_action');
+      if((planned.params||planned.destination)&&resume&&!follow){observeAgain(w,text,true);return;}
       if(follow&&planned.params&&planned.question===w.previousBatch)fail('invalid_action');
       w.metrics.firstActionMs=now()-started;
       if(planned.params && planned.params.vision && w.lastFramePage===w.pageId)fail('vision_unavailable');
       w.offer={...planned,order:w.order,text,model,resume,run,issued:now(),pageId:w.pageId,
         commandId:randomUUID(),requestId:'perm_sky-'+randomUUID(),
-        nextRunId:planned.read||planned.op||resume||follow&&run?run:randomUUID()};
+        nextRunId:planned.read||planned.op||resume||(follow||planned.destination)&&run?run:randomUUID()};
     }
     const deadline=new Promise((_,reject)=>active.addEventListener('abort',()=>reject(Error('expired')),{once:true}));
     return Promise.race([request(),deadline]).catch(e=>{
@@ -175,6 +176,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
         if(!result.ok||!observation.readable){
           w.phase='takeover';w.blocked=true;w.issue=result.error||'unreadable';return;
         }
+        if(offer.read)w.mustObserve=false;
         w.phase=offer.read?'ready':result.verifiedAt?'completed':'awaiting_verification';
         if(frames.ref)w.lastFramePage=offer.pageId;
         if(!w.plan&&!w.offer&&w.order===offer.order && !controller.signal.aborted){
@@ -197,6 +199,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     if(!offer||offer.commandId!==b.commandId||w.handing||offer.order!==w.order||offer.run!==w.runId
         ||offer.model!==w.model||now()-offer.issued>30000)fail('expired');
     w.offer=null;
+    if(offer.destination&&(!offer.checked||device||b.app!==w.app))fail('expired');
     if(b.status!=='stopped'){
       if(b.status==='unknown')stop(w,'pause',false);
       else {w.issue='stale';wake(w);}
@@ -219,12 +222,29 @@ export function createSkydive({identity,available,read,write,fallback,client,con
         if(!offer.resume&&w.runId&&w.runId!==offer.nextRunId){
           // The next task receives its own receipt and compaction namespace.
           context.abort(w.history);retire(w.history);
+          w.previousApp=undefined;
           w.history='skydive-'+randomUUID();
           w.turns=[];record(w,[{role:'user',content:offer.text}]);
         }
+        if(!offer.resume&&(!w.goal||w.runId!==offer.nextRunId))w.goal=offer.text;
         w.runId=offer.nextRunId;
-        if(!offer.resume)w.goal=offer.text;
         w.revision++;
+      }
+      if(offer.destination){
+        const to=b.arrival;
+        if(!w.navigation||!offer.checked||b.app!==w.app||!arrived(w,offer.destination,to)||w.retiredTargets.has(to.targetId)){
+          w.blocked=true;w.phase='takeover';w.issue='switch_unknown';return;
+        }
+        const source=w.app;
+        w.retiredTargets.add(w.targetId);
+        Object.assign(w,{previousApp:source,app:to.app,pageId:to.pageId,targetId:to.targetId,
+          lastFramePage:null,previousBatch:null,phase:'observing',mustObserve:true,canSee:false});
+        w.receipt={completed:[],switched:true};
+        const id=randomUUID();
+        record(w,[{role:'assistant',content:'',toolCall:{id,name:'switch_app',args:{target:to.app}}},
+          {role:'tool',name:'switch_app',toolCallId:id,content:JSON.stringify({ok:true,from:source,app:to.app})}]);
+        observeAgain(w,offer.text,false);
+        return;
       }
       execute(w,offer);
     }finally{w.handing=false;wake(w);}
@@ -253,7 +273,7 @@ export function createSkydive({identity,available,read,write,fallback,client,con
       const info=catalog(owner);
       if(b.op==='catalog')return info;
       if(!s)s={epoch,id:randomUUID(),history:'skydive-'+randomUUID(),runId:'',seq:1,revision:1,order:0,
-        captionSeq:0,phase:'ready',caption:null,issue:info.issue,model:pickModel(available,info.selection),turns:[],
+        retiredTargets:new Set(),captionSeq:0,phase:'ready',caption:null,issue:info.issue,model:pickModel(available,info.selection),turns:[],
         activity:null,receipt:{completed:[]},metrics:{}};
       return {...info,...snap(s)};
     }
@@ -293,6 +313,11 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     }
     if(b.op==='check'){
       const offer=w.offer;
+      if(offer?.destination && offer.commandId===b.commandId && device){
+        // A switch cannot outrun an outstanding phone receipt or frame lease.
+        await device;
+        if(!valid(w)||w.offer!==offer)return {...snap(w),admitted:false};
+      }
       if(!offer || offer.commandId!==b.commandId || offer.order!==w.order || w.handing ||
           offer.model!==w.model || offer.run!==w.runId || now()-offer.issued>30000 ||
           (!offer.op && (w.blocked || b.pageId!==offer.pageId || b.targetId!==w.targetId ||
@@ -300,7 +325,11 @@ export function createSkydive({identity,available,read,write,fallback,client,con
         if(offer?.commandId===b.commandId){w.offer=null;w.issue='stale';wake(w);}
         return {...snap(w),admitted:false};
       }
-      return {...snap(w),admitted:true,commandId:offer.commandId};
+      if(offer.destination){
+        if(offer.checked||!w.navigation||device||w.receipt.attempted)return {...snap(w),admitted:false};
+        offer.checked=true;
+      }
+      return {...snap(w),admitted:true,commandId:offer.commandId,remainingMs:30000-(now()-offer.issued)};
     }
     if(b.op==='commit'){await commit(w,b);return snap(w);}
     if(b.op==='deny'&&b.commandId===w.offer?.commandId){w.offer=null;wake(w);return snap(w);}
@@ -311,7 +340,10 @@ export function createSkydive({identity,available,read,write,fallback,client,con
     if(resume&&(!w.goal||w.phase!=='paused'||w.blocked||w.receipt.attempted))fail('expired');
     const text=resume?w.goal:b.text;
     if(typeof text!=='string'||!text.trim()||text.length>4096||w.phase==='ended')fail('invalid_action');
+    if(w.offer?.destination&&w.offer.checked){w.issue='phone_busy';wake(w);return snap(w);}
+    w.navigation=b.navigation===true;
     Object.assign(w,{app:b.app,targetId:b.targetId,pageId:b.pageId,order:b.order});
+    if(w.mustObserve){observeAgain(w,w.goal||text,resume);return snap(w);}
     void launch(w,text,{resume});
     return snap(w);
   }

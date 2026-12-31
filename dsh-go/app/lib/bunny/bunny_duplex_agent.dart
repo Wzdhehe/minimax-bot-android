@@ -20,10 +20,10 @@ class BunnyDuplex {
   String? _key;
   bool _started = false, _closed = false;
 
-  Future<void> start() async {
+  Future<void> start({bool navigation = false}) async {
     if (_started || _closed) throw StateError('expired');
     _started = true;
-    final data = await call('duplex', {'op': 'start'});
+    final data = await call('duplex', {'op': 'start', 'navigation': navigation});
     final key = data['key'] as String;
     if (_closed) {
       await call('duplex', {'op': 'close', 'key': key});
@@ -117,7 +117,7 @@ class BunnyDuplex {
       };
     }
     try {
-      return await call('duplex', {
+      final result = await call('duplex', {
         for (final k in [
           'sessionId',
           'runId',
@@ -131,6 +131,8 @@ class BunnyDuplex {
         'op': op,
         'key': key,
       });
+      if (result['closed'] == true && _key == key) await _shutdown();
+      return result;
     } catch (_) {
       if (_key == key) await _shutdown();
       rethrow;

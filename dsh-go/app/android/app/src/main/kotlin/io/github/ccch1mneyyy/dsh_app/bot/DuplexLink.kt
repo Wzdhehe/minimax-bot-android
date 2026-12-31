@@ -60,13 +60,67 @@ internal object DuplexLink {
         } catch (_: Exception) { finish(false) }
     }
 
+    // Ordinary Skydive shares only the policy adapter, never the media port.
+    private fun ordinary(method: String, a: Fields, reply: Reply) {
+        val p = SkyNavigation.policy
+        if (p == null) {
+            if (method == "skyCapabilities") return reply.success(mapOf("navigation" to false))
+            return reject(reply)
+        }
+        val s = p.session(a["sessionId"] as String) ?: return reject(reply)
+        check(!SkydiveBridge.duplex && s.profile == null && s.matches(a) && s.ready(forGrant = method == "skyCapabilities") &&
+            s.samePage(a) && SkyNavigation.safe(s,p))
+        if (method == "skyCapabilities") return reply.success(mapOf("navigation" to true))
+        check(method == "skySwitch")
+        val cmd = a["commandId"] as String
+        val dest = a["destination"] as String
+        val remaining = (a["remainingMs"] as Number).toLong()
+        val until = SystemClock.elapsedRealtime() + remaining
+        if (remaining !in 1L..30000L || dest == s.target || s.offered?.get("destination") != dest ||
+            !SkyNavigation.permits(p,s,dest) || BunnyPhoneHost.busy())
+            return reply.success(mapOf("commandId" to cmd, "status" to "stale"))
+        val status = s.handoff(a,cmd)
+        if (status != "stopped") return reply.success(mapOf("commandId" to cmd, "status" to status))
+        check(s.fence.activate(cmd))
+        navigate(p,s,dest,until,{ s.matches(a) && s.approved == cmd }) { ok ->
+            val arrival = if (ok) runCatching { s.proof(a) }.getOrNull() else null
+            reply.success(mapOf("commandId" to cmd,"status" to if (arrival?.get("ready")==true) "stopped" else "unknown",
+                "arrival" to arrival?.plus("foreground" to dest)))
+        }
+    }
+
     fun dispatch(channel: MethodChannel, args: Fields, reply: Reply) {
+        if (channel === bus && active == null && args["method"] in listOf("skyCapabilities","skySwitch")) {
+            try { ordinary(args["method"] as String,args["payload"] as Fields,reply) }
+            catch (_: Exception) { reject(reply) }
+            return
+        }
         val port = active
         if (channel !== bus || port == null || args["attempt"] != port.id) return reject(reply)
         try {
             port.dispatch(args["method"] as String, args["payload"] as Fields, reply)
-        } catch (_: Exception) { reject(reply) }
+        } catch (_: Exception) { reject(reply); port.stopIfUnsafe() }
     }
+}
+
+private fun navigate(p: SkyAppPolicy, s: SkydiveBridge.Session, dest: String, deadline: Long,
+                     scoped: () -> Boolean, done: (Boolean) -> Unit) {
+    val source = s.targetId
+    var finished = false
+    fun current() = !finished && !s.paused && scoped() && SystemClock.elapsedRealtime() < deadline &&
+        SkyNavigation.permits(p,s,dest)
+    check(current() && s.target != dest && SkyNavigation.safe(s,p) && s.fence.begin())
+    fun finish(result: Boolean) {
+        if (finished) return
+        val ok = runCatching { result && current() && s.target == dest && s.targetId != source &&
+            SkyNavigation.safe(s,p) }.getOrDefault(false)
+        finished = true
+        s.fence.end()
+        done(ok)
+    }
+    mainThread.postDelayed({ finish(false) }, (deadline-SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+    try { p.switchApp(s.id,source,dest,deadline,::current,::finish) }
+    catch (_: Exception) { finish(false) }
 }
 
 private class OmniPort(
@@ -75,6 +129,7 @@ private class OmniPort(
 ) : DuplexPort {
     val id = UUID.randomUUID().toString()
     private val owner = requireNotNull(SkydiveBridge.duplexOwner(req.sessionId))
+    private val policy = SkyNavigation.policy
     @Volatile private var dead = false
     @Volatile private var generation = 0
     private var session = ""
@@ -87,29 +142,46 @@ private class OmniPort(
     private var pending: Pair<Fields, Reply>? = null
     private var approved: Fields? = null
     private var deadline = 0L
+    private var pendingUntil = 0L
+    private var transfer: Fields? = null
+    private var transferUntil = 0L
     private var index = 0
     private var turn = 0L
     private var sequence = 0L
     private var caption = ""
     private var gesture: Fields? = null
+    private var grantId: String? = null
     private var confirmation: Pair<String, Fields>? = null
 
     private fun scope() = mapOf("sessionId" to session,"runId" to run)
+    private fun safe() = !dead && req.stillCurrent() &&
+        (policy != null || (owner.target == req.target && owner.targetId == req.targetId)) &&
+        SkyNavigation.safe(owner,policy)
+    fun stopIfUnsafe() { if (!runCatching { safe() }.getOrDefault(false)) fail() }
     private fun screen(): Map<String,Any> {
-        check(!dead && req.stillCurrent())
+        check(safe())
         val root = requireNotNull(owner.service.rootInActiveWindow)
-        check(root.packageName?.toString() == req.target)
+        check(root.packageName?.toString() == owner.target)
         val rotation = owner.service.getSystemService(android.view.WindowManager::class.java)!!.defaultDisplay.rotation * 90
-        return mapOf("targetId" to req.targetId, "app" to req.target, "foreground" to req.target,
+        return mapOf("targetId" to owner.targetId, "app" to owner.target, "foreground" to owner.target,
             "version" to owner.page, "pageId" to "${owner.page}:${root.windowId}", "rotation" to rotation)
     }
 
-    private fun envelope() = scope() + mapOf("screen" to screen(),"allowed" to listOf(req.target))
+    private fun envelope(destination: String? = null): Map<String,Any> {
+        val allowed = mutableListOf(owner.target)
+        if (policy != null && destination != null && SkyNavigation.permits(policy,owner,destination))
+            allowed.add(destination)
+        return scope() + mapOf("screen" to screen(),"allowed" to allowed)
+    }
+    private fun destination(command: Any?): String? {
+        val params = (command as? Fields)?.get("params") as? Fields ?: return null
+        return (params["target"] as? String)?.takeIf { params["op"] == "switch_app" }
+    }
     private fun same(frame: Any?): Boolean {
         val map = frame as? Fields ?: return false
         return screen().all { (k,v) -> k == "foreground" || v.toString() == map[k]?.toString() }
     }
-    private fun answer(r: Reply, value: Any) = r.success(envelope() + ("value" to value))
+    private fun answer(r: Reply, value: Any, target: String? = null) = r.success(envelope(target) + ("value" to value))
     private fun notify(method: String, fields: Map<String,Any?> = emptyMap()) {
         channel.invokeMethod(method, fields + ("attempt" to id), object : Reply {
             override fun success(result: Any?) { if (result != true) fail() }
@@ -118,8 +190,8 @@ private class OmniPort(
         })
     }
     private fun fail() { if (!dead) req.phase(DuplexPhase.ERROR) }
-    private fun event(type: String, data: Map<String,Any?>) {
-        val attrs = if (type == "response.tool_call.done") envelope() else scope()
+    private fun event(type: String, data: Map<String,Any?>, destination: String? = null) {
+        val attrs = if (type == "response.tool_call.done") envelope(destination) else scope()
         notify("event", attrs + ("event" to (data + ("type" to type))))
     }
 
@@ -128,7 +200,7 @@ private class OmniPort(
         sound = audio
         lease.keepAlive = true
         req.phase(DuplexPhase.CONNECTING)
-        notify("begin")
+        notify("begin",mapOf("navigation" to (policy != null)))
     }
     override fun microphone(enabled: Boolean) { mic = enabled; lease.microphone(enabled) }
     override fun playback(enabled: Boolean) { sound = enabled; connection?.mute(!enabled) }
@@ -155,15 +227,15 @@ private class OmniPort(
         session = a["sessionId"] as String
         run = a["runId"] as String
         val system = ((a["init"] as Fields)["payload"] as Fields)["system"] as Fields
-        // This lease covers one app window, never a browser lease or app switch.
+        // No browser lease on this channel. Only Android policy may enable navigation.
         val tools = JSONArray()
         for (entry in system["tools"] as List<*>) {
             val tool = JSONObject(entry as Fields)
             val fn = tool.getJSONObject("function")
             when (fn.getString("name")) {
                 "browser" -> continue
-                "mobile_batch" -> {
-                    fn.put("description",fn.getString("description").replace(", switch_app target is package",""))
+                "mobile_batch" -> if (policy == null) {
+                    fn.put("description",fn.getString("description").replace(Regex("switch_app .*?switching[.] "), ""))
                     val ops = fn.getJSONObject("parameters").getJSONObject("properties")
                         .getJSONObject("steps").getJSONObject("items").getJSONObject("properties").getJSONObject("op")
                     val values = ops.getJSONArray("enum")
@@ -179,14 +251,33 @@ private class OmniPort(
             val key = runCatching { req.credential() }.getOrNull()
             mainThread.post {
                 if (!dead && token == generation) try {
-                    check(req.stillCurrent())
-                    connection = lease.begin(owner.service.duplexWindow(req.target) {
-                        !dead && generation == token && req.stillCurrent()
-                    },setup,requireNotNull(key),listener(token))
+                    check(safe())
+                    connection = lease.begin(window(token),setup,requireNotNull(key),listener(token))
                     if (!mic) lease.microphone(false)
                     if (!sound) connection?.mute(true)
                 } catch (_: Exception) { fail() }
             }
+        }
+    }
+
+    // Rebind captures, never the socket. A queued frame retains its own
+    // revocable target proof until the engine's final enqueue check.
+    private fun window(token: Int): WindowGrant {
+        if (policy == null) return owner.service.duplexWindow(req.target) { token == generation && safe() }
+        return routedWindow(token)
+    }
+
+    private fun routedWindow(token: Int) = object : WindowGrant {
+        override fun valid() = runCatching { token == generation && safe() &&
+            owner.service.canCaptureWindow() && BunnyPhoneHost.service === owner.service }.getOrDefault(false)
+        override fun capture(profile: Profile): Frame? {
+            if (!valid()) return null
+            val app = owner.target
+            val stamp = owner.targetId
+            val grant = owner.service.duplexWindow(app) {
+                valid() && owner.target == app && owner.targetId == stamp
+            }
+            return grant.capture(profile)
         }
     }
 
@@ -211,8 +302,10 @@ private class OmniPort(
         }
         override fun tool(id: String, name: String, arguments: JSONObject) {
             val args = arguments.toString()
+            val step = arguments.optJSONArray("steps")?.optJSONObject(0)
+            val dest = if (name=="mobile_batch" && step?.optString("op")=="switch_app") step.optString("target") else null
             post { event("response.tool_call.done", mapOf("tool_call_id" to id,
-                "call" to mapOf("name" to name,"arguments" to args))) }
+                "call" to mapOf("name" to name,"arguments" to args)),dest) }
         }
         override fun subtitle(delta: String) = post {
             caption = (caption+delta).takeLast(4096)
@@ -241,6 +334,8 @@ private class OmniPort(
         pending?.second?.let(::reject)
         pending = null
         approved = null
+        transfer = null
+        grantId = null
         gesture = null
         confirmation = null
         if (!dead) review()
@@ -258,16 +353,27 @@ private class OmniPort(
         val pair = pending ?: return
         val (a,r) = pair
         if (command != a["commandId"]) return
-        val ok = allow && !owner.paused && this.deadline > SystemClock.elapsedRealtime() && same(a["frame"])
+        val dest = destination((a["batch"] as? List<*>)?.singleOrNull())
+        val ok = runCatching {
+            allow && !owner.paused && pendingUntil > SystemClock.elapsedRealtime() && same(a["frame"]) &&
+                (dest == null || (policy != null && SkyNavigation.permits(policy,owner,dest)))
+        }.getOrDefault(false)
         pending = null
         review()
-        if (ok) { approved = a; index = 0 }
-        answer(r,ok)
+        if (ok && a["batch"] == null) {
+            transfer = a
+            transferUntil = pendingUntil
+        } else if (ok) {
+            approved = a
+            deadline = pendingUntil
+            index = 0
+        }
+        try { answer(r,ok,dest) } catch (_: Exception) { reject(r); fail() }
     }
 
     fun dispatch(method: String,a: Fields,r: Reply) {
         if (method == "emergencyStop") { r.success(emptyMap<String,Any>()); fail(); return }
-        check(!dead && req.stillCurrent())
+        check(safe())
         if (method == "open") return open(a,r)
         check(a["sessionId"] == session && a["runId"] == run)
         when (method) {
@@ -306,41 +412,54 @@ private class OmniPort(
             "observe" -> {
                 check(same(a["frame"]))
                 val token = generation
+                val app = owner.target
+                val scopeRun = run
                 reader.execute {
-                    val text = runCatching { owner.service.duplexLabels(req.target) }.getOrNull()
+                    val text = runCatching { check(token == generation && same(a["frame"])); owner.service.duplexLabels(app) }.getOrNull()
                     mainThread.post {
                         try {
-                            check(token == generation && same(a["frame"]))
+                            check(token == generation && scopeRun == run && same(a["frame"]))
                             answer(r,requireNotNull(text))
                         } catch (_: Exception) { reject(r) }
                     }
                 }
             }
             "approve" -> {
-                check(!owner.paused && pending == null)
+                if (owner.paused || pending != null) return answer(r,false)
                 val frame = a["frame"] ?: screen()
                 check(same(frame))
                 val cmd = a["commandId"] as String
                 val questions = (a["batch"] as? List<*>)?.joinToString("\n") {
                     (it as Fields)["question"] as? String ?: error("question")
                 } ?: "任务变更 · ${a["action"]} ${a["goal"] ?: ""}"
-                val ms = (a["remainingMs"] as Number).toLong().coerceIn(1,29000)
-                deadline = SystemClock.elapsedRealtime()+ms
+                val dest = destination((a["batch"] as? List<*>)?.singleOrNull())
+                if (dest != null && (policy == null || !SkyNavigation.permits(policy,owner,dest))) return answer(r,false)
+                val ms = (a["remainingMs"] as Number).toLong().coerceAtMost(29000)
+                if (ms <= 0L) return answer(r,false)
+                pendingUntil = SystemClock.elapsedRealtime()+ms
                 pending = (a.entries.associate { it.key to it.value } + ("frame" to frame)) to r
                 review(cmd,questions)
-                mainThread.postDelayed({ if (pending?.second === r) resetApproval() },ms)
+                mainThread.postDelayed({
+                    if (pending?.second === r) {
+                        pending = null
+                        review()
+                        reject(r)
+                    }
+                },ms)
             }
             "handoff" -> {
-                val proof = requireNotNull(approved)
+                val proof = requireNotNull(transfer)
+                transfer = null
                 check(!owner.paused && proof["commandId"] == a["commandId"] &&
                     proof["nextRunId"] == a["nextRunId"] && same(proof["frame"]) &&
-                    SystemClock.elapsedRealtime()<deadline && !BunnyPhoneHost.busy())
+                    SystemClock.elapsedRealtime()<transferUntil && !BunnyPhoneHost.busy())
                 resetApproval()
                 run = a["nextRunId"] as String
                 answer(r,"stopped")
             }
             "grant" -> {
                 val proof = requireNotNull(approved)
+                check(grantId == null)
                 val batch = proof["batch"] as List<*>
                 val command = a["command"] as Fields
                 check(!owner.paused && proof["commandId"] == a["commandId"] &&
@@ -348,32 +467,54 @@ private class OmniPort(
                     (a["index"] as Number).toInt()==index+1 && batch[index] == command)
                 index++
                 when (command["kind"]) {
-                    "phone" -> BunnyPhoneHost.duplexGrant(owner.service,a["id"] as String,command["question"] as String,req.target)
+                    "phone" -> BunnyPhoneHost.duplexGrant(owner.service,a["id"] as String,command["question"] as String,owner.target)
                     "gesture" -> gesture = a
                     else -> return answer(r,false)
                 }
-                answer(r,true)
+                grantId = a["id"] as String
+                answer(r,true,destination(command))
             }
             "gesture" -> {
                 val saved = requireNotNull(gesture)
                 gesture = null
-                check(saved["id"]==a["id"] && (saved["command"] as Fields)["params"]==a["params"] &&
+                check(grantId==a["id"] && saved["id"]==a["id"] && (saved["command"] as Fields)["params"]==a["params"] &&
                     !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline)
-                check(owner.fence.begin())
+                val dest = destination(saved["command"])
+                val token = generation
+                val originalRun = run
+                if (dest != null) {
+                    navigate(requireNotNull(policy),owner,dest,deadline,{
+                        !dead && generation == token && originalRun == run && approved?.get("commandId")==saved["commandId"]
+                    }) { ok ->
+                        if (!ok) reject(r)
+                        else try { answer(r,mapOf("ok" to true)) } catch (_: Exception) { reject(r) }
+                    }
+                    return
+                }
+                // Back acquires the fence inside SkydiveBridge.execute.
+                val owns = (a["params"] as Fields)["op"] != "back"
+                if (owns) check(owner.fence.begin())
                 try {
-                    owner.service.duplexGesture(req.target,a["params"] as Fields, {
-                    !dead && !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline
+                    owner.service.duplexGesture(owner.target,a["params"] as Fields, {
+                    !dead && token == generation && originalRun == run && !owner.paused && same(saved["frame"]) && SystemClock.elapsedRealtime()<deadline
                     }) { result ->
-                        owner.fence.end()
-                        if (dead || owner.paused || !req.stillCurrent()) reject(r)
+                        if (owns) owner.fence.end()
+                        if (dead || token != generation || originalRun != run || owner.paused || !req.stillCurrent()) reject(r)
                         else try { answer(r,result) } catch (_: Exception) { reject(r) }
                     }
                 } catch (error: Exception) {
-                    owner.fence.end()
+                    if (owns) owner.fence.end()
                     throw error
                 }
             }
-            "revoke" -> { BunnyPhoneHost.haltBatch(); answer(r,true) }
+            "revoke" -> {
+                if (grantId != null && grantId == a["id"]) {
+                    grantId = null
+                    gesture = null
+                    BunnyPhoneHost.haltBatch()
+                }
+                answer(r,true)
+            }
             else -> reject(r)
         }
     }

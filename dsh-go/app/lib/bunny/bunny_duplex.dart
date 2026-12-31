@@ -30,7 +30,7 @@ class DuplexHost {
         _active = session;
         _attempt = id;
         try {
-          await session.start();
+          await session.start(navigation: data['navigation'] == true);
           return true;
         } catch (_) {
           if (identical(session,_active)) _active = null;

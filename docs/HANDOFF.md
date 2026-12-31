@@ -3,6 +3,10 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20-B 跨应用执行与连续性
+
+基于 daf249f7，独立分支 feat/v20-skydive-continuity。两种模式的切换能力受 Android 策略适配器控制。A 未安装策略时禁止跨应用。详见 [V20-B 接口、浏览器边界和宿主测试](qa/v20-skydive-continuity.md)。Node 111 项通过，Kotlin 和 Dart 桥接使用替身验证。待 A/C 联调和真机验收。
+
 ## V19 全双工集成分支 fix/v19-combined
 
 基线 91fef8a8，合并引擎 97577ef8、执行桥 8a252647、离线 UI 4ad6ac97。Flutter 设置与执行桥分文件保留。只接 MiniCPM-o-5.5 omni FC，密钥入口为 https://platform.modelbest.cn/console/keys 。在 Bunny 可见时准备前台服务，切到已授权目标后从悬浮窗开始。麦克风关闭后按协议继续上传静音和画面。播报生成在初始化决定，进行中扬声器开关仅控制本地播放。结束会话才能停止上传。
