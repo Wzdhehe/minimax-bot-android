@@ -1,0 +1,169 @@
+{
+  "baseline": "f41959fea4b49da24f984f4b218720ab4ebe4d05",
+  "branch": "qa/v20.1-overlay",
+  "oldQaReference": {
+    "branch": "qa/v20-overlay",
+    "sha": "6f9b3627d316f30e1910d51c400d32429d539ed6",
+    "note": "Old QA suite rerun verbatim on this baseline in a disposable worktree; see old-qa-run-all.json."
+  },
+  "environment": {
+    "platform": "linux",
+    "node": "v22.19.0",
+    "flutter": "/workspace/.tools/flutter/bin/flutter",
+    "dshTestFontDir": "/workspace/.tools/fonts",
+    "kotlinc": "/workspace/v20.1/toolchain/bin/kotlinc",
+    "androidJar": "/workspace/.v18-tools/libs/android-all.jar"
+  },
+  "note": "Host-only synthetic verification. No Android device/emulator/APK build, real account, key, screenshot or paid service.",
+  "counts": {
+    "pass": 9,
+    "fail": 0,
+    "skippedToolchain": 0
+  },
+  "results": [
+    {
+      "name": "static V20.1 Android contract audit",
+      "kind": "static",
+      "status": "PASS",
+      "artifact": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/docs/research/v20.1-overlay/evidence/static-contract.json",
+      "command": "/usr/local/bin/node /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/static/check-android-contract.mjs --json-out=/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/docs/research/v20.1-overlay/evidence/static-contract.json",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 175,
+      "output": "OK   open_without_target\nOK   launch_copy_no_selection_promise\nOK   blocked_list_search_and_toggle\nOK   blocked_host_enforcement\nOK   system_protection_and_copy\nOK   mode_switch_host_gate\nOK   mode_switch_ui_copy_localized\nOK   keyboard_landscape_layout\nOK   swipe_up_cancel\nOK   subtitle_native_contract\nOK   mute_uploads_silence_and_controls\nOK   emergency_stop_and_resume_contract\nOK   protocol2_and_draft_receipts\nOK   node_state_v201\nFIND V201-OBS-1 [P3] D5 residual: native SkyWindow/SkyPresentation copy remains Chinese-only\nFIND V201-OBS-2 [P3] D4 residual: prepareVoice returns only boolean; failure copy still attributes all failures to microphone permission\nstatic: pass=14 fail=0 findings=2\n",
+      "error": null,
+      "counts": {
+        "pass": 14,
+        "fail": 0,
+        "findings": 2
+      },
+      "findings": [
+        {
+          "id": "V201-OBS-1",
+          "severity": "P3",
+          "title": "D5 residual: native SkyWindow/SkyPresentation copy remains Chinese-only"
+        },
+        {
+          "id": "V201-OBS-2",
+          "severity": "P3",
+          "title": "D4 residual: prepareVoice returns only boolean; failure copy still attributes all failures to microphone permission"
+        }
+      ]
+    },
+    {
+      "name": "node V20.1 skydive state tests (8 cases)",
+      "kind": "host-real-node",
+      "status": "PASS",
+      "command": "/usr/local/bin/node --test /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/node/test-v201-skydive.mjs",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 500,
+      "output": "TAP version 13\n# Subtest: completed task returns from blocked app to idle without stale goal or approval\nok 1 - completed task returns from blocked app to idle without stale goal or approval\n  ---\n  duration_ms: 17.92471\n  type: 'test'\n  ...\n# Subtest: idle allowed-app switch after completion invents no stale observation offer\nok 2 - idle allowed-app switch after completion invents no stale observation offer\n  ---\n  duration_ms: 3.510948\n  type: 'test'\n  ...\n# Subtest: completed task does not revive: next input resets history and starts a new run\nok 3 - completed task does not revive: next input resets history and starts a new run\n  ---\n  duration_ms: 4.678138\n  type: 'test'\n  ...\n# Subtest: pause during an attempted step stays unknown and refuses continue without replay\nok 4 - pause during an attempted step stays unknown and refuses continue without replay\n  ---\n  duration_ms: 3.434062\n  type: 'test'\n  ...\n# Subtest: protocol 2 target mismatch stays in band; legacy protocol still closes\nok 5 - protocol 2 target mismatch stays in band; legacy protocol still closes\n  ---\n  duration_ms: 2.944486\n  type: 'test'\n  ...\n# Subtest: editing invalidation cannot authorize old target; duplicate and stale receipts are refused\nok 6 - editing invalidation cannot authorize old target; duplicate and stale receipts are refused\n  ---\n  duration_ms: 3.027172\n  type: 'test'\n  ...\n# Subtest: cancel is terminal for continue, and pause without attempted work resumes idle safely\nok 7 - cancel is terminal for continue, and pause without attempted work resumes idle safely\n  ---\n  duration_ms: 1.847328\n  type: 'test'\n  ...\n# Subtest: pause with only a pending offer resumes to ready without resurrecting the cancelled offer\nok 8 - pause with only a pending offer resumes to ready without resurrecting the cancelled offer\n  ---\n  duration_ms: 1.778357\n  type: 'test'\n  ...\n1..8\n# tests 8\n# suites 0\n# pass 8\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 471.770294\n",
+      "error": null
+    },
+    {
+      "name": "kotlin SkyV201Check (draft/presentation/geometry/swipe/fence/captions/safety)",
+      "kind": "jvm-product-logic",
+      "status": "PASS",
+      "compile": {
+        "command": "/workspace/v20.1/toolchain/bin/kotlinc -jvm-target 17 -cp /workspace/.v18-tools/libs/android-all.jar /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyPresentation.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneSafety.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ProtectedPages.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/UiTree.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/kotlin/SkyV201Check.kt -d /tmp/v20.1-overlay-kotlin-run/sky",
+        "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay",
+        "exitCode": 0,
+        "signal": null,
+        "durationMs": 14955,
+        "output": "",
+        "error": null
+      },
+      "command": "/workspace/.v18-tools/jdk/bin/java -cp /tmp/v20.1-overlay-kotlin-run/sky:/workspace/v20.1/toolchain/lib/kotlin-stdlib.jar:/workspace/.v18-tools/libs/android-all.jar io.github.ccch1mneyyy.dsh_app.bot.SkyV201CheckKt",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 313,
+      "output": "draft lifecycle passed\npresentation uncertainty passed\ngeometry=648 swipe+fence passed\ncaptions+safety passed\nV20.1 SkyV201Check: all assertions passed\n",
+      "error": null
+    },
+    {
+      "name": "kotlin DuplexV201Check (controls/mute/speaker/phases/captions/late action)",
+      "kind": "jvm-product-logic",
+      "status": "PASS",
+      "compile": {
+        "command": "/workspace/v20.1/toolchain/bin/kotlinc -jvm-target 17 -cp /workspace/.v18-tools/libs/android-all.jar /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/kotlin/stubs/org/json/JSONObject.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/kotlin/stubs/io/github/ccch1mneyyy/dsh_app/accounts/Vault.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/kotlin/DuplexV201Check.kt -d /tmp/v20.1-overlay-kotlin-run/duplex",
+        "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay",
+        "exitCode": 0,
+        "signal": null,
+        "durationMs": 15159,
+        "output": "",
+        "error": null
+      },
+      "command": "/workspace/.v18-tools/jdk/bin/java -cp /tmp/v20.1-overlay-kotlin-run/duplex:/workspace/v20.1/toolchain/lib/kotlin-stdlib.jar:/workspace/.v18-tools/libs/android-all.jar io.github.ccch1mneyyy.dsh_app.bot.DuplexV201CheckKt",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 185,
+      "output": "duplex controls+phases passed\nduplex captions passed\nduplex late action passed\nV20.1 DuplexV201Check: all assertions passed\n",
+      "error": null
+    },
+    {
+      "name": "flutter required bunny_v20_navigation_test.dart",
+      "kind": "flutter-host",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 test/bots/bunny_v20_navigation_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 25757,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_v20_navigation_test.dart\n00:00 +0: ordinary navigation rejects duplicate and late receipts\nDart ordinary navigation: scoped switch, refusal, late and duplicate replies passed\n00:00 +1: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter existing V20 suites (6 files, Preview wiring)",
+      "kind": "flutter-host",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/bots/bunny_overlay_test.dart test/bots/bunny_phone_test.dart test/bots/bunny_duplex_test.dart test/bots/bunny_skydive_test.dart test/bots/bunny_skydive_scope_test.dart test/bots/bunny_v20_navigation_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 53121,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_overlay_test.dart\n00:00 +0: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=false\n00:01 +1: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=true\n00:01 +2: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place\n00:02 +3: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: existing overlay reopens and collapses with its session\n00:02 +4: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_overlay_test.dart: model and effort use the bound session only\n00:02 +5: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart\n00:03 +5: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary Phone Use requires matching active app and excludes sensitive or visual plans\n00:04 +6: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected\n00:05 +7: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary observation uses a single native grant in foreground\n00:05 +8: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests\n00:06 +9: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: failed or stale decisions revoke only the pending grant\n00:06 +10: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=true\n00:06 +11: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false\n00:06 +12: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_phone_test.dart: Phone Use is separately installed, enabled, scoped and removed\n00:06 +13: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_duplex_test.dart\n00:08 +13: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: unsupported Android cannot enable Omni but general stays available\n00:08 +14: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)\n00:10 +15: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(700.0, 320.0)\n00:11 +16: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_duplex_test.dart: secure editor handles keyboard, rotation and failed write without enabling\n00:11 +17: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart\n00:13 +17: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: simulated 15 seconds and silence gap: no input before release, one terminal dispatch, no edit\n00:13 +18: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: cancel, empty, error, reverse callbacks, owner rotation and one hundred openings\n00:14 +19: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: release before recordingStarted discards all delayed voice events\n00:14 +20: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff unknown gates native grant\n00:14 +21: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stale gates native grant\n00:14 +22: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stopped gates native grant\n00:14 +23: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: unconfirmed foreground and revoked session cannot submit\n00:14 +24: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_test.dart: settings choose disabled effort without opening overlay\n00:14 +25: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_scope_test.dart\n00:15 +25: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and blocks only explicitly denied packages\n00:17 +26: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_v20_navigation_test.dart\n00:20 +26: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app/test/bots/bunny_v20_navigation_test.dart: ordinary navigation rejects duplicate and late receipts\nDart ordinary navigation: scoped switch, refusal, late and duplicate replies passed\n00:20 +27: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter V20.1 controller protocol-2 + receipts + no-revive",
+      "kind": "flutter-fixture",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 ../tooling/bunny-reliability/v20.1-overlay/flutter/v201_controller_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 15249,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/flutter/v201_controller_test.dart\n00:00 +0: V20.1 D2: app switch while editing sends foreground(beforeInput) then input and keeps draft/session\n00:00 +1: V20.1 D3: pause in-flight uncertain then rejected resume keeps session, models and issue\n00:00 +2: V20.1 protocol2: target mismatch stays in-band, keeps session and renders issue\n00:00 +3: V20.1 D1: completed idle task does not revive on allowed app switch or resume\n00:00 +4: V20.1 receipts: mismatched commandId/order never accepts or replays\n00:00 +5: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter V20.1 duplex emergency stop/resume agent",
+      "kind": "flutter-fixture",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 ../tooling/bunny-reliability/v20.1-overlay/flutter/v201_duplex_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 8403,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/flutter/v201_duplex_test.dart\n00:00 +0: V20.1 emergency stop: stop dispatches native emergencyStop and close with no replay\n00:00 +1: V20.1 emergency stop: native failure still dispatches close\n00:00 +2: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter V20.1 localized UI contracts (en/zh)",
+      "kind": "flutter-widget-fixture",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 ../tooling/bunny-reliability/v20.1-overlay/flutter/v201_ui_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 13624,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/overlay/dsh-go/tooling/bunny-reliability/v20.1-overlay/flutter/v201_ui_test.dart\n00:00 +0: V20.1 UI [en]: general/duplex mode switch and requirement copy\n00:00 +1: V20.1 UI [en]: failed mode switch shows localized retry copy and keeps mode\n00:01 +2: V20.1 UI [en]: supportsOmni=false disables duplex and editor save\n00:01 +3: V20.1 UI [en]: launch needs no selected target and keeps en/zh copy\n00:01 +4: V20.1 UI [en]: blocked app search, toggles, locked rows and protection groups\n00:02 +5: V20.1 UI [en] prepareVoice duplex=false ok=false copy\n00:02 +6: V20.1 UI [en] prepareVoice duplex=false ok=true copy\n00:02 +7: V20.1 UI [en] prepareVoice duplex=true ok=false copy\n00:02 +8: V20.1 UI [en] prepareVoice duplex=true ok=true copy\n00:02 +9: V20.1 UI [zh]: general/duplex mode switch and requirement copy\n00:02 +10: V20.1 UI [zh]: failed mode switch shows localized retry copy and keeps mode\n00:02 +11: V20.1 UI [zh]: supportsOmni=false disables duplex and editor save\n00:02 +12: V20.1 UI [zh]: launch needs no selected target and keeps en/zh copy\n00:03 +13: V20.1 UI [zh]: blocked app search, toggles, locked rows and protection groups\n00:03 +14: V20.1 UI [zh] prepareVoice duplex=false ok=false copy\n00:03 +15: V20.1 UI [zh] prepareVoice duplex=false ok=true copy\n00:03 +16: V20.1 UI [zh] prepareVoice duplex=true ok=false copy\n00:03 +17: V20.1 UI [zh] prepareVoice duplex=true ok=true copy\n00:03 +18: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    }
+  ]
+}

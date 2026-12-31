@@ -1,0 +1,197 @@
+{
+  "baseline": "4b134ef767213cacb4653da50a7cc73b0f93538f",
+  "branch": "qa/v20-overlay",
+  "environment": {
+    "platform": "linux",
+    "node": "v22.19.0",
+    "flutter": "/workspace/.tools/flutter/bin/flutter",
+    "dshTestFontDir": "/workspace/.tools/fonts",
+    "kotlinc": "/workspace/v20.1/toolchain/bin/kotlinc",
+    "androidJar": "/workspace/.v18-tools/libs/android-all.jar"
+  },
+  "note": "Host-only synthetic verification. No Android device, real account, key, screenshot or paid model.",
+  "counts": {
+    "pass": 6,
+    "redConfirmed": 0,
+    "bad": 6,
+    "skippedToolchain": 0
+  },
+  "results": [
+    {
+      "name": "static Android contract audit",
+      "kind": "static",
+      "expected": "pass",
+      "status": "FAIL",
+      "artifact": "/workspace/v20.1/old-qa-evidence2/static-contract.json",
+      "command": "/usr/local/bin/node /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/static/check-android-contract.mjs --json-out=/workspace/v20.1/old-qa-evidence2/static-contract.json",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 178,
+      "output": "wrote /workspace/v20.1/old-qa-evidence2/static-contract.json\nPASS open_without_target [dsh-go/app/lib/bunny/bunny_phone.dart:238; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:126; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:239]\nPASS launch_copy_no_selection_promise [dsh-go/app/lib/bunny/bunny_phone.dart:580]\nPASS blocked_list_search_and_toggle [dsh-go/app/lib/bunny/bunny_phone.dart:464; dsh-go/app/lib/bunny/bunny_phone.dart:419; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:196]\nFAIL blocked_host_enforcement [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:37; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:200; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:99]\nPASS system_protection_and_copy [dsh-go/app/lib/bunny/bunny_phone.dart:502; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneSafety.kt:9; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ProtectedPages.kt:21; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:274]\nFAIL mode_switch_host [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:133; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:102; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:55]\nFAIL mode_switch_ui_copy [dsh-go/app/lib/bunny/bunny_duplex.dart:158; dsh-go/app/lib/bunny/bunny_duplex.dart:163; dsh-go/app/lib/bunny/bunny_duplex.dart:172]\nPASS keyboard_landscape_layout [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:840; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:900; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt:112]\nPASS swipe_up_cancel [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:772; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:776; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt:124]\nPASS subtitle_native_contract [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:162; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:54; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:227]\nFAIL mute_uploads_silence_and_controls [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:missing(/button\\(\"麦克风\"\\)/); dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:198; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/NativeMedia.kt:105]\nPASS emergency_stop_contract [dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:142; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:253; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexLink.kt:460; dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/DuplexService.kt:83]\nPASS manifest_wiring [dsh-go/app/android/app/src/main/AndroidManifest.xml:216; dsh-go/app/android/app/src/bunny/AndroidManifest.xml:30; dsh-go/app/android/app/build.gradle.kts:113]\nsummary: 9/13 static checks passed, 0 findings\n",
+      "error": null
+    },
+    {
+      "name": "node node/control-idle-fresh.test.mjs",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "/usr/local/bin/node --test /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/node/control-idle-fresh.test.mjs",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 477,
+      "output": "TAP version 13\n# Subtest: CONTROL: fresh idle return is ready with no offer or model request\nok 1 - CONTROL: fresh idle return is ready with no offer or model request\n  ---\n  duration_ms: 4.600486\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 444.814566\n",
+      "error": null
+    },
+    {
+      "name": "node node/control-pause-safety.test.mjs",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "/usr/local/bin/node --test /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/node/control-pause-safety.test.mjs",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 331,
+      "output": "TAP version 13\n# Subtest: CONTROL: unknown attempted step blocks resume replay\nok 1 - CONTROL: unknown attempted step blocks resume replay\n  ---\n  duration_ms: 14.871862\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 299.250408\n",
+      "error": null
+    },
+    {
+      "name": "node node/control-target-mismatch.test.mjs",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "/usr/local/bin/node --test /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/node/control-target-mismatch.test.mjs",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 326,
+      "output": "TAP version 13\n# Subtest: CONTROL: input with a different target closes the session\nok 1 - CONTROL: input with a different target closes the session\n  ---\n  duration_ms: 9.728881\n  type: 'test'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 294.094882\n",
+      "error": null
+    },
+    {
+      "name": "node red idle-return tests",
+      "kind": "red",
+      "expected": "fail",
+      "status": "RED_NOT_REPRODUCED",
+      "expectedRed": [
+        "idle return after completed task replays stale goal",
+        "idle allowed-app switch after completed task invents a stale observation offer"
+      ],
+      "command": "/usr/local/bin/node --test /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/node/red-idle-return.test.mjs",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 328,
+      "output": "TAP version 13\n# Subtest: RED: idle return after completed task replays stale goal\nok 1 - RED: idle return after completed task replays stale goal\n  ---\n  duration_ms: 16.487269\n  type: 'test'\n  ...\n# Subtest: RED: idle allowed-app switch after completed task invents a stale observation offer\nok 2 - RED: idle allowed-app switch after completed task invents a stale observation offer\n  ---\n  duration_ms: 4.257026\n  type: 'test'\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 296.53024\n",
+      "error": null
+    },
+    {
+      "name": "kotlin SkyLogicCheck (648 geometry + presentation/swipe/fence/captions/safety)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "compile": {
+        "command": "/workspace/v20.1/toolchain/bin/kotlinc -jvm-target 17 -cp /workspace/.v18-tools/libs/android-all.jar /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyPresentation.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneSafety.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ProtectedPages.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/UiTree.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/kotlin/SkyLogicCheck.kt -d /tmp/v20-overlay-kotlin-run/sky",
+        "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+        "exitCode": 0,
+        "signal": null,
+        "durationMs": 14763,
+        "output": "",
+        "error": null
+      },
+      "command": "/workspace/.v18-tools/jdk/bin/java -cp /tmp/v20-overlay-kotlin-run/sky:/workspace/v20.1/toolchain/lib/kotlin-stdlib.jar:/workspace/.v18-tools/libs/android-all.jar io.github.ccch1mneyyy.dsh_app.bot.SkyLogicCheckKt",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 307,
+      "output": "geometry cases=648 plus landscape/tiny\npresentation transitions passed\nswipe+fence passed\ncaptions+safety passed\nV20 SkyLogicCheck: all assertions passed\n",
+      "error": null
+    },
+    {
+      "name": "kotlin DuplexLogicCheck compile",
+      "kind": "control",
+      "expected": "pass",
+      "status": "FAIL",
+      "command": "/workspace/v20.1/toolchain/bin/kotlinc -jvm-target 17 /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/kotlin/stubs/org/json/JSONObject.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/kotlin/stubs/io/github/ccch1mneyyy/dsh_app/accounts/Vault.kt /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/kotlin/DuplexLogicCheck.kt -d /tmp/v20-overlay-kotlin-run/duplex",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run",
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 8232,
+      "output": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:295:24: error: unresolved reference 'SkyFence'.\n    private val fence: SkyFence,\n                       ^^^^^^^^\ndsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:301:24: error: unresolved reference 'begin'.\n    init { check(fence.begin()) }\n                       ^^^^^\ndsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:306:15: error: unresolved reference 'end'.\n        fence.end()\n              ^^^\n",
+      "error": null
+    },
+    {
+      "name": "flutter required bunny_v20_navigation_test.dart",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 test/bots/bunny_v20_navigation_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 27439,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_v20_navigation_test.dart\n00:00 +0: ordinary navigation rejects duplicate and late receipts\nDart ordinary navigation: scoped switch, refusal, late and duplicate replies passed\n00:00 +1: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter existing V20 suites (6 files, Preview wiring)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "PASS",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 --dart-define=BUNNY_PREVIEW=true --dart-define=V10_WIRING=true test/bots/bunny_overlay_test.dart test/bots/bunny_phone_test.dart test/bots/bunny_duplex_test.dart test/bots/bunny_skydive_test.dart test/bots/bunny_skydive_scope_test.dart test/bots/bunny_v20_navigation_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 52071,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_overlay_test.dart\n00:00 +0: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=false\n00:01 +1: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_overlay_test.dart: no target required, permissions on demand, duplex=true\n00:01 +2: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_overlay_test.dart: drawer opens a quiet launch page and keeps access controls in one place\n00:02 +3: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_overlay_test.dart: existing overlay reopens and collapses with its session\n00:02 +4: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_overlay_test.dart: model and effort use the bound session only\n00:02 +5: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart\n00:03 +5: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary Phone Use requires matching active app and excludes sensitive or visual plans\n00:03 +6: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: settings switch shares consent and blocked targets stay unselected\n00:05 +7: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: ordinary observation uses a single native grant in foreground\n00:05 +8: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: phone prompt requires explicit one-time consent, ignores stale, dismissed and repeated requests\n00:05 +9: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: failed or stale decisions revoke only the pending grant\n00:06 +10: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=true\n00:06 +11: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: explicit Phone Use grant in task card, compact=false\n00:06 +12: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_phone_test.dart: Phone Use is separately installed, enabled, scoped and removed\n00:06 +13: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_duplex_test.dart\n00:07 +13: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_duplex_test.dart: unsupported Android cannot enable Omni but general stays available\n00:08 +14: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(320.0, 620.0)\n00:10 +15: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_duplex_test.dart: duplex transaction, external links and restore Size(700.0, 320.0)\n00:11 +16: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_duplex_test.dart: secure editor handles keyboard, rotation and failed write without enabling\n00:11 +17: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart\n00:13 +17: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: simulated 15 seconds and silence gap: no input before release, one terminal dispatch, no edit\n00:13 +18: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: cancel, empty, error, reverse callbacks, owner rotation and one hundred openings\n00:13 +19: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: release before recordingStarted discards all delayed voice events\n00:13 +20: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff unknown gates native grant\n00:13 +21: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stale gates native grant\n00:13 +22: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: one validated handoff stopped gates native grant\n00:13 +23: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: unconfirmed foreground and revoked session cannot submit\n00:13 +24: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_test.dart: settings choose disabled effort without opening overlay\n00:14 +25: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_scope_test.dart\n00:15 +25: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_skydive_scope_test.dart: Skydive stores pointer settings and blocks only explicitly denied packages\n00:17 +26: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_v20_navigation_test.dart\n00:20 +26: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app/test/bots/bunny_v20_navigation_test.dart: ordinary navigation rejects duplicate and late receipts\nDart ordinary navigation: scoped switch, refusal, late and duplicate replies passed\n00:20 +27: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter V20 controls (restore + UI contracts)",
+      "kind": "control",
+      "expected": "pass",
+      "status": "FAIL",
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 ../tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart ../tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app",
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 18250,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart\n00:00 +0: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart: CONTROL: restore keeps models and leaves draft native-owned\n00:00 +1: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/control_restore_test.dart: CONTROL: unlocked app switch updates Node target through foreground op\n00:00 +2: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart\n00:01 +2: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: launch needs no selected app and asks no target\n00:02 +3: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: blocked-app search, toggles and locked protection rows\n00:02 +4: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: general and duplex modes mutually switch with scoped copy\n══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════\nThe following TestFailure was thrown running a test:\nExpected: exactly one matching candidate\n  Actual: _TextWidgetFinder:<Found 0 widgets with text \"交互模式\": []>\n   Which: means none were found but one was expected\n\nWhen the exception was thrown, this was the stack:\n#4      main.<anonymous closure> (file:///run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart:166:5)\n<asynchronous suspension>\n#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)\n<asynchronous suspension>\n#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)\n<asynchronous suspension>\n<asynchronous suspension>\n(elided one frame from package:stack_trace)\n\nThis was caught by the test expectation on the following line:\n  file:///run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart line 166\nThe test description was:\n  CONTROL: general and duplex modes mutually switch with scoped copy\n════════════════════════════════════════════════════════════════════════════════════════════════════\n00:03 +4 -1: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: general and duplex modes mutually switch with scoped copy [E]\n  Test failed. See exception logs above.\n  The test description was: CONTROL: general and duplex modes mutually switch with scoped copy\n  \n00:03 +4 -1: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: failed mode switch shows retry copy and keeps current mode\n══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════\nThe following TestFailure was thrown running a test:\nExpected: exactly one matching candidate\n  Actual: _TextWidgetFinder:<Found 0 widgets with text \"请先结束悬浮窗会话或检查配置，点按重试\": []>\n   Which: means none were found but one was expected\n\nWhen the exception was thrown, this was the stack:\n#4      main.<anonymous closure> (file:///run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart:209:5)\n<asynchronous suspension>\n#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)\n<asynchronous suspension>\n#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)\n<asynchronous suspension>\n<asynchronous suspension>\n(elided one frame from package:stack_trace)\n\nThis was caught by the test expectation on the following line:\n  file:///run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart line 209\nThe test description was:\n  CONTROL: failed mode switch shows retry copy and keeps current mode\n════════════════════════════════════════════════════════════════════════════════════════════════════\n00:03 +4 -2: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: failed mode switch shows retry copy and keeps current mode [E]\n  Test failed. See exception logs above.\n  The test description was: CONTROL: failed mode switch shows retry copy and keeps current mode\n  \n00:03 +4 -2: Some tests failed.\n\nFailing tests:\n  /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: failed mode switch shows retry copy and keeps current mode\n  /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/contract_ui_test.dart: CONTROL: general and duplex modes mutually switch with scoped copy\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter red input-switch test",
+      "kind": "red",
+      "expected": "fail",
+      "status": "RED_NOT_REPRODUCED",
+      "expectedRed": [
+        "submit after switching app while editing loses the session and draft"
+      ],
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 ../tooling/bunny-reliability/v20-overlay/flutter/red_input_switch_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 8113,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/red_input_switch_test.dart\n00:00 +0: RED: submit after switching app while editing loses the session and draft\n00:00 +1: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    },
+    {
+      "name": "flutter red resume-close test",
+      "kind": "red",
+      "expected": "fail",
+      "status": "RED_NOT_REPRODUCED",
+      "expectedRed": [
+        "rejected resume closes the overlay and drops draft/model state"
+      ],
+      "command": "/workspace/.tools/flutter/bin/flutter test --no-pub -r expanded --concurrency=1 ../tooling/bunny-reliability/v20-overlay/flutter/red_resume_close_test.dart",
+      "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/app",
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 8263,
+      "output": "00:00 +0: loading /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/v20.1/old-qa-run/dsh-go/tooling/bunny-reliability/v20-overlay/flutter/red_resume_close_test.dart\n00:00 +0: RED: rejected resume closes the overlay and drops draft/model state\n00:00 +1: All tests passed!\n   Woah! You appear to be trying to run flutter as root.\n   We strongly recommend running the flutter tool without superuser privileges.\n  /\n📎\n",
+      "error": null
+    }
+  ]
+}

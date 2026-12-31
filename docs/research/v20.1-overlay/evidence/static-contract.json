@@ -1,0 +1,325 @@
+{
+  "baseline": "f41959fea4b49da24f984f4b218720ab4ebe4d05",
+  "branch": "qa/v20.1-overlay",
+  "note": "Static source audit only. Not Android runtime proof.",
+  "checks": [
+    {
+      "name": "open_without_target",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:238",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:126",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:37",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:239"
+      ]
+    },
+    {
+      "name": "launch_copy_no_selection_promise",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:580"
+      ]
+    },
+    {
+      "name": "blocked_list_search_and_toggle",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:464",
+        "dsh-go/app/lib/bunny/bunny_phone.dart:419",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:196"
+      ]
+    },
+    {
+      "name": "blocked_host_enforcement",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:37",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:200",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:99"
+      ]
+    },
+    {
+      "name": "system_protection_and_copy",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:502",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneSafety.kt:9",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ProtectedPages.kt:21",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:274"
+      ]
+    },
+    {
+      "name": "mode_switch_host_gate",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:92",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:90",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:168"
+      ]
+    },
+    {
+      "name": "mode_switch_ui_copy_localized",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:157",
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:163",
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:306",
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:144"
+      ]
+    },
+    {
+      "name": "keyboard_landscape_layout",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:840",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:900",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt:112",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:898"
+      ]
+    },
+    {
+      "name": "swipe_up_cancel",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:772",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:776",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt:124"
+      ]
+    },
+    {
+      "name": "subtitle_native_contract",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:162",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:54",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:227",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:231"
+      ]
+    },
+    {
+      "name": "mute_uploads_silence_and_controls",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:89",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:198",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/NativeMedia.kt:105"
+      ]
+    },
+    {
+      "name": "emergency_stop_and_resume_contract",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:142",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:253",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexLink.kt:460",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:430"
+      ]
+    },
+    {
+      "name": "protocol2_and_draft_receipts",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_skydive.dart:57",
+        "dsh-go/app/lib/bunny/bunny_skydive.dart:208",
+        "dsh-go/app/lib/bunny/bunny_skydive.dart:349",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:501",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:332"
+      ]
+    },
+    {
+      "name": "node_state_v201",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/tooling/android-node-probe/bunny-skydive.mjs:52",
+        "dsh-go/tooling/android-node-probe/bunny-skydive.mjs:341",
+        "dsh-go/tooling/android-node-probe/bunny-skydive.mjs:420",
+        "dsh-go/tooling/android-node-probe/bunny-skydive.mjs:457"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "V201-OBS-1",
+      "severity": "P3",
+      "status": "open",
+      "title": "D5 residual: native SkyWindow/SkyPresentation copy remains Chinese-only",
+      "evidence": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:106,139,140,141,142,144 (53 Chinese lines)",
+      "detail": "DuplexPanel and DuplexPlugin were localized in V20.1, but SkyWindow (input hint, hold/send/pause/continue/end labels, status/issue/notice text) and SkyPresentation titles/reasons have no locale branch. English locale users still see Chinese in the shared overlay header/status.",
+      "lines": [
+        {
+          "line": 106,
+          "text": "hint = \"输入指令\""
+        },
+        {
+          "line": 139,
+          "text": "private val status = label(\"等待页面核验\").apply { contentDescription = null }"
+        },
+        {
+          "line": 140,
+          "text": "private val shrink = label(\"−\", \"收起\") { expand(!expanded) }"
+        },
+        {
+          "line": 141,
+          "text": "private val pause = label(\"暂停\", \"暂停动作\") { if (owner.paused) owner.resume() else owner.pause() }"
+        },
+        {
+          "line": 142,
+          "text": "private val end = label(\"结束\", if (duplex) \"断开会话并关闭悬浮窗\" else \"结束任务并关闭悬浮窗\") { SkydiveBridge.shutdown() }"
+        },
+        {
+          "line": 144,
+          "text": "label(\"模型\", \"模型和思考\") {"
+        },
+        {
+          "line": 147,
+          "text": "if (choices.childCount == 0) notice(\"等待模型设置\")"
+        },
+        {
+          "line": 160,
+          "text": "private val hold = label(\"按住说话\").apply { contentDescription = null }"
+        },
+        {
+          "line": 161,
+          "text": "private val send = label(\"发送\", \"发送文字\") { submit() }"
+        },
+        {
+          "line": 234,
+          "text": "private var activity = \"待命\""
+        },
+        {
+          "line": 307,
+          "text": "notice(\"等待控制器连接\")"
+        },
+        {
+          "line": 313,
+          "text": "notice(\"当前页面未就绪，文字已保留，请稍后重试\")"
+        },
+        {
+          "line": 320,
+          "text": "notice(\"未收到发送回执，请先核对任务状态\")"
+        },
+        {
+          "line": 329,
+          "text": "notice(\"发送未确认，文字已保留，请核对当前页面\")"
+        },
+        {
+          "line": 340,
+          "text": "if (input?.active != null) { notice(\"请等待语音识别完成\"); return }"
+        },
+        {
+          "line": 352,
+          "text": "toggle.contentDescription = if (voice) \"切换到键盘\" else \"切换到按住说话\""
+        },
+        {
+          "line": 410,
+          "text": "shrink.contentDescription = if (on) \"收起\" else \"展开\""
+        },
+        {
+          "line": 421,
+          "text": "presentation.unknown -> \"核对\""
+        },
+        {
+          "line": 422,
+          "text": "presentation.pending -> \"等待\""
+        },
+        {
+          "line": 423,
+          "text": "owner.paused -> \"继续\""
+        },
+        {
+          "line": 424,
+          "text": "else -> \"暂停\""
+        },
+        {
+          "line": 428,
+          "text": "pause.contentDescription = if (presentation.pending) \"等待安全点\" else text + \"动作\""
+        },
+        {
+          "line": 442,
+          "text": "notice(\"重新核验\")"
+        },
+        {
+          "line": 457,
+          "text": "activity = \"等待状态更新\""
+        },
+        {
+          "line": 477,
+          "text": "notice(\"页面不可用\")"
+        },
+        {
+          "line": 506,
+          "text": "buttons.addView(label(if (allow) \"允许一次\" else \"拒绝\") {"
+        },
+        {
+          "line": 528,
+          "text": "\"select_model\" -> \"请选择模型\""
+        },
+        {
+          "line": 529,
+          "text": "\"phone_busy\" -> \"手机操作进行中\""
+        },
+        {
+          "line": 530,
+          "text": "\"planning_timeout\" -> \"等待模型超时，请重试\""
+        },
+        {
+          "line": 531,
+          "text": "\"phone_outcome_unknown\" -> \"操作结果未知，请手动检查\""
+        },
+        {
+          "line": 532,
+          "text": "\"expired\", \"target_required\", \"target_changed\", \"page_changed\", \"stale\" -> \"页面已变化，请重新确认\""
+        },
+        {
+          "line": 533,
+          "text": "null, \"\" -> (a[\"activity\"] as? String)?.take(48)?.ifBlank { null } ?: \"待命\""
+        },
+        {
+          "line": 534,
+          "text": "else -> \"操作未完成，请检查当前页面或模型设置\""
+        },
+        {
+          "line": 539,
+          "text": "listOfNotNull((a[\"modelLabel\"] as? String)?.take(64) ?: \"模型\", effort).joinToString(\" \")"
+        },
+        {
+          "line": 612,
+          "text": "notice(\"请重新授权\")"
+        },
+        {
+          "line": 624,
+          "text": "notice(\"语音转写超过 4096 字，未发送，请分段重录\")"
+        },
+        {
+          "line": 629,
+          "text": "notice(\"请重录\")"
+        },
+        {
+          "line": 640,
+          "text": "\"recognizing\" -> notice(\"识别中\")"
+        },
+        {
+          "line": 645,
+          "text": "type == \"voiceError\" && value == \"foreground_required\" -> \"回 Bunny 准备录音\""
+        },
+        {
+          "line": 646,
+          "text": "type == \"voiceError\" && value == \"asr_unconfigured\" -> \"请配置语音识别\""
+        }
+      ]
+    },
+    {
+      "id": "V201-OBS-2",
+      "severity": "P3",
+      "status": "partial",
+      "title": "D4 residual: prepareVoice returns only boolean; failure copy still attributes all failures to microphone permission",
+      "evidence": "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:180, dsh-go/app/lib/bunny/bunny_phone.dart:600",
+      "detail": "V20.1 discloses Android 14+ in settings/requirement text, disables Omni when supportsOmni=false, and gates DuplexPlugin/DuplexPanel with SDK_INT >= 34. However SkydiveBridge.prepareVoice still returns a bare Boolean covering missing window focus, dead/mismatched session, DuplexLink active/busy state and prepare timeout; bunny_phone.dart then shows microphone-permission-only guidance."
+    }
+  ],
+  "counts": {
+    "pass": 14,
+    "fail": 0,
+    "findings": 2
+  }
+}

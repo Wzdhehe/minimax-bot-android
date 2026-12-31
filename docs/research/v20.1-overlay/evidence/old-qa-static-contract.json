@@ -1,0 +1,134 @@
+{
+  "environment": {
+    "platform": "linux",
+    "node": "v22.19.0",
+    "baseline": "4b134ef767213cacb4653da50a7cc73b0f93538f"
+  },
+  "scope": "Static source/contract audit only; not runtime/Android/device proof.",
+  "summary": {
+    "checks": 13,
+    "passed": 9,
+    "failed": 4,
+    "findings": 0
+  },
+  "checks": [
+    {
+      "name": "open_without_target",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:238",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:126",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:239"
+      ]
+    },
+    {
+      "name": "launch_copy_no_selection_promise",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:580"
+      ]
+    },
+    {
+      "name": "blocked_list_search_and_toggle",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:464",
+        "dsh-go/app/lib/bunny/bunny_phone.dart:419",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:196"
+      ]
+    },
+    {
+      "name": "blocked_host_enforcement",
+      "status": "fail",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:37",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:200",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneHost.kt:99"
+      ]
+    },
+    {
+      "name": "system_protection_and_copy",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_phone.dart:502",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/PhoneSafety.kt:9",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ProtectedPages.kt:21",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:274"
+      ]
+    },
+    {
+      "name": "mode_switch_host",
+      "status": "fail",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:133",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPlugin.kt:102",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:55"
+      ]
+    },
+    {
+      "name": "mode_switch_ui_copy",
+      "status": "fail",
+      "evidence": [
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:158",
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:163",
+        "dsh-go/app/lib/bunny/bunny_duplex.dart:172"
+      ]
+    },
+    {
+      "name": "keyboard_landscape_layout",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:840",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:900",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService.kt:112"
+      ]
+    },
+    {
+      "name": "swipe_up_cancel",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:772",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:776",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyState.kt:124"
+      ]
+    },
+    {
+      "name": "subtitle_native_contract",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:162",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:54",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:227"
+      ]
+    },
+    {
+      "name": "mute_uploads_silence_and_controls",
+      "status": "fail",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexPanel.kt:missing(/button\\(\"麦克风\"\\)/)",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexState.kt:198",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/NativeMedia.kt:105"
+      ]
+    },
+    {
+      "name": "emergency_stop_contract",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkyWindow.kt:142",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/SkydiveBridge.kt:253",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/DuplexLink.kt:460",
+        "dsh-go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/bot/duplex/engine/DuplexService.kt:83"
+      ]
+    },
+    {
+      "name": "manifest_wiring",
+      "status": "pass",
+      "evidence": [
+        "dsh-go/app/android/app/src/main/AndroidManifest.xml:216",
+        "dsh-go/app/android/app/src/bunny/AndroidManifest.xml:30",
+        "dsh-go/app/android/app/build.gradle.kts:113"
+      ]
+    }
+  ],
+  "findings": []
+}
