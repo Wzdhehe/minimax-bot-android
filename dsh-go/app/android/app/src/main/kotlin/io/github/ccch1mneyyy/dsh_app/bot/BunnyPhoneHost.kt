@@ -205,7 +205,7 @@ internal object BunnyPhoneHost {
             else -> error("unknown_operation")
         }
         return mapOf("skyOptions" to SkydiveBridge.options, "skyModel" to SkydiveBridge.modelTitle,
-            "overlayOpen" to SkydiveBridge.opened, "overlaySession" to SkydiveBridge.sessionId, "permitted" to permitted(c).toList(), "pointerAnimation" to storage.getBoolean("pointerAnimation",true),
+            "duplex" to SkydiveBridge.duplex, "overlayOpen" to SkydiveBridge.opened, "overlaySession" to SkydiveBridge.sessionId, "permitted" to permitted(c).toList(), "pointerAnimation" to storage.getBoolean("pointerAnimation",true),
             "pointerSpeed" to storage.getInt("pointerSpeed",100), "blocked" to blocked(c).toList(), "version" to BUNDLED_VERSION.takeIf { storage.contains("installed") }, "enabled" to enabled(c),
             "connected" to (service != null), "busy" to gate.busy(), "app" to storage.getString("app",null)?.takeIf { allowed(c,it) })
     }

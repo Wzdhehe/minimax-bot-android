@@ -17,6 +17,7 @@ import kotlin.math.*
  */
 internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     private val c = owner.service
+    private val duplex = owner.profile != null
     private val wm = c.getSystemService(WindowManager::class.java)!!
     private val ime = c.getSystemService(InputMethodManager::class.java)!!
     private val main = Handler(Looper.getMainLooper())
@@ -164,6 +165,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
             maxLines = 2
             background =
                 GradientDrawable().apply {
+                    if (duplex) cornerRadius = dp(8).toFloat()
                     setColor(Color.BLACK)
                     setStroke(dp(1), 0xff555555.toInt())
                 }
@@ -237,10 +239,29 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     var editing = false
         private set
 
-    private val recorder = SkydiveBridge.voiceFactory
+    private val panel = if (duplex) DuplexPanel(owner, ::notice, ::spoken, ::clear) else null
+    val duplexRunning get() = panel?.running == true
+    fun engineEvent(type: String, value: String?) { panel?.event(type,value) }
+
+    private fun spoken(text: String, done: Boolean) {
+        if (owner.dead || disabled) return
+        pendingText = text
+        complete = done
+        waiting = false
+        main.removeCallbacks(advance)
+        if (!posted) {
+            posted = true
+            main.postDelayed(update,70)
+        }
+    }
+
+    private val recorder = if (duplex) null else SkydiveBridge.voiceFactory
             ?.invoke(c) { data -> main.post { if (!owner.dead) voiceEvent(data) } }
     fun prepare(activity: android.app.Activity, reply: (Boolean) -> Unit) {
-        recorder?.prepare(activity, reply) ?: reply(false)
+        if (duplex) {
+            // Permission only. The Omni core acquires audio on an explicit start.
+            reply(authorized())
+        } else recorder?.prepare(activity, reply) ?: reply(false)
     }
     private val input = recorder?.let { voice ->
                 SkyInput(voice) { type, id, text -> owner.emit(type, id, text.ifEmpty { null }) }
@@ -363,15 +384,16 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         }
         if (holding()) return
         expanded = on
-        row.visibility = if (on) View.VISIBLE else View.GONE
-        model.visibility = if (on) View.VISIBLE else View.GONE
+        row.visibility = if (on && !duplex) View.VISIBLE else View.GONE
+        panel?.visibility = if (on) View.VISIBLE else View.GONE
+        model.visibility = if (on && !duplex) View.VISIBLE else View.GONE
         shrink.text = if (on) "−" else "+"
         shrink.contentDescription = if (on) "收起" else "展开"
         invalidatePosition()
     }
 
     fun notice(text: String) {
-        status.text = text
+        if (status.text != text) status.text = text
     }
 
     fun paused(safe: Boolean) {
@@ -389,6 +411,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
 
     fun leftTarget() {
         disabled = true
+        panel?.close()
         interrupt()
         input?.abort()
         focus(false)
@@ -399,6 +422,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun targetReady() {
+        if (duplex) { panel?.targetReady(); return }
         if (!owner.paused && input?.active == null) notice(activity)
     }
 
@@ -432,6 +456,10 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun render(a: Map<*, *>) {
+        if (duplex) {
+            showReview(a["approval"] as? Map<*, *>)
+            return
+        }
         activity = when (a["issue"]) {
             "select_model" -> "请选择模型"
             "phone_busy" -> "手机操作进行中"
@@ -587,7 +615,10 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 // A mode change during capture is an interruption, never a release.
                 input?.abort()
                 interrupt()
-                if (!authorized()) clear()
+                if (!authorized()) {
+                    clear()
+                    if (duplexRunning) SkydiveBridge.shutdown()
+                }
             }
         }
     }
@@ -790,12 +821,14 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         }
         val width = minOf(dp(if (expanded) 360 else 230), b.right - b.left).coerceAtLeast(1)
         val compact = width < dp(240)
+        panel?.maximumHeight = b.bottom - b.top - header.height -
+            (if (review.visibility == View.VISIBLE) review.height else 0)
         if (b.bottom - b.top < root.height && editing) {
             focus(false)
             invalidatePosition()
             return
         }
-        val showModel = expanded && !compact
+        val showModel = !duplex && expanded && !compact
         if ((model.visibility == View.VISIBLE) != showModel)
             model.visibility = if (showModel) View.VISIBLE else View.GONE
         if (p.width != width) {
@@ -896,6 +929,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 setStroke(dp(1), Color.GRAY)
             }
         listOf(status, shrink, pause, hold, send, model, draft).forEach { it.setTextColor(ink) }
+        panel?.theme(ink)
         end.setTextColor(if (dark) 0xffff9999.toInt() else 0xffa51428.toInt())
         mode()
         invalidatePosition()
@@ -920,7 +954,12 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         row.addView(toggle, dp(48), dp(48))
         for (v in listOf(draft, hold)) row.addView(v, LinearLayout.LayoutParams(0, -1, 1f))
         row.addView(send, dp(48), -1)
-        root.addView(row, -1, dp(48))
+        if (panel == null) root.addView(row, -1, dp(48))
+        else {
+            model.visibility = View.GONE
+            end.contentDescription = "结束全双工会话并关闭"
+            root.addView(panel, -1, -2)
+        }
         hold.setOnTouchListener { _, e -> touch(e) }
         draft.addTextChangedListener(
             object : TextWatcher {
@@ -984,6 +1023,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
     }
 
     fun close() {
+        panel?.close()
         ops.stopWatchingMode(micMode)
         main.removeCallbacksAndMessages(null)
         root.removeCallbacks(settle)

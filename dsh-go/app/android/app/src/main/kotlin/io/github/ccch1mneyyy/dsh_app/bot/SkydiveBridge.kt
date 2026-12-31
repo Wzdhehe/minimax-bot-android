@@ -54,6 +54,7 @@ internal object SkydiveBridge {
 
     fun attach(a: Activity) {
         activity = WeakReference(a)
+        plugin?.attach(a)
         if (permissionUntil > SystemClock.elapsedRealtime()) {
             permissionUntil = 0
             if (opened) permission(a)
@@ -82,9 +83,56 @@ internal object SkydiveBridge {
         return false
     }
 
-    fun register(bus: BinaryMessenger) {
+    private var plugin: DuplexPlugin? = null
+    val duplex get() = current?.profile != null
+    fun visibleActivity() = activity.get()
+    fun updated(profile: DuplexProfile) {
+        current?.takeIf { it.profile?.binding == profile.binding }?.let { it.profile = profile }
+    }
+
+    fun openWindow(sid: String?, profile: DuplexProfile?): Map<String,String> {
+        val s = current
+        require(s == null || (!s.dead && profile?.binding == s.profile?.binding))
+        val service = requireNotNull(BunnyPhoneHost.service)
+        require(activity.get() != null)
+        require(
+            !service
+                .getSystemService(KeyguardManager::class.java)!!
+                .isKeyguardLocked
+        )
+        val owner =
+            s
+                ?: run {
+                    val target =
+                        requireNotNull(BunnyPhoneHost.target(service))
+                    require(
+                        service
+                            .getSystemService(UserManager::class.java)!!
+                            .userProfiles
+                            .size == 1
+                    )
+                    require(!BunnyPhoneHost.busy())
+                    val key =
+                        sid?.takeIf { it.isNotBlank() }
+                            ?: UUID.randomUUID().toString()
+                    require(
+                        key.length <= 256 &&
+                            used.size < 4096 &&
+                            used.add(key)
+                    )
+                    Session(service, key, target, profile).also {
+                        current = it
+                        it.mount()
+                    }
+                }
+        owner.window.expand(true)
+        return mapOf("sessionId" to owner.id)
+    }
+
+    fun register(bus: BinaryMessenger, context: Context) {
         messenger?.let { unregister(it) }
         messenger = bus
+        plugin = DuplexPlugin(context, bus)
         channel =
             MethodChannel(bus, "bunny/skydive").apply {
                 setMethodCallHandler { call, result ->
@@ -94,42 +142,7 @@ internal object SkydiveBridge {
                     try {
                         val reply: Any? =
                             when (call.method) {
-                                "open" -> {
-                                    val service = requireNotNull(BunnyPhoneHost.service)
-                                    require(activity.get() != null)
-                                    require(
-                                        !service
-                                            .getSystemService(KeyguardManager::class.java)!!
-                                            .isKeyguardLocked
-                                    )
-                                    val owner =
-                                        s
-                                            ?: run {
-                                                val target =
-                                                    requireNotNull(BunnyPhoneHost.target(service))
-                                                require(
-                                                    service
-                                                        .getSystemService(UserManager::class.java)!!
-                                                        .userProfiles
-                                                        .size == 1
-                                                )
-                                                require(!BunnyPhoneHost.busy())
-                                                val key =
-                                                    sid?.takeIf { it.isNotBlank() }
-                                                        ?: UUID.randomUUID().toString()
-                                                require(
-                                                    key.length <= 256 &&
-                                                        used.size < 4096 &&
-                                                        used.add(key)
-                                                )
-                                                Session(service, key, target).also {
-                                                    current = it
-                                                    it.mount()
-                                                }
-                                            }
-                                    owner.window.expand(true)
-                                    mapOf("sessionId" to owner.id)
-                                }
+                                "open" -> openWindow(sid, null)
                                 "prepareVoice" -> {
                                     val a = activity.get()
                                     if (a != null && a.hasWindowFocus() && s != null && s.id == sid &&
@@ -185,6 +198,8 @@ internal object SkydiveBridge {
         if (bus !== messenger) return
         channel?.setMethodCallHandler(null)
         channel = null
+        plugin?.close()
+        plugin = null
         messenger = null
         used.clear()
         shutdown()
@@ -253,7 +268,7 @@ internal object SkydiveBridge {
         }
     }
 
-    internal class Session(val service: BunnyPhoneService, val id: String, val target: String) {
+    internal class Session(val service: BunnyPhoneService, val id: String, val target: String, @Volatile var profile: DuplexProfile?) {
         val fence = SkyFence(id)
         val targetId = UUID.randomUUID().toString()
         var page = 0L
@@ -279,7 +294,7 @@ internal object SkydiveBridge {
         @Volatile var dead = false
         @Volatile var paused = false
         @Volatile private var active = false
-        private var left = false
+        @Volatile private var left = false
         lateinit var window: SkyWindow
         private val screen =
             object : BroadcastReceiver() {
@@ -291,7 +306,13 @@ internal object SkydiveBridge {
                 }
             }
 
+        fun streamAllowed() = runCatching {
+            active && !left && !dead && window.available &&
+                profile?.current(service) == true && valid() && service.safeForResume(target)
+        }.getOrDefault(false)
+
         fun mount() {
+            if (profile != null) fence.render(id,"",0L)
             window = SkyWindow(this)
             service.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
             window.mount()
@@ -302,7 +323,7 @@ internal object SkydiveBridge {
                 !paused &&
                 active &&
                 ::window.isInitialized &&
-                window.available &&
+                window.available && (profile == null || window.duplexRunning) &&
                 !window.editing &&
                 fence.revision >= 0 &&
                 (forGrant || !fence.pending())
@@ -333,6 +354,10 @@ internal object SkydiveBridge {
 
         fun emit(type: String, stamp: SkyStamp = stamp(), value: Any? = null) {
             if ((dead || left) && type !in setOf("close", "voiceCancelled", "pause")) return
+            if (profile != null) {
+                if (::window.isInitialized) window.engineEvent(type, value as? String)
+                return
+            }
             val data =
                 mutableMapOf<String, Any>(
                     "sessionId" to id,
@@ -413,6 +438,7 @@ internal object SkydiveBridge {
         fun render(a: Map<*, *>): Boolean {
             val run = a["runId"] as? String ?: ""
             val revision = (a["revision"] as? Number)?.toLong() ?: return false
+            if (profile != null && (a["sessionId"]!=id || !window.duplexRunning || !streamAllowed())) return false
             if (dead || left || !fence.render(id, run, revision)) return false
             val offer = a["approval"] as? Map<*, *>
             if (offered != offer) approved = null
