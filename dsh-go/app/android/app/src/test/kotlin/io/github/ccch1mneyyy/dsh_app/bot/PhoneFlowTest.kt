@@ -39,6 +39,15 @@ class PhoneFlowTest {
     private fun approve() = gate.approve(id,PhonePlan(plan).question,app!!)
     private fun send(data:JSONObject) = gate.handle(data,{app},{surface},{cancelled})
     private fun step(i:Int,key:String="session1") = send(JSONObject().put("phone","step").put("session",key).put("index",i))
+    @Test fun skydiveNeverFallsBackToLaunchingTheSelectedApp() {
+        val command = "perm_sky-12345678"
+        gate.approve(command, PhonePlan(plan).question, app!!)
+        val result = send(start.put("approval", command))
+        assertFalse(result.getBoolean("ok"))
+        assertEquals("app_not_visible", result.getString("error"))
+        assertTrue(calls.isEmpty())
+        assertFalse(gate.busy())
+    }
     @Test fun seekStopsAtFirstMatchAndNeverRetriesAnUnchangedPage() {
         val moves = mutableListOf<String>()
         var pages = listOf("A","B","C","D","E")

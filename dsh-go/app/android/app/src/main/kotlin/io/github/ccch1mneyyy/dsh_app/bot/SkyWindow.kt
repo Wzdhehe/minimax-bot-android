@@ -395,6 +395,35 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         if (!owner.paused && input?.active == null) notice(activity)
     }
 
+    private val review = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+    private var reviewId: String? = null
+
+    private fun showReview(offer: Map<*, *>?) {
+        val command = offer?.get("commandId") as? String
+        val question = offer?.get("question") as? String
+        val key = command?.takeIf { offer["op"] == "phone_flow" && !question.isNullOrBlank() }
+        if (key == reviewId) return
+        reviewId = key
+        review.removeAllViews()
+        review.visibility = if (key == null) View.GONE else View.VISIBLE
+        if (key != null) {
+            val text = TextView(c).apply {
+                setTextColor(ink)
+                this.text = question
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+            }
+            review.addView(ScrollView(c).apply { addView(text) }, -1, dp(88))
+            val buttons = LinearLayout(c)
+            for (allow in listOf(false, true)) {
+                buttons.addView(label(if (allow) "允许一次" else "拒绝") {
+                    if (reviewId == key && !holding()) owner.decide(key, allow)
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            review.addView(buttons)
+        }
+        invalidatePosition()
+    }
+
     fun render(a: Map<*, *>) {
         activity = (a["activity"] as? String)?.take(48)?.ifBlank { null } ?: "待命"
         if (owner.ready() && input?.active == null && status.text != activity) notice(activity)
@@ -424,6 +453,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
                 }
             }
         }
+        showReview(a["approval"] as? Map<*, *>)
         if (!a.containsKey("caption")) return
         val cap = a["caption"] as? Map<*, *> ?: return clear()
         val done = cap["final"] == true
@@ -491,7 +521,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         when (type) {
             "recordingStarted" -> {
                 hold.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                maximumMs = (a["maxDurationMs"] as? Number)?.toLong() ?: 0L
+                maximumMs = (a["limitSeconds"] as? Number)?.toLong()?.times(1000) ?: 60000L
                 start = SystemClock.elapsedRealtime()
                 tick.run()
             }
@@ -860,6 +890,7 @@ internal class SkyWindow(private val owner: SkydiveBridge.Session) {
         status.setOnTouchListener { _, e -> drag(e) }
         for (v in listOf(model, shrink, pause, end)) header.addView(v, dp(48), -1)
         root.addView(header, -1, dp(48))
+        root.addView(review, -1, -2)
         options.addView(choices)
         options.visibility = View.GONE
         root.addView(options, -1, dp(48))

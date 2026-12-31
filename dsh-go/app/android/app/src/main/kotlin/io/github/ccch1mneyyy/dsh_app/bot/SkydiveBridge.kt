@@ -38,7 +38,17 @@ internal object SkydiveBridge {
     val opened
         get() = current != null
 
-    var voiceFactory: ((Context, (Map<String, Any>) -> Unit) -> SkyVoice)? = null
+    val voiceFactory: ((Context, (Map<String, Any>) -> Unit) -> SkyVoice)? = { context, emit ->
+        val voice = SkydiveVoice(context, emit)
+        object : SkyVoice {
+            override fun start(id: SkyStamp) {
+                voice.start(id.session, id.run, id.revision, id.press)
+            }
+            override fun finish(id: String) { voice.finish(id) }
+            override fun cancel(id: String) { voice.cancel(id) }
+            override fun dispose() { voice.dispose() }
+        }
+    }
 
     fun attach(a: Activity) {
         activity = WeakReference(a)
@@ -118,6 +128,15 @@ internal object SkydiveBridge {
                                     owner.window.expand(true)
                                     mapOf("sessionId" to owner.id)
                                 }
+                                "target" -> s?.proof(args) ?: mapOf("ready" to false)
+                                "halt" -> {
+                                    val cmd = args["commandId"] as? String
+                                    val status = if (s == null || !s.matches(args) || cmd.isNullOrBlank() ||
+                                        args["op"] !in listOf("pause", "cancel") ||
+                                        s.offered?.get("commandId") != cmd || s.offered?.get("op") != args["op"])
+                                        "stale" else s.pause(false)
+                                    mapOf("commandId" to cmd, "status" to status)
+                                }
                                 "handoff" -> {
                                     val cmd = args["commandId"] as? String ?: ""
                                     val status =
@@ -182,6 +201,10 @@ internal object SkydiveBridge {
         current?.pause()
     }
 
+    fun changed(pkg: String?) {
+        current?.let { if (it.target == pkg) it.page++ }
+    }
+
     fun foreground(pkg: String?) {
         current?.foreground(pkg)
     }
@@ -194,8 +217,11 @@ internal object SkydiveBridge {
             return
         }
         ensurePhone(
-            s.ready() &&
-                s.valid() &&
+            s.ready(forGrant = true) && s.valid() && s.samePage(args) &&
+                s.approved == args["commandId"] && s.approved != null &&
+                s.offered?.get("requestId") == args["id"] &&
+                s.offered?.get("question") == args["question"] &&
+                (s.offered?.get("read") == true || s.fence.activate(s.approved!!)) &&
                 args["overlaySession"] == s.id &&
                 args["runId"] == s.fence.run &&
                 (args["revision"] as? Number)?.toLong() == s.fence.revision,
@@ -218,6 +244,27 @@ internal object SkydiveBridge {
 
     internal class Session(val service: BunnyPhoneService, val id: String, val target: String) {
         val fence = SkyFence(id)
+        val targetId = UUID.randomUUID().toString()
+        var page = 0L
+        var offered: Map<*, *>? = null
+        var approved: String? = null
+        private fun pageId() = "$page:${service.rootInActiveWindow?.windowId}"
+        fun matches(a: Map<*, *>) = !dead && !left && a["sessionId"] == id &&
+            a["runId"] == fence.run && (a["revision"] as? Number)?.toLong() == fence.revision
+        fun samePage(a: Map<*, *>) = a["targetId"] == targetId && a["app"] == target &&
+            a["pageId"] == pageId() && service.safeForResume(target)
+        fun proof(a: Map<*, *>): Map<String, Any> {
+            if (!matches(a) || !ready(forGrant = true) || !valid() || !service.safeForResume(target))
+                return mapOf("ready" to false)
+            return mapOf("ready" to true, "sessionId" to id, "runId" to fence.run,
+                "revision" to fence.revision, "app" to target, "targetId" to targetId, "pageId" to pageId())
+        }
+
+        fun decide(cmd: String, allow: Boolean) {
+            if (offered?.get("commandId") != cmd || !ready() || !valid() || approved != null) return
+            approved = if (allow) cmd else null
+            emit(if (allow) "approve" else "deny", value = cmd)
+        }
         @Volatile var dead = false
         @Volatile var paused = false
         @Volatile private var active = false
@@ -239,7 +286,7 @@ internal object SkydiveBridge {
             window.mount()
         }
 
-        fun ready() =
+        fun ready(forGrant: Boolean = false) =
             !dead &&
                 !paused &&
                 active &&
@@ -247,7 +294,7 @@ internal object SkydiveBridge {
                 window.available &&
                 !window.editing &&
                 fence.revision >= 0 &&
-                !fence.pending()
+                (forGrant || !fence.pending())
 
         fun foreground(pkg: String?) {
             if (dead || left) return
@@ -288,10 +335,14 @@ internal object SkydiveBridge {
                     type in setOf("recordingStarted", "recognizing", "transcript")
             )
                 data["pressId"] = stamp.press
+            if (type == "pressStarted") data["targetId"] = targetId
+            if (type == "submit") data["commandId"] = UUID.randomUUID().toString()
             if (value != null)
                 data[
                     when (type) {
                         "select" -> "selection"
+                        "approve", "deny" -> "commandId"
+                        "pause" -> "status"
                         "voiceError" -> "code"
                         else -> "text"
                     }] = value
@@ -316,12 +367,14 @@ internal object SkydiveBridge {
             )
         }
 
-        fun pause() {
+        fun pause(notify: Boolean = true): String {
             paused = true
             val safe = fence.pause()
             BunnyPhoneHost.haltBatch()
             window.paused(safe)
-            emit("pause")
+            val status = if (safe) "stopped" else "unknown"
+            if (notify) emit("pause", value = status)
+            return status
         }
 
         fun resume() {
@@ -347,12 +400,16 @@ internal object SkydiveBridge {
             val run = a["runId"] as? String ?: ""
             val revision = (a["revision"] as? Number)?.toLong() ?: return false
             if (dead || left || !fence.render(id, run, revision)) return false
+            val offer = a["approval"] as? Map<*, *>
+            if (offered != offer) approved = null
+            offered = offer
             window.render(a)
             return true
         }
 
         fun handoff(a: Map<*, *>, cmd: String): String {
-            if (dead || !valid()) return "stale"
+            if (!matches(a) || !valid() || !samePage(a) || approved != cmd ||
+                offered?.get("nextRunId") != a["nextRunId"]) return "stale"
             val before = fence.pending()
             if (!before && !ready()) return "stale"
             val status =

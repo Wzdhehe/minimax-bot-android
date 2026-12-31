@@ -86,6 +86,7 @@ internal class PhonePlan(json: JSONObject) {
 
 internal interface PhoneSurface {
     fun begin(app: String, check: () -> Unit): List<String>
+    fun beginForeground(app: String, check: () -> Unit): List<String> = throw PhoneStop("app_not_visible")
     fun inspect(app: String, check: () -> Unit): List<String>
     fun step(app: String, step: PhoneStep, check: () -> Unit): List<String>
     fun observeFrame(app: String, check: () -> Unit, labels: (List<String>) -> Unit) = screenshot(app,check)
@@ -233,7 +234,9 @@ internal class PhoneGate(private val now: () -> Long, private val id: () -> Stri
                 val labels = when (command) {
                     "start" -> {
                         reply.put("session",session.key)
-                        session.surface.begin(session.plan.app,check)
+                        if (web.getString("approval").startsWith("perm_sky-"))
+                            session.surface.beginForeground(session.plan.app,check)
+                        else session.surface.begin(session.plan.app,check)
                     }
                     "inspect" -> {
                         web.exact("phone","session")

@@ -190,14 +190,22 @@ internal class SkyFence(private val session: String) {
         run = r
         revision = v
         next = null
+        awaitingGrant = null
         return true
     }
 
-    @Synchronized fun pending() = next != null
+    // Allow the new command after its scoped grant, before Node's next render.
+    private var awaitingGrant: String? = null
+    @Synchronized fun activate(command: String): Boolean {
+        if (paused || busy || command != awaitingGrant || next == null) return false
+        awaitingGrant = null
+        return true
+    }
+    @Synchronized fun pending() = awaitingGrant != null
 
     @Synchronized
     fun begin(): Boolean {
-        if (paused || busy || next != null || revision < 0) return false
+        if (paused || busy || pending() || revision < 0) return false
         busy = true
         return true
     }
@@ -235,13 +243,14 @@ internal class SkyFence(private val session: String) {
                 paused ||
                 next != null ||
                 n.isBlank() ||
-                n == r ||
+                (n == r && r.isEmpty()) ||
                 id.isBlank() ||
                 commands.size >= 2048
         )
             return "stale"
-        retired.add(r)
+        if (n != r) retired.add(r)
         next = n
+        awaitingGrant = id
         val result = if (busy) "unknown" else "stopped"
         if (busy) paused = true
         commands[id] = key to result

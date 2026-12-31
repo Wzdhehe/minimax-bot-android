@@ -72,6 +72,11 @@ class BunnyPhoneService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && SkydiveBridge.opened)
             SkydiveBridge.foreground(rootInActiveWindow?.packageName?.toString())
+        if (SkydiveBridge.opened && event != null) when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ->
+                SkydiveBridge.changed(event.packageName?.toString())
+        }
         val owner = foreground ?: return
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -161,7 +166,7 @@ class BunnyPhoneService : AccessibilityService() {
         private fun requireOverlay() = ensurePhone(!closed && overlay?.visible == true,"phone_stopped")
         @Volatile private var closed = false
         private var window = -1
-        private fun show(app: String,check: () -> Unit) {
+        private fun show(app: String,check: () -> Unit, foregroundOnly: Boolean = false) {
             val future = FutureTask<PhoneOverlay> {
                 check()
                 unlocked()
@@ -177,6 +182,11 @@ class BunnyPhoneService : AccessibilityService() {
                 check()
                 requireOverlay()
                 unlocked()
+                if (foregroundOnly) {
+                    ensurePhone(SkydiveBridge.opened && SkydiveBridge.allowed(app) &&
+                        rootInActiveWindow?.packageName?.toString() == app,"app_not_visible")
+                    return@FutureTask
+                }
                 if (SkydiveBridge.opened) {
                     ensurePhone(SkydiveBridge.allowed(app),"app_changed")
                     return@FutureTask
@@ -195,6 +205,21 @@ class BunnyPhoneService : AccessibilityService() {
                 overlay?.close()
                 overlay = null
             }
+        }
+        override fun beginForeground(app: String, check: () -> Unit): List<String> {
+            check()
+            unlocked()
+            ensurePhone(rootInActiveWindow?.packageName?.toString() == app,"app_not_visible")
+            this.app = app
+            show(app,check,true)
+            check()
+            requireOverlay()
+            foreground = this
+            if (closed) { foreground = null; throw PhoneStop("phone_stopped") }
+            val view = snapshot(app)
+            check()
+            window = view.window
+            return view.labels()
         }
         override fun begin(app: String, check: () -> Unit): List<String> {
             this.app = app
