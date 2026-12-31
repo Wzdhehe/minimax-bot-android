@@ -1,0 +1,41 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+00:00 +0: loading dsh-go/tooling/bunny-reliability/v18-audio/bunny_skydive_acceptance_test.dart
+00:00 +0: 15s simulated hold: no input before release, one terminal input, duplicate transcript ignored
+V18AUDIO	PASS	dart_15s_single_input	requests=1
+00:00 +1: duplicate callbacks and bad press fields never duplicate input or mutation
+V18AUDIO	PASS	dart_duplicate_callbacks_single_input	requests=1
+00:00 +2: release before recordingStarted discards delayed voice events
+V18AUDIO	PASS	dart_release_before_started_no_input
+00:00 +3: ASR failure terminal removes press; next press recovers; late transcript ignored
+V18AUDIO	PASS	dart_asr_failure_recovery	requests=1
+00:00 +4: cancelled press and closed controller drop late transcript
+V18AUDIO	PASS	dart_cancel_close_late_transcript_dropped
+00:00 +5: revision/run change mid-press clears old press and rejects old transcript
+V18AUDIO	PASS	dart_old_revision_run_transcript_rejected
+00:00 +6: old target id cannot replay; target change prevents input
+V18AUDIO	PASS	dart_old_target_no_input
+00:00 +7: unready target on transcript closes session without input
+V18AUDIO	INFO	dart_target_required_closes_session	result=false
+00:00 +8: typed submit and voice transcript interleave without duplicate commands
+V18AUDIO	PASS	dart_typed_voice_interleave_unique_commands	requests=2
+00:00 +9: concurrent voice presses preserve FIFO submission order
+V18AUDIO	PASS	dart_press_fifo_order
+00:00 +10: later press transcript flushes after earlier press voiceError
+V18AUDIO	PASS	dart_later_transcript_flushed_after_earlier_voiceError	inputs=1
+00:00 +11: OBSERVED DEFECT: transcript longer than 4096 accepted by native is silently dropped by Dart
+V18AUDIO	PASS	dart_transcript_len_4096_submitted	inputs=1
+V18AUDIO	DEFECT	dart_transcript_len_4097_silently_dropped	inputs=0
+V18AUDIO	DEFECT	dart_transcript_len_5000_silently_dropped	inputs=0
+00:00 +12: blank transcript is accepted by event but never submitted
+V18AUDIO	INFO	dart_blank_transcript_not_submitted	event=true	inputs=0
+00:00 +13: press/seen limits are bounded and reject beyond bounds
+V18AUDIO	INFO	dart_seen_cap_reached_at=4088
+V18AUDIO	PASS	dart_press_seen_limits_bounded
+00:00 +14: close clears press/seen/command state and calls native+call close once
+V18AUDIO	PASS	dart_close_state_cleared_and_reopen
+00:00 +15: Android 14+ simulated prepare: first recording one input; second foreground_required adds none
+V18AUDIO	PASS	dart_android14_sim_first_second_recording	inputs=1
+00:00 +16: All tests passed!
