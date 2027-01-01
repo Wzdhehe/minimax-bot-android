@@ -3,7 +3,7 @@
 set -euo pipefail
 root=product/dsh-go/app/build/app/intermediates
 verifier=control/dsh-go/tooling/bunny-release
-mapfile -t assets < <(find "$root" -type f -path '*/arm64Release/*/mbot/product-manifest.json' | grep -E '/(assets|merged_assets)/arm64Release/' || :)
+mapfile -t assets < <(find "$root" -type f -path '*/arm64Release/mergeArm64ReleaseAssets/mbot/product-manifest.json' | grep -E '/(assets|merged_assets)/arm64Release/' || :)
 mapfile -t libs < <(find "$root" -type f -path '*/stripped_native_libs/arm64Release/*/arm64-v8a/libapp.so')
 find "$root" -type f \( -name product-manifest.json -o -name libapp.so \) | head -40
 if (( ${#assets[@]} != 1 || ${#libs[@]} != 1 )); then
