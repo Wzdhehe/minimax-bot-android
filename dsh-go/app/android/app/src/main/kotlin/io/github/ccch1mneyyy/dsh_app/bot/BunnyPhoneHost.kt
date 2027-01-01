@@ -35,7 +35,8 @@ internal object BunnyPhoneHost {
     private val standalone = PhoneForeground(SystemClock::elapsedRealtime)
 
     fun skyEligible(c: Context, app: String) =
-        classification.eligible(app, canOpen(c), blocked(c)) { supported(c,it) }
+        classification.eligible(app, canOpen(c), blocked(c)) { supported(c,it) } &&
+            SkyProfile.allows(c,app)
 
     fun foreground(c: BunnyPhoneService, pkg: String?) {
         if (service !== c) return
@@ -71,7 +72,7 @@ internal object BunnyPhoneHost {
         foreground(live,live.foregroundPackage())
         return standalone.app?.takeIf { inScope(c,it) }
     }
-    fun inScope(c: Context, app: String) = enabled(c) && service != null && app !in blocked(c) &&
+    fun inScope(c: Context, app: String) = enabled(c) && service != null && app !in blocked(c) && SkyProfile.allows(c,app) &&
         if (SkydiveBridge.opened) SkydiveBridge.page()?.app == app else standalone.app == app
     internal fun blocked(c: Context) = prefs(c).getStringSet("blocked",emptySet()).orEmpty()
 

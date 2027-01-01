@@ -142,6 +142,19 @@ class BunnyLog {
     'tool_loop_limit',
     'tool_not_allowed',
     'unexpected_action',
+    'multiple_actions',
+    'tool_failed',
+    'invalid_field',
+    'invalid_steps',
+    'invalid_options',
+    'page_dns',
+    'page_address_blocked',
+    'page_tls',
+    'page_http',
+    'page_connect',
+    'page_unsupported',
+    'page_rate_limited',
+    'page_redirect',
     'user_control',
     'wait_timeout',
     'web_unavailable',
@@ -218,6 +231,7 @@ class BunnyLog {
     'bunny_task_space_update',
     'ask_user',
     'send_to_user',
+    'discover_tools',
     'cron_create',
     'cron_update',
     'cron_read',
@@ -251,10 +265,15 @@ class BunnyLog {
     'android_location_get',
     'browser_flow',
   };
-  static const _stages = {'turn', 'executor', 'approval', 'tool', 'model'};
+  static const _fields = {'steps','steps[].question','steps[].options','steps[].options[].label','steps[].options[].description',
+    'content','content[]','end_turn','arguments','index','name','actions','id'};
+  static const _reasons = {'expected_array','expected_boolean','invalid_text','limit','extra_field',
+    'standalone_required','not_offered','invalid_json','expected_object','unknown_index','duplicate_index',
+    'conflicting_call','unavailable'};
+  static const _stages = {'validation', 'turn', 'executor', 'approval', 'tool', 'model'};
   static const _modes = {'default', 'auto', 'bypassPermissions'};
   static const _roles = {'assistant', 'task'};
-  static const _phases = {'loading', 'ready', 'timeout', 'network', 'blocked', 'interrupted', 'paused', 'failed'};
+  static const _phases = {'dns','address_blocked','http','connect','tls','redirect','loading', 'ready', 'timeout', 'network', 'blocked', 'interrupted', 'paused', 'failed'};
   final _requests = <String, Map<String, int>>{};
   final _faults = Queue<Map<String, Object>>();
   final _samples = Queue<Map<String, Object>>();
@@ -435,6 +454,7 @@ class BunnyLog {
               'seq',
               'atMs',
               'turn',
+              'turnId',
               'step',
               'approval',
               'queueMs',
@@ -446,6 +466,8 @@ class BunnyLog {
               'rssBytes',
             ])
               if (_number(row[k]) != null) k: row[k] as int,
+            if (_fields.contains(row['field'])) 'field': row['field'] as String,
+            if (_reasons.contains(row['reason'])) 'reason': row['reason'] as String,
             if (_roles.contains(row['role'])) 'role': row['role'] as String,
             if (_stages.contains(row['stage'])) 'stage': row['stage'] as String,
             if (_modes.contains(row['mode'])) 'mode': row['mode'] as String,

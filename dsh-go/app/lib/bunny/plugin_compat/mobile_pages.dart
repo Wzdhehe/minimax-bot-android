@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import '../bunny_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -398,7 +399,7 @@ class _AccountPage extends State<MobileAccountPage> with WidgetsBindingObserver 
                       : () async {
                           await Navigator.push(
                             context,
-                            MaterialPageRoute<void>(builder: (_) => SubscriptionUsage(epoch: state['epoch'])),
+                            BunnySlideRoute<void>.settings(builder: (_) => SubscriptionUsage(epoch: state['epoch'])),
                           );
                           if (mounted) await run('status');
                         },
@@ -407,8 +408,8 @@ class _AccountPage extends State<MobileAccountPage> with WidgetsBindingObserver 
                 title: Text(tr('在模型选择器中显示订阅模型', 'Show subscription models')),
                 subtitle: Text(
                   tr(
-                    'Token Plan / M Plan 按账号权益计费。变更会重启运行时，请先结束任务。随后在 Bunny 顶部选择订阅模型。',
-                    'Token Plan / M Plan usage depends on your subscription. Finish tasks before restarting the runtime.',
+                    'Token Plan / M Plan 按账号权益计费。更改立即生效，进行中的任务不受影响。',
+                    'Token Plan / M Plan usage depends on your subscription. Changes apply immediately without interrupting running tasks.',
                   ),
                 ),
                 value: state['models'] == true,

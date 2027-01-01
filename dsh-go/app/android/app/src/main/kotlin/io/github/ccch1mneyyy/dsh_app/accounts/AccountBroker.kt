@@ -161,21 +161,25 @@ internal object AccountBroker {
                             check(prefs.edit().putBoolean("subscription_enabled",true).commit())
                             android.os.Handler(ctx.mainLooper).post { onSubscriptionDisabled?.invoke(ctx.applicationContext) }
                         }
-                        state+("models" to prefs.getBoolean("subscription_enabled",false))
+                        state+("models" to (prefs.getBoolean("subscription_enabled",false) && prefs.getBoolean("subscription_choice",true)))
                     }
                 }
             "identify" -> {
                 s.resolve(a["epoch"] as String,a["id"] as String,a["force"]==true)
-                synchronized(s){s.status()+("models" to prefs.getBoolean("subscription_enabled",false))}
+                synchronized(s){s.status()+("models" to (prefs.getBoolean("subscription_enabled",false) && prefs.getBoolean("subscription_choice",true)))}
             }
             "models" -> {
                 if(a["enabled"]==true) s.authorize(a["epoch"] as String,false)
                 synchronized(s) {
                 s.checkEpoch(a["epoch"] as String)
 
-                check(prefs.edit().putBoolean("subscription_enabled",a["enabled"]==true)
-                    .putBoolean("subscription_choice",a["enabled"]==true).commit())
-                s.status()+("models" to prefs.getBoolean("subscription_enabled",false))
+                // Hiding a picker row must not revoke an in-flight turn. Sign-out,
+                // unlink and account switches still invalidate native authorization.
+                val visible = a["enabled"] as Boolean
+                val editor = prefs.edit().putBoolean("subscription_choice",visible)
+                if (visible) editor.putBoolean("subscription_enabled",true)
+                check(editor.commit())
+                s.status()+("models" to (prefs.getBoolean("subscription_enabled",false) && prefs.getBoolean("subscription_choice",true)))
             }
             }
             "usage","claim" -> {

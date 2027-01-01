@@ -119,8 +119,20 @@ const bunnyNoStretchScrollBehavior = BunnyNoStretchScrollBehavior();
 /// Slides a pushed page in from the left edge (and back out to the left),
 /// matching the folder button on the left of the Bunny app bar.
 class BunnySlideRoute<T> extends PageRouteBuilder<T> {
-  BunnySlideRoute({required WidgetBuilder builder, super.settings})
-    : super(
+  final bool _fromRight;
+
+  static PageRoute<R> nested<R>(BuildContext context, {required WidgetBuilder builder}) {
+    final parent = ModalRoute.of(context);
+    return parent is BunnySlideRoute && parent._fromRight
+        ? BunnySlideRoute<R>.settings(builder: builder)
+        : MaterialPageRoute<R>(builder: builder);
+  }
+
+  BunnySlideRoute.settings({required WidgetBuilder builder})
+      : this(builder: builder, fromRight: true);
+
+  BunnySlideRoute({required WidgetBuilder builder, super.settings, bool fromRight = false})
+    : _fromRight = fromRight, super(
         transitionDuration: const Duration(milliseconds: 240),
         reverseTransitionDuration: const Duration(milliseconds: 200),
         pageBuilder: (context, animation, secondaryAnimation) => builder(context),
@@ -135,7 +147,7 @@ class BunnySlideRoute<T> extends PageRouteBuilder<T> {
   Widget buildTransitions(BuildContext context, Animation<double> animation,
       Animation<double> secondaryAnimation, Widget child) {
     _curve ??= CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    _position ??= Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(_curve!);
+    _position ??= Tween<Offset>(begin: Offset(_fromRight ? 1 : -1, 0), end: Offset.zero).animate(_curve!);
     return SlideTransition(position: _position!, child: child);
   }
 

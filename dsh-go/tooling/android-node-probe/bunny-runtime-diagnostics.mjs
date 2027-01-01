@@ -9,6 +9,7 @@ const codes = new Set((
   'invalid_provider missing_key invalid_endpoint bunny_model_failed bunny_model_timeout '+
   'context_window_too_small request_too_large reply_limit tool_loop_limit stream_interrupted '+
   'bunny_empty_reply stream_event_limit conflicting_stream_event invalid_action unexpected_action invalid_request '+
+  'invalid_steps invalid_options invalid_field multiple_actions tool_failed page_dns page_address_blocked page_http page_tls page_connect page_redirect page_unsupported page_rate_limited '+
   'tool_not_allowed version_conflict permission_failed permission_expired permission_denied '+
   'permission_outcome_not_recorded stale_approval invalid_approval ask_state_changed '+
   'browser_disabled browser_busy browser_stopped browser_unavailable browser_timeout '+
@@ -26,7 +27,7 @@ const aliases=new Map([
   ['EAI_AGAIN','provider_network'],['insufficient_quota','provider_quota'],
 ]);
 const tools=new Set((
-  'browser phone_flow run_code web_search web_fetch mmx task task_append subagents '+
+  'discover_tools browser phone_flow run_code web_search web_fetch mmx task task_append subagents '+
   'assignment_create assignment_send assignment_stop assignment_cancel bunny_task_space_create '+
   'bunny_task_space_context_write bunny_task_space_update ask_user send_to_user '+
   'cron_create cron_update cron_read cron_delete self_reminder remember work_ledger '+
@@ -79,19 +80,37 @@ export function runtimeDiagnostics(now=Date.now) {
   const salt=randomBytes(32);
   const ticket=id=>typeof id==='string' && id.length>0 && id.length<=256
     ? createHmac('sha256',salt).update(id).digest().readUInt32BE(0) : undefined;
-  function begin(run) {
+  // Process-local correlation. No raw turn IDs or provider-controlled fields.
+  const correlation=id=>typeof id==='string' && id.length>0 && id.length<=256
+    ? createHmac('sha256',salt).update('turn:').update(id).digest().readUIntBE(0,6) : undefined;
+  const fields=error=>{
+    const issue=error?.validation;
+    if(!issue) return {};
+    return {
+      tool:tools.has(issue.tool)?issue.tool:'other',
+      field:['steps','steps[].question','steps[].options','steps[].options[].label','steps[].options[].description','content','content[]','end_turn','arguments','index','name','actions','id'].includes(issue.field)?issue.field:'other',
+      reason:['expected_array','expected_boolean','invalid_text','limit','extra_field','standalone_required',
+        'not_offered','invalid_json','expected_object','unknown_index','duplicate_index','conflicting_call',
+        'unavailable'].includes(issue.reason)?issue.reason:'other',
+    };
+  };
+  function begin(run,id) {
+    const turnId=correlation(id);
     const turn=++turns,role=run.role==='task'?'task':'assistant';
     const starts=new Map();
     const started=now();
     const dt=t=>Math.max(0,now()-t);
     const approval=ticket(run.permission?.requestId);
-    const log=(stage,status,fields)=>add(role,turn,stage,status,{...(approval!=null?{approval}:{}),...fields});
+    const log=(stage,status,fields)=>add(role,turn,stage,status,{...(turnId!=null?{turnId}:{}),...(approval!=null?{approval}:{}),...fields});
     const mode=['default','auto','bypassPermissions'].includes(run.permissionMode)?run.permissionMode:'unknown';
     log('turn','started',{mode});
     if (run.permission) log('approval',run.permission.allow?'allowed':'denied',{
       ...(Number.isSafeInteger(run.permission.claimedAt)?{queueMs:dt(run.permission.claimedAt)}:{}),
       tool:tools.has(run.permission.action)?run.permission.action:'other'});
     return {
+      rejected(error) {
+        log('validation','failed',{code:safeCode(error),...fields(error)});
+      },
       tool(event) {
         const tool=tools.has(event.name)?event.name:'other';
         if (event.phase==='started') {
@@ -126,7 +145,7 @@ export function runtimeDiagnostics(now=Date.now) {
       },
       finish(status,error) {
         log('turn',results.has(status)?status:'unknown',{ms:dt(started),
-          ...(status==='failed'?{code:safeCode(error)}:{})});
+          ...(status==='failed'?{code:safeCode(error),...fields(error)}:{})});
       },
     };
   }
@@ -137,7 +156,13 @@ export function runtimeDiagnostics(now=Date.now) {
       if (approval!=null && ['allowed','denied','queue_cancelled','queue_expired'].includes(status))
         add(role==='task'?'task':'assistant',0,'approval',status,{approval});
     },
-    failure(role,error) { add(role==='task'?'task':'assistant',0,'executor','failed',{code:safeCode(error)}); },
+    failure(role,error,id) {
+      const turnId=correlation(id);
+      const prior=turnId==null?null:failures.findLast(r=>r.turnId===turnId && r.stage==='turn');
+      const {field,reason,tool}=prior??{};
+      add(role==='task'?'task':'assistant',prior?.turn??0,'executor','failed',{
+        code:safeCode(error),...(turnId!=null?{turnId}:{}),...(field?{field,reason,tool}:{})});
+    },
     snapshot() {
       sample(true);
       return {events:events.slice(),failures:failures.slice(),samples:samples.slice()};

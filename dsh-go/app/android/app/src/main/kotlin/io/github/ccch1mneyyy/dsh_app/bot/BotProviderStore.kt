@@ -106,7 +106,10 @@ internal class BotProviderStore(private val context: Context) {
                 modelSettings = modelSettings(row),
             )
         }
-        val extra = if (subscriptionEnabled()) listOf(subscriptionRow()) else emptyList()
+        // Keep only public model metadata available for hot picker updates.
+        val extra = if (context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview")
+            listOf(subscriptionRow().copy(enabled = subscriptionEnabled() && prefs.getBoolean("subscription_choice",true)))
+        else emptyList()
         return GuestProviderCatalog.encode(
             providers + extra,
             prefs.getString("default_provider_v2", null),
@@ -175,7 +178,7 @@ internal class BotProviderStore(private val context: Context) {
     }
 
 
-    private fun subscriptionEnabled() = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview" &&
+    internal fun subscriptionEnabled() = context.packageName == "io.github.ccch1mneyyy.dsh_app.bunny.preview" &&
         prefs.getBoolean("subscription_enabled",false) &&
         io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.signedIn(context)
 

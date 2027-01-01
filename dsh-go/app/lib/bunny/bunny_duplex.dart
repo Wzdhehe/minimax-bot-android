@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'bunny_theme.dart';
 import 'bunny_duplex_agent.dart' as agent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -113,7 +114,7 @@ class _Modes extends State<BunnyDuplexSettings> {
     try {
       if (real) await call('protect', const {});
       if (!mounted) return;
-      final page = MaterialPageRoute<Map>(
+      final page = BunnySlideRoute<Map>.settings(
         builder: (_) => _Editor(initial: state, call: call, link: widget.link),
       );
       final next = await Navigator.push(context, page);

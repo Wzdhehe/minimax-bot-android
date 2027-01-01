@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import '../bunny_theme.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -342,7 +343,7 @@ class _Market extends State<BunnyMarketPage> {
           action != 'installed' &&
           d['needsLogin'] == true &&
           widget.accountPage != null) {
-        await Navigator.push<void>(context, MaterialPageRoute(builder: widget.accountPage!));
+        await Navigator.push<void>(context, BunnySlideRoute<void>.settings(builder: widget.accountPage!));
         if (mounted && id == epoch && visible) await sync();
         return;
       }

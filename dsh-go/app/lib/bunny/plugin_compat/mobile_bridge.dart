@@ -13,8 +13,15 @@ import 'plugins_page.dart';
 
 typedef MobileCall = Future<Map<String, dynamic>> Function(String, [Map<String, dynamic>?]);
 const _channel = MethodChannel('minimax/bot-settings');
-Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) =>
-    _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
+Future<void> Function(bool)? updateSubscriptionPicker;
+
+Future<dynamic> accountCall(String op, [Map<String, dynamic> fields = const {}]) async {
+  final result = await _channel.invokeMethod('bunnyAccount', {...fields, 'op': op});
+  if (op == 'models' && result is Map && result['models'] is bool) {
+    await updateSubscriptionPicker?.call(result['models'] as bool);
+  }
+  return result;
+}
 
 class MobileAdmin
     implements

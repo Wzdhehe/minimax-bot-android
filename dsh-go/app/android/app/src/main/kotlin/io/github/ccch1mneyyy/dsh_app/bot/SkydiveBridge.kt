@@ -123,27 +123,26 @@ internal object SkydiveBridge {
         current?.takeIf { it.profile?.binding == profile.binding }?.let { it.profile = profile }
     }
 
+    internal class OpenError(val code: String): IllegalStateException()
+    private fun checkOpen(ok: Boolean, code: String) {
+        if (!ok) throw OpenError(code)
+    }
+
     fun openWindow(sid: String?, profile: DuplexProfile?): Map<String,String> {
         val s = current
         require(s == null || (!s.dead && profile?.binding == s.profile?.binding))
-        val service = requireNotNull(BunnyPhoneHost.service)
-        require(activity.get() != null)
-        require(
+        val service = BunnyPhoneHost.service ?: throw OpenError("sky_disconnected")
+        checkOpen(BunnyPhoneHost.canOpen(service), "sky_disabled")
+        checkOpen(activity.get() != null, "sky_background")
+        checkOpen(
             !service
                 .getSystemService(KeyguardManager::class.java)!!
-                .isKeyguardLocked
+                .isKeyguardLocked, "sky_locked"
         )
         val owner =
             s
                 ?: run {
-                    require(BunnyPhoneHost.canOpen(service))
-                    require(
-                        service
-                            .getSystemService(UserManager::class.java)!!
-                            .userProfiles
-                            .size == 1
-                    )
-                    require(!BunnyPhoneHost.busy())
+                    checkOpen(!BunnyPhoneHost.busy(),"sky_busy")
                     val key =
                         sid?.takeIf { it.isNotBlank() }
                             ?: UUID.randomUUID().toString()
@@ -216,11 +215,11 @@ internal object SkydiveBridge {
                                 else -> return@setMethodCallHandler result.notImplemented()
                             }
                         result.success(reply)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
                         if (s == null || sid == s.id) shutdown()
                         result.error(
-                            "skydive_unavailable",
-                            "Check target, profile and accessibility",
+                            (e as? OpenError)?.code ?: "skydive_unavailable",
+                            "Skydive unavailable",
                             null,
                         )
                     }

@@ -37,6 +37,15 @@ export function createBunnyPolicyGate(api, readSnapshot) {
   };
 }
 
+// The trusted UI can toggle only the built-in row already supplied by Android.
+export function subscriptionCatalog(descriptor, visible) {
+  const catalog = catalogFromDescriptor(descriptor);
+  if (typeof visible !== 'boolean' || !catalog?.providers.some(p => p.providerId === 'bunny-subscription'))
+    throw Error('bunny_model_unavailable');
+  return {...descriptor, catalog:{...catalog, providers:catalog.providers.map(p =>
+    p.providerId === 'bunny-subscription' ? {...p, enabled:visible} : p)}};
+}
+
 export function resolveBunnyModel(descriptor, selection) {
   const catalog = catalogFromDescriptor(descriptor);
   const projection = projectNativeCatalog(catalog);

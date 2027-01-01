@@ -991,6 +991,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       _refreshSettings();
       return;
     }
+    updateSubscriptionPicker = _syncPicker;
     bunnyLog.watchFrames();
     WidgetsBinding.instance.addObserver(this);
     _browserTask = BunnyBrowser.state.value?['task'] as String?;
@@ -1088,6 +1089,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (updateSubscriptionPicker == _syncPicker) updateSubscriptionPicker = null;
     _skydive?.dispose();
     if (widget.taskChat == null) unawaited(DuplexHost.retire());
     bunnyLog.performance.signal(this,null);
@@ -1374,6 +1376,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
         await client.connect();
         if (!mounted || id != generation) return;
       }
+      final pickerVersion = _pickerVersion;
       final state = await _read('state');
       if (discardRead()) return;
       if (state['preview'] != true) throw const FormatException();
@@ -1472,7 +1475,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           activeId == _activeId &&
           _sameSnapshot(data!, state)) {
         _verifiedState++;
-        data = state;
+        data = pickerVersion == _pickerVersion ? state : {
+          ...state, for (final key in ['models', 'assistant', 'task']) key: data?[key],
+        };
         busy = false;
         if (active['progress'] is int) _progressCount = active['progress'] as int;
         _progressPace.observe(changed: true);
@@ -1510,7 +1515,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       final anchorMax = position?.maxScrollExtent;
       setState(() {
         _verifiedState++;
-        data = state;
+        data = pickerVersion == _pickerVersion ? state : {
+          ...state, for (final key in ['models', 'assistant', 'task']) key: data?[key],
+        };
         _widgetDraft.value = active is Map ? active['widgetDraft'] as String? : null;
         _messages = merged.messages;
         _history = nextIndex;
@@ -1985,23 +1992,34 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     await _pickModel(choice);
   }
 
+  int _pickerVersion = 0;
+  Future<void> _syncPicker(bool visible) async {
+    final scope = _scopeEpoch;
+    final result = await client.call('subscriptionModels', {'visible': visible});
+    if (!mounted || scope != _scopeEpoch) return;
+    setState(() {
+      _pickerVersion++;
+      data = {...?data, for (final key in ['models', 'assistant', 'task']) key: result[key]};
+    });
+  }
+
   Future<void> _preferences() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    await Navigator.of(context).push(BunnySlideRoute<void>(
+    await Navigator.of(context).push(BunnySlideRoute<void>.settings(
       builder: (_) => _BunnyPreferences(home: this),
     ));
   }
 
   Future<void> _setting(String choice) async {
     if (choice == 'notifications') {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
+      await Navigator.of(context).push(BunnySlideRoute<void>.settings(
         builder: (_) => BunnyNotificationsPage(channel: widget.notifications ?? NotifyChannel()),
       ));
       return;
     }
-    if (choice == 'history') return _openHistory('all');
+    if (choice == 'history') return _openHistory('all', fromSettings: true);
     if (choice == 'mmx') {
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BunnyMmxPage()));
+      await Navigator.of(context).push(BunnySlideRoute<void>.settings(builder: (_) => const BunnyMmxPage()));
       if (mounted) await _refreshSettings();
       return;
     }
@@ -2112,8 +2130,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _providers() async {
     final port = _SettingsProviderPort();
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      BunnySlideRoute<void>.settings(
         builder: (_) => MbotProviderSettingsPage(
+          route: <T>({required WidgetBuilder builder}) => BunnySlideRoute<T>.settings(builder: builder),
           port: port,
           allowDefault: false,
           testProvider: (provider, model) async {
@@ -2140,7 +2159,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
   Future<void> _openSettings() async {
     if (!mounted) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      BunnySlideRoute<void>.settings(
         builder: (_) => BunnySettingsPage(settings: settings, tools: _toolState, voiceOnly:true),
       ),
     );
@@ -3005,7 +3024,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     _closeSidebar();
     Navigator.push(context, BunnySlideRoute<void>(builder: (_) => BunnySkyLaunch(
       open: _showSky,
-      settings: (c) => Navigator.push(c, BunnySlideRoute<void>(
+      settings: (c) => Navigator.push(c, BunnySlideRoute<void>.settings(
         builder: (_) => _BunnyPreferences(home: this, pane: _Pane.sky),
       )),
     )));
@@ -3034,9 +3053,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if(mounted) await _sidebarKey.currentState?.reload();
   }
 
-  Future<void> _openNotes() async {
+  Future<void> _openNotes({bool fromSettings = false}) async {
     _closeSidebar();
-    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => BunnyNotesPage(call: _taskCall)));
+    await Navigator.of(context).push(BunnySlideRoute<void>(fromRight: fromSettings, builder: (_) => BunnyNotesPage(call: _taskCall)));
     if (mounted) await _reloadMessages();
   }
 
@@ -3068,14 +3087,14 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     if (mounted) await _reloadMessages();
   }
 
-  Future<void> _openHistory(String scope) async {
-    await Navigator.of(context).push(BunnySlideRoute<void>(builder: (_) => scope == 'all'
-      ? BunnyHistoryHub(call: _taskCall, settings: settings, onDeleted: _afterCleanup, openNotes: _openNotes)
+  Future<void> _openHistory(String scope, {bool fromSettings = false}) async {
+    await Navigator.of(context).push(BunnySlideRoute<void>(fromRight: fromSettings, builder: (_) => scope == 'all'
+      ? BunnyHistoryHub(call: _taskCall, settings: settings, onDeleted: _afterCleanup, openNotes: () => _openNotes(fromSettings: fromSettings))
       : BunnyHistoryPage(
       outsideOnly: true,
       call: _taskCall,
       initialScope: scope,
-      openNotes: _openNotes,
+      openNotes: () => _openNotes(fromSettings: fromSettings),
       onDeleted: _afterCleanup,
     )));
   }

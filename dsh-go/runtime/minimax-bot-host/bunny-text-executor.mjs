@@ -283,7 +283,7 @@ export function createBunnyTextExecutor({
       status = signal.aborted ? 'aborted' : 'failed';
       if (status === 'failed') {
         failure = publicChatCode(error?.code) ?? publicChatCode(error?.message) ??
-          (localCodes.has(error?.message) ? error.message : 'bunny_internal_error');
+          (localCodes.has(error?.code) ? error.code : localCodes.has(error?.message) ? error.message : 'bunny_internal_error');
       }
     }
     if (failure) {
@@ -368,7 +368,7 @@ export function createBunnyTextExecutor({
 
 
 const localCodes = new Set((
-  'multiple_actions invalid_field invalid_request invalid_action unexpected_action invalid_response '+
+  'multiple_actions invalid_steps invalid_options invalid_field invalid_request invalid_action unexpected_action invalid_response '+
   'tool_not_allowed tool_failed tool_loop_limit reply_limit request_too_large stream_interrupted '+
   'stream_event_limit conflicting_stream_event bunny_model_failed bunny_empty_reply bunny_model_unavailable '+
   'bunny_settlement_unknown bunny_submission_unavailable bunny_task_busy bunny_task_invalid bunny_task_interrupted '+

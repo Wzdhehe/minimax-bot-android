@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import '../bunny_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -94,7 +95,7 @@ class UbuntuSettingsTile extends StatelessWidget {
     title: Text(context.l10n.ubuntuTitle),
     subtitle: Text(context.l10n.ubuntuOffline),
     trailing: const Icon(Icons.chevron_right),
-    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const UbuntuPage())),
+    onTap: () => Navigator.push(context, BunnySlideRoute<void>.settings(builder: (_) => const UbuntuPage())),
   );
 }
 

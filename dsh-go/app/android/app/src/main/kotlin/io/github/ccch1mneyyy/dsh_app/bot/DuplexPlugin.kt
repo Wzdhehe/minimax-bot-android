@@ -150,9 +150,10 @@ internal class DuplexPlugin(private val context: Context, bus: BinaryMessenger) 
                                         SkydiveBridge.openWindow(null, profile)
                                     }
                                     result.success(mapOf("opened" to profile.view.enabled))
-                                } catch (_: Exception) {
+                                } catch (e: Exception) {
                                     if (SkydiveBridge.duplex) SkydiveBridge.shutdown()
-                                    failed()
+                                    if (e is SkydiveBridge.OpenError) result.error(e.code, "Skydive unavailable", null)
+                                    else failed()
                                 }
                             } else {
                                 if (writing) SkydiveBridge.updated(profile)

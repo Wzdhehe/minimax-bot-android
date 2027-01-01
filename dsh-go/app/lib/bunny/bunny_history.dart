@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'bunny_tasks.dart';
+import 'bunny_theme.dart';
 import 'bunny_settings.dart';
 
 part 'bunny_history_hub.dart';
@@ -66,7 +67,7 @@ TextSpan _highlight(BuildContext context, String text, String query) {
 Future<void> openHistorySource(BuildContext context, BunnyTaskCall call, String id, [String query = '']) async {
   late final load = call('recall', {'op': 'read', 'message_id': id});
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    BunnySlideRoute.nested<void>(context,
       builder: (context) {
         final l = _labels(context);
         return Scaffold(

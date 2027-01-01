@@ -35,6 +35,7 @@ internal class NativeModelRequestHost(
     private val closeChannels: () -> Unit,
     private val readTimeoutMs: Long = 5_000,
     allowedModels: Set<Pair<String, String>>? = null,
+    private val subscriptionActive: () -> Boolean = { false },
 ) : Binder(), Closeable {
     private val permittedModels = (allowedModels ?: setOf(providerId to modelId)).toSet()
     val session = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
@@ -101,7 +102,7 @@ internal class NativeModelRequestHost(
                     val request = JSONObject(body)
                     val provider = request.get("providerId")
                     val model = request.get("modelId")
-                    if (provider !is String || model !is String || (provider to model) !in permittedModels) {
+                    if (provider !is String || model !is String || !permitsModel(provider, model, permittedModels, subscriptionActive)) {
                         throw ModelBrokerFailure(ModelBrokerCode.INVALID_PROVIDER)
                     }
                     if (revoked.get() || closed.get()) throw ModelBrokerFailure(ModelBrokerCode.CANCELLED)
@@ -144,3 +145,10 @@ internal class NativeModelRequestHost(
     }
     override fun toString() = "NativeModelRequestHost(REDACTED)"
 }
+
+// Only Android can activate the built-in subscription after guest startup.
+// A picker update alone cannot add provider IDs or authorize broker calls.
+internal fun permitsModel(provider: String, model: String, permitted: Set<Pair<String,String>>,
+                          subscriptionActive: () -> Boolean): Boolean =
+    if (provider == "bunny-subscription") model in subscriptionModels && subscriptionActive()
+    else (provider to model) in permitted

@@ -81,7 +81,7 @@ import {
 } from '../../runtime/minimax-bot-host/bunny-context-budget.mjs';
 import { createContextStore } from '../../runtime/minimax-bot-host/bunny-context-store.mjs';
 import { createContextCompactor } from '../../runtime/minimax-bot-host/bunny-context-compaction.mjs';
-import { resolveBunnyModel } from '../../runtime/minimax-bot-host/bunny-access.mjs';
+import { resolveBunnyModel, subscriptionCatalog } from '../../runtime/minimax-bot-host/bunny-access.mjs';
 import { projectNativeCatalog } from '../../runtime/minimax-bot-host/model-catalog-projection.mjs';
 import { readRuntimeDescriptorFd } from '../../runtime/minimax-bot-host/runtime-descriptor.mjs';
 import { createBotFdTransport } from '../../runtime/minimax-bot-host/bot-fd-transport.mjs';
@@ -668,8 +668,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       // Mark synthetic decisions at commit, before context preparation can fail.
       if (current?.permission) patch(messageId,{permissionDecision:true});
     },
-    onFailure: ({ userMessageId, error }) => {
-      diagnostics.failure('assistant',error);
+    onFailure: ({ userMessageId, error, turnId }) => {
+      diagnostics.failure('assistant',error,turnId);
       if (typeof userMessageId !== 'string' || !userMessageId) return;
       const run=current?.userId===userMessageId ? current : null;
       const failure=publicChatCode(run?.failureCode?.code??run?.failureCode)??error;
@@ -1047,7 +1047,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         messages:[{role:'user',content:JSON.stringify({statements,previous})}]});
     },
   });
-  const available = projectNativeCatalog(descriptor.catalog ?? { providers: [] }).upserts.flatMap(row =>
+  let picker = descriptor;
+  const listModels = source => projectNativeCatalog(source.catalog ?? { providers: [] }).upserts.flatMap(row =>
     row.models.map(modelId => {
       const settings = row.modelSettings?.find(s => s.modelId === modelId);
       const mini = /^MiniMax-(M3\.1-Flash|M4(-Highspeed)?|Internal-Model)$/i.test(modelId);
@@ -1059,8 +1060,9 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         efforts:settings?.reasoning === false ? [] : sortEfforts(settings?.effortOptions ?? (mini ? ['low','medium','high','xhigh','max'] : [])),
         name: descriptor.catalog.providers.find(p => p.providerId === row.providerId).name };
     }));
+  const available = listModels(picker);
   function resolve(saved) {
-    const {providerId,modelId} = resolveBunnyModel(descriptor, saved);
+    const {providerId,modelId} = resolveBunnyModel(picker, saved);
     const model = available.find(m => m.providerId === providerId && m.modelId === modelId);
     const override = Number.isSafeInteger(saved?.contextWindow) && saved.contextWindow > 0 && saved.contextWindow <= MAX_CONTEXT_WINDOW
       ? saved.contextWindow : undefined;
@@ -1261,7 +1263,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
       try{return resolve();}catch{return null;}
     },
     available:available.filter(m=>{
-      try{resolveBunnyModel(descriptor,m);return true;}catch{return false;}
+      try{resolveBunnyModel(picker,m);return true;}catch{return false;}
     }),multi:()=>board.skydive(),
     client:streamPool(createNativeProbeClient(models,65000),'main'),context,signal,
     retire:id=>{
@@ -1452,8 +1454,8 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         fileKind: round?.extras?.fileKind, fileSize: round?.extras?.fileSize,
       });
     },
-    onFailure: ({ userMessageId, error }) => {
-      diagnostics.failure('task',error);
+    onFailure: ({ userMessageId, error, turnId }) => {
+      diagnostics.failure('task',error,turnId);
       if (typeof userMessageId === 'string' && userMessageId) patch(userMessageId, { failure: error });
     },
     onReply(ids, meta) {
@@ -2061,6 +2063,13 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     return { ...confirmHistory(identity), active: tasks.hasActiveTasks(), requests, reports: {...taskReports.stats(),replies:chiefWake.revision()} };
   }
   async function mutate(path, body) {
+    if (path === '/subscriptionModels') {
+      const next = subscriptionCatalog(descriptor, body.visible);
+      const rows = listModels(next);
+      picker = next;
+      available.splice(0, available.length, ...rows);
+      return {models:rows, assistant:await selection('assistant'), task:await selection('task')};
+    }
     if(path==='/duplex'){
       if(body.op==='start'&&(openingSky||skydive.busy()))throw Error('busy');
       return duplex.call(body);
@@ -2499,7 +2508,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
     if (!approving) saving = true;
     try {
       if (path === '/test') {
-        const { providerId, modelId } = resolveBunnyModel(descriptor, body);
+        const { providerId, modelId } = resolveBunnyModel(picker, body);
         return await probe.testProvider(providerId, modelId);
       }
       if (path === '/model') {
@@ -2572,7 +2581,7 @@ export async function startPreview(api, { descriptorFd, ownerUid, dataFds, addon
         return reply(200,page);
       }
       if (req.method === 'GET' && req.url === '/bunny/task/inbox') return reply(200, await taskInbox());
-      if (req.method !== 'POST' || !/^\/bunny\/(duplex|skydive|composerCatalog|widgets|plugins|send|stop|model|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
+      if (req.method !== 'POST' || !/^\/bunny\/(duplex|skydive|composerCatalog|widgets|plugins|send|stop|model|subscriptionModels|recall|history|skip|test|permission|files|attachment|notifications|notes|spaces|review|schedules|tasks|task|task\/append|task\/child\/stop|task\/stop|task\/answer|task\/permission)$/.test(req.url) ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(404, {});
       const bytes = [];
       let size = 0;

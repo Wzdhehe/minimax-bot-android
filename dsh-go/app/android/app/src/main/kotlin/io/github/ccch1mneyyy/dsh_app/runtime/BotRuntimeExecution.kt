@@ -146,7 +146,7 @@ internal class BotRuntimeExecution(private val context: Context, private val cha
                 ).also { broker = it }
                 val transport = NativeModelChannels(network.session).also { channels = it }
                 val model = NativeModelRequestHost(uid, selected.first, selected.second, target, transport::open, transport::close,
-                    allowedModels = permitted).also { modelHost = it }
+                    allowedModels = permitted, subscriptionActive = store::subscriptionEnabled).also { modelHost = it }
                 val files = RuntimeFileCommitHost.openBotState(context, "primary", uid, target).also { fileHost = it }
                 val source = RuntimeDatabaseFiles.open(context, layout).also { database = it }
                 source.acquireExecutionLease()

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import '../bunny_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'routing_page.dart';
@@ -100,7 +101,7 @@ class _Sources extends State<ModelSourcesPage> {
   }
 
   void open(WidgetBuilder builder) =>
-      Navigator.push(context, MaterialPageRoute<void>(builder: builder));
+      Navigator.push(context, BunnySlideRoute<void>.settings(builder: builder));
   @override
   Widget build(BuildContext context) {
     final signed = state?['authenticated'] == true;
@@ -191,7 +192,7 @@ class _Sources extends State<ModelSourcesPage> {
                             : () async {
                                 final changed = await Navigator.push<bool>(
                                   context,
-                                  MaterialPageRoute(
+                                  BunnySlideRoute<void>.settings(
                                     builder: (_) => SubscriptionRoutingPage(
                                       snapshot: state!,
                                       save: widget.account.configureRouting,

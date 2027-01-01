@@ -156,6 +156,10 @@ export async function browserResult(run,client,signal,params,approval,frames) {
     }
     if(closing && data.ok)run.onBrowserClosed?.();
     const {browserFrame,...result}=data;
+    if (!data.ok && data.error==='page_address_blocked')
+      result.hint='Address policy denied a non-public or mixed answer. This is not missing consent. Do not bypass or retry.';
+    if (!data.ok && data.error==='page_dns')
+      result.hint='System lookup failed for this navigation. Do not infer a device-wide DNS problem or request authorization again.';
     if(visual && data.ok) {
       if(typeof browserFrame!=='string' || !/^[a-f0-9-]{36}$/.test(browserFrame) || frames.ref) throw Error();
       frames.browser=browserFrame;

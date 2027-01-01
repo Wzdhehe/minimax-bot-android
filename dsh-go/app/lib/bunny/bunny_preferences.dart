@@ -62,12 +62,12 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
       } catch (_) {}
     }
     if (mounted && ModalRoute.isCurrentOf(context) == true) {
-      showLicensePage(context: context, applicationName: 'Bunny', applicationVersion: version);
+      await open(LicensePage(applicationName: 'Bunny', applicationVersion: version));
     }
   }
 
   Future<void> open(Widget page) async {
-    await Navigator.push(context, BunnySlideRoute<void>(builder: (_) => page));
+    await Navigator.push(context, BunnySlideRoute<void>.settings(builder: (_) => page));
   }
 
   Future<void> _read() async {
@@ -444,7 +444,7 @@ class _BunnyPreferencesState extends State<_BunnyPreferences> with AutomaticKeep
                         ),
                       ),
                     ),
-                    tile('notes', Icons.bookmarks_outlined, l.bunnyNotesTitle, action: home._openNotes),
+                    tile('notes', Icons.bookmarks_outlined, l.bunnyNotesTitle, action: () => home._openNotes(fromSettings: true)),
                     tile(
                       'permission',
                       Icons.shield_outlined,

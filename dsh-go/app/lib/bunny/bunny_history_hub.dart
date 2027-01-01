@@ -126,7 +126,7 @@ class _HubState extends State<BunnyHistoryHub> {
   void open({String? task, bool main = false}) async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      BunnySlideRoute.nested<void>(context,
         builder: (_) => BunnyHistoryPage(
           call: widget.call,
           initialScope: main ? 'main' : 'all',

@@ -8,7 +8,7 @@ import 'provider_strings.dart';
 
 class MbotProviderSettingsPage extends StatefulWidget {
   const MbotProviderSettingsPage(
-      {super.key,
+      {super.key, this.route,
       required this.port,
       this.testProvider,
       this.usagePage,
@@ -16,6 +16,7 @@ class MbotProviderSettingsPage extends StatefulWidget {
       this.asrConfigured,
       this.allowDefault = true});
   final bool allowDefault;
+  final ProviderRouteFactory? route;
   final MbotProviderPort port;
   final WidgetBuilder? usagePage;
 
@@ -30,6 +31,9 @@ class MbotProviderSettingsPage extends StatefulWidget {
 }
 
 class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
+  PageRoute<T> _route<T>({required WidgetBuilder builder}) =>
+      widget.route?.call<T>(builder: builder) ?? MaterialPageRoute<T>(builder: builder);
+
   MbotProviderCatalog? _catalog;
   bool _busy = false, _editing = false, _failed = false, _asrReady = false;
   @override
@@ -82,9 +86,10 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
     setState(() => _editing = true);
     try {
       final result = await Navigator.of(context).push<MbotProviderCatalog>(
-          MaterialPageRoute(
+          _route(
               builder: (_) => MbotProviderEditorPage(
-                  port: widget.port, provider: provider)));
+                route: widget.route,
+                port: widget.port, provider: provider)));
       if (mounted && result != null) {
         setState(() {
           _catalog = result;
@@ -115,7 +120,7 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
     if (_busy || _editing) return;
     setState(() => _editing = true);
     try {
-      final route = MaterialPageRoute<MbotModelSettings>(
+      final route = _route<MbotModelSettings>(
           builder: (_) => MbotModelEditorPage(
               model: model,
               otherIds:
@@ -190,7 +195,7 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
           IconButton(
               tooltip: t('usage'),
               onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: widget.usagePage!)),
+                  .push(_route<void>(builder: widget.usagePage!)),
               icon: const Icon(Icons.data_usage)),
         IconButton(
             key: const Key('mbot.provider.add'),
@@ -422,7 +427,7 @@ class _MbotProviderSettingsPageState extends State<MbotProviderSettingsPage> {
                                 ? null
                                 : () async {
                                     await Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
+                                        _route<void>(
                                             builder: widget.asrPage!));
                                     if (mounted) await _readAsr();
                                   },

@@ -24,9 +24,11 @@
           'missing_key' || 'invalid_provider' || 'invalid_endpoint' => label('请检查模型配置', 'Check model settings'),
           'bunny_empty_reply' => label('模型未送达回复，请先核对已有进度', 'No reply delivered. Check existing progress first'),
           'broker_cancelled' => label('已取消', 'Cancelled'),
-          'unexpected_action' ||
-          'invalid_field' ||
-          'multiple_actions' => label('工具参数异常，请核对任务要求', 'Check tool arguments'),
+          'unexpected_action' => label('模型请求了当前不可用的工具', 'The requested tool is unavailable'),
+          'invalid_action' => label('模型返回的工具调用格式有误', 'Malformed model tool call'),
+          'invalid_field' || 'invalid_steps' || 'invalid_options' =>
+            label('模型返回的工具参数未通过校验', 'Model tool arguments failed validation'),
+          'multiple_actions' => label('模型同时调用了需要单独执行的工具', 'Tool calls must be separate'),
           'bunny_model_failed' ||
           'provider_rejected' ||
           'provider_request_failed' ||

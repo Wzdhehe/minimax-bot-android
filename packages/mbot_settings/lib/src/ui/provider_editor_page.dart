@@ -4,8 +4,11 @@ import '../providers/provider_contract.dart';
 import 'provider_model_page.dart';
 import 'provider_strings.dart';
 
+typedef ProviderRouteFactory = PageRoute<T> Function<T>({required WidgetBuilder builder});
+
 class MbotProviderEditorPage extends StatefulWidget {
-  const MbotProviderEditorPage({super.key, required this.port, this.provider});
+  const MbotProviderEditorPage({super.key, this.route, required this.port, this.provider});
+  final ProviderRouteFactory? route;
   final MbotProviderPort port;
   final MbotProvider? provider;
   @override
@@ -13,6 +16,9 @@ class MbotProviderEditorPage extends StatefulWidget {
 }
 
 class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
+  PageRoute<T> _route<T>({required WidgetBuilder builder}) =>
+      widget.route?.call<T>(builder: builder) ?? MaterialPageRoute<T>(builder: builder);
+
   late final _name = TextEditingController(text: widget.provider?.name ?? '');
   late final _base = TextEditingController(
       text: widget.provider?.baseUrl ?? 'https://api.minimax.io/v1');
@@ -66,7 +72,7 @@ class _MbotProviderEditorPageState extends State<MbotProviderEditorPage> {
     setState(() => _editing = true);
     try {
       final value = await Navigator.of(context).push<MbotModelSettings>(
-          MaterialPageRoute(
+          _route(
               builder: (_) => MbotModelEditorPage(
                       model: index == null
                           ? MbotModelSettings(modelId: '')

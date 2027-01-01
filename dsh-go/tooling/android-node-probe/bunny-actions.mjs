@@ -387,12 +387,21 @@ export function fileOf(file, model) {
 }
 
 function card(args) {
-  if (!args || !Array.isArray(args.steps) || !args.steps.length || args.steps.length > 4) throw Error('invalid_steps');
+  const bad=(code,field,reason)=>invalidCall(code,'ask_user',field,reason);
+  const text=(value,max,field)=>{
+    if (typeof value!=='string'||!value.trim()||value.length>max)
+      throw bad('invalid_field',field,'invalid_text');
+    return value.trim();
+  };
+  if (!Array.isArray(args?.steps)) throw bad('invalid_steps','steps','expected_array');
+  if (!args.steps.length || args.steps.length > 4) throw bad('invalid_steps','steps','limit');
   const steps = args.steps.map(step => {
-    const options = step.options ?? [];
-    if (!Array.isArray(options) || options.length > 8) throw Error('invalid_options');
-    return { question: clean(step.question, 500), multiple: step.selectionMode === 'multiple',
-      options: options.map(o => ({ label: clean(o.label, 200), description: o.description ? clean(o.description, 300) : '' })) };
+    const options = step?.options ?? [];
+    if (!Array.isArray(options)) throw bad('invalid_options','steps[].options','expected_array');
+    if (options.length > 8) throw bad('invalid_options','steps[].options','limit');
+    return { question: text(step?.question,500,'steps[].question'), multiple: step.selectionMode === 'multiple',
+      options: options.map(o => ({ label: text(o?.label,200,'steps[].options[].label'),
+        description: o.description ? text(o.description,300,'steps[].options[].description') : '' })) };
   });
   return { steps, createdAt: Date.now(), status: 'pending' };
 }
@@ -1178,8 +1187,22 @@ function deliverTargetState(store, params) {
 }
 
 import {backgroundTurns} from '../../runtime/minimax-bot-host/bunny-background-turns.mjs';
+function invalidCall(code,tool,field,reason) {
+  return Object.assign(Error(code),{validation:{tool,field,reason}});
+}
+function deliveryIssue(action,count) {
+  const {content,end_turn=false}=action.params;
+  const fail=(field,reason)=>invalidCall('invalid_field','send_to_user',field,reason);
+  if(action.overflow) return fail('arguments','limit');
+  if(typeof end_turn!=='boolean') return fail('end_turn','expected_boolean');
+  if(!Array.isArray(content)) return fail('content','expected_array');
+  if(!content.length || content.length>6 || count+content.length>12) return fail('content','limit');
+  if(Object.keys(action.params).some(k=>!['content','end_turn'].includes(k))) return fail('arguments','extra_field');
+  if(content.some(x=>typeof x!=='string'||!x.trim()||x.length>12000||x.includes('\0'))) return fail('content[]','invalid_text');
+}
+
 export async function coordinate(run, options, markRead) {
-  const frames = {trace:options.diagnostics?.begin(run)};
+  const frames = {trace:options.diagnostics?.begin(run,options.turnId)};
   const checkpoint=run.role==='task'?options.checkpoint:null;
   try {
     if(run.selections) {
@@ -1204,6 +1227,7 @@ export async function coordinate(run, options, markRead) {
     frames.trace?.finish(run.ask?.permission?'awaiting_approval':run.ask?'awaiting_user':'completed');
     return result;
   } catch (error) {
+    if(error?.validation) frames.trace?.rejected?.(error);
     frames.trace?.finish(options.signal?.aborted?'aborted':'failed',error);
     throw error;
   } finally {
@@ -1278,6 +1302,7 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
   // A main input (including an Ask answer) starts a fresh delivery scope.
   // Task, helper and system report pipelines retain their own projections.
   const throughSend = run.replyThroughSend === true && !!chief && !!publish;
+  let correctedStep=false;
   let askedForDelivery=false, repairing=false, retriedPreface=false;
   let publishedCount=0;
   const sentCalls=new Set();
@@ -1327,8 +1352,8 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
   let toolSequence = 0;
   let thinkingStep = 0;
   function emitToolCall(event) {
-    if(isWeb(event.name)) event={...event,args:undefined,description:undefined,result:undefined};
     frames.trace?.tool(event);
+    if(isWeb(event.name)) event={...event,args:undefined,description:undefined,result:undefined};
     if (event.phase==='started') run.toolStarted=true;
     if (event.phase==='finished' && event.status==='failed') run.toolFailed=true;
     if(isRemote(event.name)) event={...event,args:undefined,description:undefined,result:undefined};
@@ -1555,6 +1580,8 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
     const completedCalls = new Map();
     const maxArgsFor = name => name === 'run_code' ? MAX_RUN_CODE_ACTION_ARGS : MAX_ACTION_ARGS;
     const newAction = (index, fields) => {
+      if(Number.isInteger(index) && byIndex.has(index))
+        throw invalidCall('invalid_action',fields.name,'index','duplicate_index');
       const entry = { argsJson: '', overflow: false, ...fields };
       actions.push(entry);
       if (Number.isInteger(index)) byIndex.set(index, entry);
@@ -1762,7 +1789,9 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
             appendThinking(typeof e.delta.thinking === 'string' ? e.delta.thinking
               : (typeof e.delta.text === 'string' ? e.delta.text : ''));
           } else if (e.delta?.type === 'input_json_delta') {
-            appendJson((Number.isInteger(e.index) ? byIndex.get(e.index) : undefined) ?? actions.at(-1), e.delta.partial_json);
+            const target=Number.isInteger(e.index)?byIndex.get(e.index):e.index==null && actions.length===1?actions[0]:null;
+            if(!target) throw invalidCall('invalid_action',null,'index','unknown_index');
+            appendJson(target,e.delta.partial_json);
           }
         } else if (e.type === 'content_block_stop') flush();
       } else if (model.apiFormat === 'openai-completions') {
@@ -1775,14 +1804,19 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
           flush();
           for (let pos = 0; pos < calls.length; pos++) {
             const call = calls[pos];
-            if (!call || typeof call !== 'object') continue;
-            const index = Number.isInteger(call.index) ? call.index : (calls.length === 1 ? 0 : pos);
-            let entry = byIndex.get(index);
-            if (!entry) {
-              if (!call.function?.name) continue;
-              entry = { argsJson: '', overflow: false, id: typeof call.id === 'string' && call.id ? call.id : nextCallId(), name: call.function.name };
-              actions.push(entry);
-              byIndex.set(index, entry);
+            if (!call || typeof call !== 'object' || (call.index!=null && !Number.isSafeInteger(call.index)))
+              throw invalidCall('invalid_action',null,'index','unknown_index');
+            const index = call.index ?? pos;
+            if(index<0 || (call.index==null && calls.length===1 && byIndex.size>1))
+              throw invalidCall('invalid_action',null,'index','unknown_index');
+            const entry = byIndex.get(index) ?? newAction(index,{});
+            // The first delta can contain only an id. Bind identity once,
+            // validate the complete call before executing any step.
+            for (const [field,value] of [['id',call.id],['name',call.function?.name]]) {
+              if(value==null || value==='') continue;
+              if(typeof value!=='string' || (entry[field] && entry[field]!==value))
+                throw invalidCall('invalid_action',entry.name,field,'conflicting_call');
+              entry[field]=value;
             }
             appendJson(entry, call.function?.arguments);
           }
@@ -1862,6 +1896,8 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
     if (!blocks.length && !actions.length && !((throughSend || publishedCount) && agent==='assistant'))
       throw Error('bunny_empty_reply');
     for (const entry of actions) {
+      if(typeof entry.name!=='string' || !entry.name) throw invalidCall('invalid_action',null,'name','unavailable');
+      entry.id ??= nextCallId();
       if (entry.overflow) { entry.params = {}; continue; }
       let params;
       if (entry.directArgs !== undefined) {
@@ -1871,15 +1907,19 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
         if (entry.overflow) { entry.params = {}; continue; }
         params = entry.directArgs;
       } else if (entry.argsJson.trim()) {
-        try { params = JSON.parse(entry.argsJson); } catch { throw Error('invalid_action'); }
+        try { params = JSON.parse(entry.argsJson); } catch { throw invalidCall('invalid_action',entry.name,'arguments','invalid_json'); }
       } else params = entry.input ?? {};
-      if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('invalid_action');
+      if (!params || typeof params !== 'object' || Array.isArray(params)) throw invalidCall('invalid_action',entry.name,'arguments','expected_object');
       // Task descriptions are display metadata, never execution or approval inputs.
       if (((agent === 'task' && entry.name!=='task') || entry.name==='browser' || entry.name==='run_code') && Object.hasOwn(params, 'description')) {
         const { description, ...inputs } = params;
         if (typeof description === 'string') entry.description = description.trim().slice(0, 240);
         params = inputs;
       }
+      // Official send_to_user accepts String | String[]. Normalize before
+      // receipt/link validation, never coerce objects or skip the byte budget.
+      if (entry.name==='send_to_user' && typeof params.content==='string')
+        params={...params,content:[params.content]};
       if (entry.name==='browser') params=browserArgs(params);
       if (entry.name === 'browser' && params.action === 'locate' && browserOwner(run) && run.browserVision !== false &&
           (params.input === undefined || (params.input && typeof params.input === 'object' &&
@@ -1916,7 +1956,7 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
     for (const entry of actions) {
       const prior = unique.get(entry.id);
       if (prior && (prior.name!==entry.name || entry.overflow || prior.overflow ||
-          JSON.stringify(prior.params)!==JSON.stringify(entry.params))) throw Error('invalid_action');
+          JSON.stringify(prior.params)!==JSON.stringify(entry.params))) throw invalidCall('invalid_action',entry.name,'id','conflicting_call');
       if (!prior) unique.set(entry.id,entry);
     }
     run.widgetDraft=null;
@@ -2082,6 +2122,26 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
         stepSegments.length=0;
         roundHint='';
       }
+      // The provider may batch calls even when the schema says "alone".
+      // Reject the whole unexecuted step. Only one fresh generation, never
+      // replay the other calls or relax the delivery-only repair scope.
+      if(guarded) {
+        const exclusive=actions.find(a=>a.name==='send_to_user'||a.name==='discover_tools');
+        const unknown=actions.find(a=>!offered.some(t=>t.name===a.name));
+        const issue=unknown?invalidCall('unexpected_action',unknown.name,'name','not_offered')
+          :exclusive && actions.length>1?invalidCall('multiple_actions',exclusive.name,'actions','standalone_required')
+          :exclusive?.name==='send_to_user'?deliveryIssue(exclusive,publishedCount):null;
+        if(issue) {
+          if(correctedStep || repairing || run.permission || run.recovery) throw issue;
+          correctedStep=true;
+          frames.trace?.rejected?.(issue);
+          repairing=issue.message==='invalid_field';
+          roundHint='Previous step rejected before execution: '+issue.message+' ('+issue.validation.field+
+            ', '+issue.validation.reason+'). No call ran. Use one offered tool only. '+
+            'For delivery call send_to_user alone with content an array of 1-6 non-empty strings and end_turn a boolean. Do not repeat prior deliveries.';
+          continue;
+        }
+      }
       if(actions.some(a=>a.name==='discover_tools')){
         if(!discover || actions.length!==1) throw Error('unexpected_action');
         const [a]=actions;
@@ -2128,11 +2188,8 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
         if (agent!=='assistant' || depth || !chief || !publish || actions.length!==1 ||
             !tools.some(t=>t.name==='send_to_user')) throw Error('unexpected_action');
         const a=actions[0], {content,end_turn=false}=a.params;
-        if (a.overflow || typeof end_turn!=='boolean' || !Array.isArray(content) ||
-            !content.length || content.length>6 || publishedCount+content.length>12 ||
-            Object.keys(a.params).some(k=>!['content','end_turn'].includes(k)) ||
-            content.some(x=>typeof x!=='string'||!x.trim()||x.length>12000||x.includes('\0')))
-          throw Error('invalid_field');
+        const issue=deliveryIssue(a,publishedCount);
+        if(issue) throw issue;
         const parts=content.map(x=>x.trim());
         segments.length=0;
         const key=JSON.stringify(parts);
@@ -2176,7 +2233,8 @@ async function coordinateTurn(run, { checkAccount, checkClaim, discoveries, refi
       if (!actions.length || !publishedCount) segments.push(...stepSegments);
       if (!actions.length) return;
       for (const action of actions) {
-        if (!offered.some(t => t.name === action.name && visibleTool(t, notes?.context()??noteContext, recall))) throw Error('unexpected_action');
+        if (!offered.some(t => t.name === action.name && visibleTool(t, notes?.context()??noteContext, recall)))
+          throw invalidCall('unexpected_action',action.name,'name','not_offered');
       }
       if (agent==='assistant' && chief && !depth &&
           actions.some(a=>a.name==='assignment_create' && !Object.hasOwn(a.params,'takes_over') && !Object.hasOwn(a.params,'review_of'))) {

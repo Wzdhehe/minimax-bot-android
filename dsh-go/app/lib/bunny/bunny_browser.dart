@@ -48,8 +48,8 @@ class BunnyBrowser {
   static bool _started = false;
   static int _revision = -1;
   // Retain only a bounded in-memory host summary, never URLs or page text.
-  static final _closed = <String,String>{};
-  static String? summary(String task) => _closed[task];
+  static final _closed = <String,({String host, String? failure})>{};
+  static String? summary(String task) => _closed[task]?.host;
   @visibleForTesting
   static void acceptState(Map next) => _update(next);
 
@@ -71,7 +71,9 @@ class BunnyBrowser {
       final url=old?['committedUrl'] ?? old?['pendingUrl'];
       final host=url is String ? Uri.tryParse(url)?.host : old?['host'];
       _closed.remove(prior);
-      _closed[prior]=host is String ? host : '';
+      final failure = old != null && old['failed'] == true ? old['phase'] : null;
+      _closed[prior]=(host:host is String ? host : '',
+        failure: const {'dns','address_blocked','redirect'}.contains(failure) ? failure as String : null);
       if (_closed.length>32) _closed.remove(_closed.keys.first);
     }
     state.value = next?['task'] is String ? next : null;
@@ -367,10 +369,16 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
     builder: (context, state, _) {
       if (state == null || state['task'] != widget.task) {
         final host=BunnyBrowser.summary(widget.task);
-        if (widget.full) return Center(child: Text(zh ? '浏览已结束' : 'Browser closed'));
+        final closed = switch (BunnyBrowser._closed[widget.task]?.failure) {
+          'dns' => zh ? '网页未打开 · 域名解析失败' : 'Page not opened · DNS lookup failed',
+          'address_blocked' => zh ? '网页未打开 · 解析结果含受限地址，请检查 VPN 地址映射' : 'Restricted address · Check VPN mapping',
+          'redirect' => zh ? '网页未打开 · 重定向受限' : 'Page not opened · Redirect blocked',
+          _ => zh ? '浏览已结束' : 'Browser closed',
+        };
+        if (widget.full) return Center(child: Text(closed));
         if (host==null) return const SizedBox.shrink();
         return ListTile(dense:true,leading:const Icon(Icons.public_outlined),
-          title:Text(zh ? '浏览已结束' : 'Browser closed'),
+          title:Text(closed),
           subtitle:host.isEmpty?null:Text(host,maxLines:1,overflow:TextOverflow.ellipsis));
       }
       final manual = state['manual'] == true;
@@ -386,7 +394,8 @@ class _BrowserCardState extends State<BunnyBrowserCard> {
         'timeout' => l.bunnyBrowserTimeout,
         'blank' => zh ? '没有可显示的正文，网站可能依赖脚本' : 'No visible content. This site may require scripts.',
         'partial' => zh ? '部分资源受限或未加载' : 'Some resources were blocked or unavailable',
-        'dns' => zh ? '域名解析失败或地址受限' : 'DNS failed or address restricted',
+        'dns' => zh ? '系统无法解析域名，请检查网络后重试' : 'DNS lookup failed. Check the connection and retry.',
+        'address_blocked' => zh ? '解析结果含受限地址。如使用 VPN，请检查虚拟地址映射' : 'Restricted address. Check VPN address mapping.',
         'tls' => zh ? '无法建立安全连接' : 'Secure connection failed',
         'http' => zh ? '网站返回错误' : 'Site returned an HTTP error',
         'connect' => zh ? '无法直连网站' : 'Direct connection failed',

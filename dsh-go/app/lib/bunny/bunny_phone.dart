@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import 'bunny_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -213,7 +214,7 @@ class _PluginsState extends State<BunnyPluginsPage> with WidgetsBindingObserver 
   }
 
   Future<void> restrictions() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _BlockedApps()));
+    await Navigator.of(context).push(BunnySlideRoute<void>.settings(builder: (_) => const _BlockedApps()));
     if (mounted) await call('phoneState');
   }
 
@@ -523,6 +524,7 @@ class BunnySkyLaunch extends StatefulWidget {
 
 class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver {
   Map? state;
+  String? problem;
   bool busy = false, failed = false;
   @override
   void initState() {
@@ -544,7 +546,7 @@ class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver 
 
   Future<void> refresh([Future<void> Function()? action]) async {
     if (busy || !mounted) return;
-    setState(() { busy = true; failed = false; });
+    setState(() { busy = true; failed = false; problem = null; });
     try {
       await action?.call();
       if (mounted) {
@@ -553,6 +555,9 @@ class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver 
         state = next;
         BunnyPhone.overlayVisible = state?['overlayOpen'] == true;
       }
+    } on PlatformException catch (e) {
+      failed = true;
+      problem = e.code;
     } on StateError {
       failed = true;
     } on Exception {
@@ -580,7 +585,14 @@ class _SkyLaunchState extends State<BunnySkyLaunch> with WidgetsBindingObserver 
           subtitle: Text(t('开窗不会开启麦克风。禁止使用的应用和系统保护页面不可操作。',
               'Opening keeps the microphone off. Blocked apps and protected screens are off limits.')),
         ),
-        if (failed) Text(t('未能连接，请检查授权和用户资料后重试','Check access and user profile, then retry')),
+        if (failed) Text(switch (problem) {
+          'sky_disconnected' => t('无障碍服务已断开，请重新连接','Reconnect accessibility'),
+          'sky_busy' => t('已有手机操作正在进行','Device control is busy'),
+          'sky_locked' => t('请解锁后重试','Unlock and retry'),
+          'sky_background' => t('请返回 Bunny 后重试','Return to Bunny and retry'),
+          'sky_disabled' => t('请先开启手机操作','Enable device control first'),
+          _ => t('未能打开无障碍悬浮窗，请检查服务连接后重试','Check accessibility and retry'),
+        }),
         FilledButton(
           key: const Key('sky.launch.open'),
           onPressed: busy ? null : () => refresh(ready ? widget.open : enabled && !connected

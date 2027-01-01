@@ -2,6 +2,8 @@
 package io.github.ccch1mneyyy.dsh_app.bot
 
 import android.content.Context
+import io.github.ccch1mneyyy.dsh_app.model.BrowserDns
+import io.github.ccch1mneyyy.dsh_app.model.AddressBlocked
 import android.graphics.*
 import android.view.*
 import android.webkit.*
@@ -25,6 +27,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
     val pendingUrl get() = if (!ready) current ?: retry?.first else null
     @Volatile private var partial = false
     private val network = publicWebClient().newBuilder().callTimeout(8,TimeUnit.SECONDS).build()
+    private val mainNetwork = network.newBuilder().dns(BrowserDns()).build()
     private val worker = Executors.newSingleThreadExecutor()
     private val history = BrowserHistory()
     private val resources=BrowserLoadBudget()
@@ -149,6 +152,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             } catch (ex:Exception) {
                 val reason=when(ex) {
                     is javax.net.ssl.SSLException -> "tls"
+                    is AddressBlocked -> "address_blocked"
                     is java.net.UnknownHostException -> "dns"
                     is java.net.ConnectException -> "connect"
                     is java.net.ProtocolException -> "http"
@@ -210,7 +214,7 @@ internal class BrowserPage(context:Context, val origin:String, private val onSta
             }.build()
             require(request.url.host==origin && visited.add(request.url.toString()))
             if(!main) resources.admit(serial)
-            network.newCall(request).execute().use { response ->
+            (if (main) mainNetwork else network).newCall(request).execute().use { response ->
                 if(response.code in setOf(301,302,303,307,308)) {
                     url=try { BrowserUrls.redirect(origin,checked,requireNotNull(response.header("Location")),visited.size-1) }
                     catch (_:Exception) { error("redirect") }

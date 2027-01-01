@@ -48,7 +48,6 @@ class BotSettingsPlugin : FlutterPlugin {
                             val op=args["op"] as String
                             val data=io.github.ccch1mneyyy.dsh_app.accounts.AccountBroker.handle(
                                 binding.applicationContext, op, args)
-                            if(op=="models") io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeManager.catalogChanged(binding.applicationContext)
                             if(op in setOf("logout","switch","unlink") || (op=="poll" && (data as? Map<*,*>)?.get("authenticated")==true))
                                 BunnyMmx.gate.clear()
                             result.success(data)
