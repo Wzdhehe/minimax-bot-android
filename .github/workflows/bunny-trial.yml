@@ -51,12 +51,25 @@ jobs:
         run: |
           export CODE=$((1000000000 + GITHUB_RUN_NUMBER))
           bash "$POLICY/trial-build.sh"
+      - name: Collect independent input hashes
+        id: staging
+        run: |
+          git -C product restore -- dsh-go/app/android/gradle/wrapper/gradle-wrapper.properties
+          bash "$POLICY/record-staged.sh"
+      - name: Keep short-lived unsigned recovery materials
+        if: always() && steps.build.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-intermediate-do-not-install
+          path: |
+            ${{ runner.temp }}/unsigned.apk
+            ${{ runner.temp }}/inputs.json
+          compression-level: 0
+          retention-days: 1
       - name: Verify staged assets and sign with a disposable certificate
         env:
           EXPECTED: ${{ steps.build.outputs.digest }}
         run: |
-          git -C product restore -- dsh-go/app/android/gradle/wrapper/gradle-wrapper.properties
-          bash "$POLICY/record-staged.sh"
           mkdir incoming inventory
           mv "$RUNNER_TEMP/unsigned.apk" incoming/
           mv "$RUNNER_TEMP/inputs.json" inventory/

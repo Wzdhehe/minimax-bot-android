@@ -3,9 +3,9 @@
 set -euo pipefail
 root=product/dsh-go/app/build/app/intermediates
 verifier=control/dsh-go/tooling/bunny-release
-shopt -s nullglob
-assets=("$root"/{merged_assets,assets}/arm64Release/*/out/mbot/product-manifest.json)
-libs=("$root"/stripped_native_libs/arm64Release/*/out/lib/arm64-v8a/libapp.so)
+mapfile -t assets < <(find "$root" -type f -path '*/arm64Release/*/mbot/product-manifest.json' | grep -E '/(assets|merged_assets)/arm64Release/' || :)
+mapfile -t libs < <(find "$root" -type f -path '*/stripped_native_libs/arm64Release/*/arm64-v8a/libapp.so')
+find "$root" -type f \( -name product-manifest.json -o -name libapp.so \) | head -40
 if (( ${#assets[@]} != 1 || ${#libs[@]} != 1 )); then
   echo "Expected one arm64Release merged assets and stripped libraries directory" >&2
   exit 1

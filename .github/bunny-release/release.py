@@ -393,6 +393,8 @@ def independent(env, signed_digest=None):
         cmd += ['--signed-dir', 'signed', '--controller', env['GITHUB_SHA'],
                 '--run-id', env['GITHUB_RUN_ID'], '--cert-sha256', env['CERT_SHA256']]
     run = subprocess.run(cmd, capture_output=True, timeout=900)
+    if run.returncode:
+        print(run.stdout.decode()[-4000:])
     require(run.returncode == 0, 'C verifier refused APK or invocation')
     data = json.loads(run.stdout)
     require(data.get('schema') == 'bunny-release-v20.3-1' and data.get('mode') == mode
