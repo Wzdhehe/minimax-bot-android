@@ -673,9 +673,13 @@ def static_checks(results: Results, apk: Path, repo: Path) -> bool:
         names = {item.filename for item in files}
 
         def preview_payload() -> None:
-            missing = sorted((B_REQUIRED_PREVIEW | EXTRA_REQUIRED_PREVIEW) - names)
+            required = B_REQUIRED_PREVIEW | EXTRA_REQUIRED_PREVIEW
+            if 'resources.arsc' in names:
+                # Validate compiled resource IDs and actual file paths in verify_manifest.
+                required = required - {'res/xml/bunny_phone.xml', 'res/xml/network_security_config.xml'}
+            missing = sorted(required - names)
             require(not missing, 'missing_preview_payload', ', '.join(missing))
-            empty = sorted(name for name in (B_REQUIRED_PREVIEW | EXTRA_REQUIRED_PREVIEW)
+            empty = sorted(name for name in required
                            if package.getinfo(name).file_size == 0)
             require(not empty, 'empty_preview_payload', ', '.join(empty))
             for required in (
@@ -722,7 +726,9 @@ def static_checks(results: Results, apk: Path, repo: Path) -> bool:
                     info = elf_info(data)
                     if name == 'libapp.so':
                         require(all(symbol in data for symbol in (b'kDartIsolateSnapshotData',
-                                                                  b'kDartIsolateSnapshotInstructions')),
+                                                                  b'kDartIsolateSnapshotInstructions')) or
+                                all(symbol in data for symbol in (b'_kDartSnapshotText', b'_kDartSnapshotData',
+                                                                  b'_kDartSnapshotBuildId')),
                                 'missing_aot_snapshot')
                     if name == 'libnode.so':
                         info['sha256'] = sha256_bytes(data)
@@ -1095,6 +1101,21 @@ def verify_manifest(results: Results, apk: Path, tools: dict[str, Path], build_i
                 'BotRuntimeService must declare specialUse')
     results.step('manifest.foreground_services', foreground_services)
 
+    def compiled_xml(value, logical):
+        if value == '@xml/' + logical:
+            require('res/xml/' + logical + '.xml' in zip_names, 'missing_preview_payload', logical)
+            return True
+        if not value or not re.fullmatch(r'@ref/0x[0-9a-f]{8}', value):
+            return False
+        table = subprocess.check_output([tools['zipalign'].parent/'aapt2', 'dump', 'resources', apk],
+                                        text=True, timeout=90)
+        entry = re.search(r'(?m)^ +resource ' + value[5:] + ' xml/' + logical + r' *\n((?: +\(.*\) \(file\) res/[^ ]+\.xml type=XML\n)+)', table)
+        if not entry or not entry[1].lstrip().startswith('() '):
+            return False
+        paths = re.findall(r'\(file\) (res/[^ ]+\.xml)', entry[1])
+        with zipfile.ZipFile(apk) as z:
+            return bool(paths) and all(n in zip_names and z.getinfo(n).file_size > 0 for n in paths)
+
     def accessibility_service() -> None:
         matches = find_services('bot.BunnyPhoneService')
         require(len(matches) == 1, 'missing_accessibility_service')
@@ -1116,10 +1137,7 @@ def verify_manifest(results: Results, apk: Path, tools: dict[str, Path], build_i
         for child in service:
             if local_name(child.tag) == 'meta-data' and attr(child, 'name') == 'android.accessibilityservice':
                 meta = attr(child, 'resource')
-        require(meta == '@xml/bunny_phone',
-                'accessibility_service_config', 'accessibility meta-data resource missing')
-        resource = 'res/xml/' + meta[len('@xml/'):] + '.xml'
-        require(resource in zip_names, 'accessibility_config_missing', resource)
+        require(compiled_xml(meta, 'bunny_phone'), 'accessibility_service_config', str(meta))
     results.step('manifest.accessibility_service', accessibility_service)
 
     def ubuntu_worker() -> None:
@@ -1158,10 +1176,7 @@ def verify_manifest(results: Results, apk: Path, tools: dict[str, Path], build_i
 
     def resource_files() -> None:
         network = attr(application, 'networkSecurityConfig') or ''
-        require(network == '@xml/network_security_config',
-                'missing_network_security_config', str(network))
-        resource = 'res/xml/' + network[len('@xml/'):] + '.xml'
-        require(resource in zip_names, 'missing_network_security_config', resource)
+        require(compiled_xml(network, 'network_security_config'), 'missing_network_security_config', str(network))
     results.step('manifest.resources', resource_files)
 
 

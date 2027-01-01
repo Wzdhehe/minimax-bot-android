@@ -197,15 +197,26 @@ def manifest(xml, package, code, name=None):
                 for s in services), 'phone opt-in missing')
 
 
-def payload(apk, signed=False):
+def payload(apk, signed=False, sdk=None):
     with zipfile.ZipFile(apk) as z, apk.open('rb') as raw:
         names = set(z.namelist())
-        require(len(names) == len(z.infolist()) and REQUIRED <= names, 'duplicate or missing Runtime/OCR')
+        required = REQUIRED.copy()
+        if sdk and not required <= names:
+            table = subprocess.check_output([sdk/'aapt2', 'dump', 'resources', apk], text=True)
+            for logical in ('bunny_phone','network_security_config'):
+                original = f'res/xml/{logical}.xml'
+                if original in names:
+                    continue
+                entry = re.search(r'(?m)^ +resource 0x[0-9a-f]+ xml/' + logical + r'\s*\n +\(\) \(file\) (res/[^ ]+\.xml) type=XML', table)
+                require(entry is not None, 'missing XML resource ' + logical)
+                required.remove(original)
+                required.add(entry[1])
+        require(len(names) == len(z.infolist()) and required <= names, 'duplicate or missing Runtime/OCR')
         require(sum(e.file_size for e in z.infolist()) <= 2 * 1024**3 and
                 all(not stat.S_ISLNK(e.external_attr >> 16) and e.file_size <= 512 * 1024**2
                     and not e.filename.startswith('/') and '\\' not in e.filename
                     and '..' not in e.filename.split('/') for e in z.infolist()), 'unsafe APK layout')
-        require(all(z.getinfo(name).file_size for name in REQUIRED), 'empty required entry')
+        require(all(z.getinfo(name).file_size for name in required), 'empty required entry')
         require('assets/flutter_assets/kernel_blob.bin' not in names, 'debug Dart payload')
         require(not any(n.startswith('lib/') and not n.startswith(LIB) for n in names), 'wrong ABI')
         require(not any(not signed and re.match(r'META-INF/(?:[^/]+\.(?:SF|RSA|DSA|EC)|SIG-.*)$', n, re.I)
@@ -265,7 +276,7 @@ def incoming(expected):
 
 
 def verify(apk, tools, env, code, signed=False):
-    payload(apk, signed)
+    payload(apk, signed, tools)
     subprocess.run([tools/'zipalign', '-c', '-P', '16', '4', apk], check=True, capture_output=True)
     xml = subprocess.check_output([Path(env['ANDROID_HOME'])/'cmdline-tools/latest/bin/apkanalyzer',
                                    'manifest', 'print', apk], stderr=subprocess.DEVNULL)
