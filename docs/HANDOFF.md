@@ -1613,3 +1613,7 @@ feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/�
 ## V20.1-C · MiniCPM Omni 全双工可靠性 · fix/v20.1-duplex-safety
 
 基线 4b134ef7，产品 446692d1。MCode Red.kt 的切换后旧帧由 1 次入队降至 0 次。DuplexLink 绑定唯一窗口范围、释放手势执行锁并回报暂停安全点，受限时原生关停并通知 Node。全双工设置和启动增加 Android 14+ 检查与分类错误。JVM 87 项、回环引擎 14 项、Node 29 项、Flutter 27 项、独立 Dart 桥和静态分析通过。未连接真实服务，未测试真机或构建 APK。原生事件去重、A 侧超时清理、prepareVoice 结构化失败仍需主控与 A 接线，见 [复现与边界](qa/v20.1-duplex-safety.md)。
+
+## V20.3-A · Release 构建性能 · fix/v20.3-build-performance
+
+从 afdcdae6 独立开发，构建脚本 685f0828。详见 [实测和复现](qa/v20.3-build-performance.md) 与 [B 组工作流补丁](qa/v20.3-build-performance.patch)。未修改工作流、签名及验包。87 项通过，真实 Guest 两次组装逐文件一致。Termux 四个锁定 deb 已遇到 404，空 runner 首次构建前必须准备符合 engine-lock 的旧包。默认只缓存锁定原料，完整 Guest 复用需独立复建并审核匹配工具链的输入和树摘要。未触发正式构建，未验证完整 Release。
