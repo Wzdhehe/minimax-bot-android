@@ -23,58 +23,36 @@ jobs:
             .github/bunny-release
             dsh-go/tooling/bunny-release
           persist-credentials: false
-      - name: Verify pinned Node input
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd "$POLICY"
-          python3 -B -c 'import release,os; release.fetch_node(os.environ)'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ env.TARGET }}
-          path: product
-          fetch-depth: 0
+          path: data
+          sparse-checkout: |
+            dsh-go/runtime/bunny-ubuntu
+            dsh-go/app/android/app/src/bunny/assets/bunny-plugins
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24.22.2
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17.0.17+10'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
-        with:
-          packages: platform-tools
-          log-accepted-android-sdk-licenses: false
-      - name: Build ARM64 Release
-        id: build
-        run: |
-          export CODE=$((1000000000 + GITHUB_RUN_NUMBER))
-          bash "$POLICY/trial-build.sh"
-      - name: Collect independent input hashes
-        id: staging
-        run: |
-          git -C product restore -- dsh-go/app/android/gradle/wrapper/gradle-wrapper.properties
-          bash "$POLICY/record-staged.sh"
-      - name: Keep short-lived unsigned recovery materials
-        if: always() && steps.build.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: unsigned-intermediate-do-not-install
-          path: |
-            ${{ runner.temp }}/unsigned.apk
-            ${{ runner.temp }}/inputs.json
-          compression-level: 0
-          retention-days: 1
-      - name: Verify staged assets and sign with a disposable certificate
+      - name: Install pinned verifier tools
+        run: bash "$POLICY/sdk.sh"
+      - name: Verify immutable trial build 53118909249
         env:
-          EXPECTED: ${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh api repos/Wzdhehe/minimax-bot-android/actions/artifacts/18393353167/zip > recovery.zip
+          echo "cf0bc09aa89b6334ec91fcba473a7056d8f5c263cdbd4b6d3453370c96ae9a86  recovery.zip" | sha256sum -c -
           mkdir incoming inventory
-          mv "$RUNNER_TEMP/unsigned.apk" incoming/
-          mv "$RUNNER_TEMP/inputs.json" inventory/
-          ln -s product data
-          python3 -I "$POLICY/trial.py"
+          unzip -p recovery.zip unsigned.apk > incoming/unsigned.apk
+          unzip -p recovery.zip inputs.json > inventory/inputs.json
+          echo "e0dc14ab571236548ee1c09bb12b3db30e5fe3db6108cc3f578b0eff7db85142  inventory/inputs.json" | sha256sum -c -
+      - name: Disposable signing and verification
+        env:
+          EXPECTED: 9d7ae83da226a250f407b28d5b15972b5695cb289135407dd5d1090d80fe9259
+        run: |
+          # Receipt identifies the source run whose number determined versionCode.
+          env GITHUB_RUN_NUMBER=3 GITHUB_RUN_ID=53118909249 python3 -I "$POLICY/trial.py"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Bunny-V20.3-ARM64-trial
