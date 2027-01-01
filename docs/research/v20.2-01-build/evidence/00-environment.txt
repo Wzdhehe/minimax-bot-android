@@ -1,0 +1,22 @@
+# git identity
+afdcdae6df7b872ad50b36b1ad792d799f83bef6
+qa/v20.2-01-build
+afdcdae6df7b872ad50b36b1ad792d799f83bef6
+?? docs/research/v20.2-01-build/
+?? dsh-go/tooling/bunny-reliability/v20.2-01-build/
+
+# tool versions
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
+v24.22.2
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+Flutter 3.50.3 • channel [user-branch] • https://github.com/flutter/flutter.git
+
+# node artifact 17911705972
+-rw-r--r-- 1 root root 43375866 Jan  1 02:53 /workspace/.tmp-v202-01-build/bunny-node-17911705972.zip
+3046c7d7b1675b443b146ea340c1033bf4c6fdb23b810dbebf2416046c582120  /workspace/.tmp-v202-01-build/bunny-node-17911705972.zip
+fdc0fc7f0fb9fd8c381a75c51da201e6b3e9571b

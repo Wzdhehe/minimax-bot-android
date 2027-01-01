@@ -1,0 +1,16 @@
+# Mirrored Termux debs used because packages.termux.dev returned 404 for these pinned versions
+# sha256 values verified against dsh-go/runtime/bunny-ubuntu/engine-lock.json
+/workspace/.tmp-v202-01-build/runner_temp/inputs/debs/libflac.deb 202828
+d1d6fcac6fd6d15c36f34464cb01d5e2140e321d8448dfc396cd7eb1536b1f6c  /workspace/.tmp-v202-01-build/runner_temp/inputs/debs/libflac.deb
+/workspace/.tmp-v202-01-build/runner_temp/inputs/debs/libngtcp2.deb 179444
+30a30e1ad4d539fb9c2d9885bb22577c10014b9feceff8d3068e1641fb2bf5fd  /workspace/.tmp-v202-01-build/runner_temp/inputs/debs/libngtcp2.deb
+/workspace/.tmp-v202-01-build/runner_temp/inputs/debs/libssh2.deb 219300
+7116d89d473ea508412204f9ee3cb318274bacd96b49218b3d4193778aa3e0f8  /workspace/.tmp-v202-01-build/runner_temp/inputs/debs/libssh2.deb
+/workspace/.tmp-v202-01-build/runner_temp/inputs/debs/ncurses.deb 557792
+f44bbfdc3d42ec0217bffa978309390e59cea5a48a9a83226d4a496c42ad0b99  /workspace/.tmp-v202-01-build/runner_temp/inputs/debs/ncurses.deb
+
+# engine-lock.json entries
+libflac ['pool/main/libf/libflac/libflac_1.5.0-1_aarch64.deb', 'd1d6fcac6fd6d15c36f34464cb01d5e2140e321d8448dfc396cd7eb1536b1f6c']
+libngtcp2 ['pool/main/libn/libngtcp2/libngtcp2_1.27.0_aarch64.deb', '30a30e1ad4d539fb9c2d9885bb22577c10014b9feceff8d3068e1641fb2bf5fd']
+libssh2 ['pool/main/libs/libssh2/libssh2_1.11.1-3_aarch64.deb', '7116d89d473ea508412204f9ee3cb318274bacd96b49218b3d4193778aa3e0f8']
+ncurses ['pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830_aarch64.deb', 'f44bbfdc3d42ec0217bffa978309390e59cea5a48a9a83226d4a496c42ad0b99']

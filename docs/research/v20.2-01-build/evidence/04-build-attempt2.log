@@ -1,0 +1,112 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+Running Gradle task 'assembleArm64Release'...                   
+Warning: Flutter support for your project's Gradle version (9.3.1) will soon be dropped. Please upgrade your Gradle version to a version of at least 9.5.0 soon.
+Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+Potential fix: Your project's gradle version is typically defined in the gradle wrapper file. By default, this can be found at /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/gradle/wrapper/gradle-wrapper.properties. 
+For more information, see https://docs.gradle.org/current/userguide/gradle_wrapper.html.
+
+Warning: Flutter support for your project's Android Gradle Plugin version (Android Gradle Plugin version 9.1.1) will soon be dropped. Please upgrade your Android Gradle Plugin version to a version of at least Android Gradle Plugin version 9.3.1 soon.
+Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+Potential fix: Your project's AGP version is typically defined in the plugins block of the `settings.gradle` file (/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/settings.gradle), by a plugin with the id of com.android.application. 
+If you don't see a plugins block, your project was likely created with an older template version. In this case it is most likely defined in the top-level build.gradle file (/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/build.gradle) by the following line in the dependencies block of the buildscript: "classpath 'com.android.tools.build:gradle:<version>'".
+
+Warning: Flutter support for your project's Kotlin version (2.4.10) will soon be dropped. Please upgrade your Kotlin version to a version of at least 2.4.20 soon.
+Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+Potential fix: Your project's KGP version is typically defined in the plugins block of the `settings.gradle` file (/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/settings.gradle), by a plugin with the id of org.jetbrains.kotlin.android. 
+If you don't see a plugins block, your project was likely created with an older template version, in which case it is most likely defined in the top-level build.gradle file (/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/build.gradle) by the ext.kotlin_version property.
+
+WARNING: Your app uses the following plugins that apply Kotlin Gradle Plugin (KGP): flutter_webrtc
+Future versions of Flutter will fail to build if your app uses plugins that apply KGP.
+
+Please check the changelogs of these plugins and upgrade to a version that supports Built-in Kotlin.
+If no such version exists, report the issue to the plugin. If necessary, here is a guide on filing
+an issue against a plugin: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers#report-incompatible-kotlin-gradle-plugin-usage-to-plugin-authors
+
+If you are a plugin author, please migrate your plugin to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-plugin-authors
+Checking the license for package Android SDK Platform 35 in /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v202-01-build/sdk/licenses
+License for package Android SDK Platform 35 accepted.
+Preparing "Install Android SDK Platform 35 (revision 2)".
+"Install Android SDK Platform 35 (revision 2)" ready.
+Installing Android SDK Platform 35 in /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v202-01-build/sdk/platforms/android-35
+"Install Android SDK Platform 35 (revision 2)" complete.
+"Install Android SDK Platform 35 (revision 2)" finished.
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+Your project is configured with Android NDK 27.3.13750724, but the following plugin(s) depend on a different Android NDK version:
+- android_file_picker requires Android NDK 28.2.13676358
+- connectivity_plus requires Android NDK 28.2.13676358
+- flutter_plugin_android_lifecycle requires Android NDK 28.2.13676358
+- flutter_secure_storage requires Android NDK 28.2.13676358
+- flutter_webrtc requires Android NDK 28.2.13676358
+- image_picker_android requires Android NDK 28.2.13676358
+- jni requires Android NDK 28.2.13676358
+- jni_flutter requires Android NDK 28.2.13676358
+- share_plus requires Android NDK 28.2.13676358
+- shared_preferences_android requires Android NDK 28.2.13676358
+- url_launcher_android requires Android NDK 28.2.13676358
+- webview_flutter_android requires Android NDK 28.2.13676358
+Fix this issue by using the highest Android NDK version (they are backward compatible).
+Add the following to /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/app/build.gradle.kts:
+
+    android {
+        ndkVersion = "28.2.13676358"
+        ...
+    }
+[=========                              ] 25%                                   
+Verified exact product source inputs, assets and Android native libraries
+70 native binaries plus 3 assets, bytes 194705616
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+Font asset "DshIcons.ttf" was tree-shaken, reducing it from 52936 to 48548 bytes (8.3% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "CupertinoIcons.ttf" was tree-shaken, reducing it from 257628 to 844 bytes (99.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 30892 bytes (98.1% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+The message received from the daemon indicates that the daemon has disappeared.
+Build request sent: Build{id=95762610-0b8b-4ebf-8aa3-99f3d3f1e2cc, currentDir=/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android}
+Attempting to read last messages from the daemon log...
+Daemon pid: 8493
+  log file: /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/.tmp-v202-01-build/gradle-home/daemon/9.3.1/daemon-8493.out.log
+----- Last 20 lines from daemon log file - daemon-8493.out.log -----
+- shared_preferences_android requires Android NDK 28.2.13676358
+- url_launcher_android requires Android NDK 28.2.13676358
+- webview_flutter_android requires Android NDK 28.2.13676358
+Fix this issue by using the highest Android NDK version (they are backward compatible).
+Add the following to /run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/android/app/build.gradle.kts:
+
+    android {
+        ndkVersion = "28.2.13676358"
+        ...
+    }
+
+Verified exact product source inputs, assets and Android native libraries
+70 native binaries plus 3 assets, bytes 194705616
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+Font asset "DshIcons.ttf" was tree-shaken, reducing it from 52936 to 48548 bytes (8.3% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "CupertinoIcons.ttf" was tree-shaken, reducing it from 257628 to 844 bytes (99.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 30892 bytes (98.1% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.----- End of the daemon log -----
+
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Gradle build daemon disappeared unexpectedly (it may have been killed or may have crashed)
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+Running Gradle task 'assembleArm64Release'...                    4334.3s
+Gradle task assembleArm64Release failed with exit code 1

@@ -1,0 +1,7 @@
+$ python3 -B dsh-go/tooling/bunny-arm64/gate.py pins
+producer inputs OK 787f087326c9bb4fad2f1fb25cb319e9e89342d5 HEAD afdcdae6df7b872ad50b36b1ad792d799f83bef6
+Metadata only. No binary admitted.
+
+$ python3 -B dsh-go/tooling/bunny-arm64/gate.py verify --sdk "$ANDROID_HOME"
+producer inputs OK 787f087326c9bb4fad2f1fb25cb319e9e89342d5 HEAD afdcdae6df7b872ad50b36b1ad792d799f83bef6
+ARM64 staging verified. APK and device outstanding.

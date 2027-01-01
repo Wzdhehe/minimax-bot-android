@@ -1,0 +1,8 @@
+$ python3 -B "$GITHUB_WORKSPACE/$POLICY/staging.py" inputs (fresh RUNNER_TEMP)
+Archive bytes 43375706 sha256 896cc19d86b134799edfd2ee804b7be45eb2015ea5e57d30e0f082e738ce073f
+Source run 51928171802 787f087326c9bb4fad2f1fb25cb319e9e89342d5 3046c7d7b1675b443b146ea340c1033bf4c6fdb23b810dbebf2416046c582120
+LICENSE 9cc3315dd388a004c225620b30c5806bba3151d5
+LICENSE-nodejs-mobile 1449f766be059b2b5509d188c7a95d0f8cc223d1
+Library 86a5f246fdddbab75e2473cfc7f91ac5917bc92be6bdcd9691c61bd4177ab9af config 0632491c8d4500f00f5cde7b6a2a48d94628d6fcad6910d568712c30d8bd6f2d
+ELF {'needed': ['libm.so', 'libdl.so', 'liblog.so', 'libc++_shared.so', 'libc.so'], 'api': 26, 'loadAlign': 16384}
+Unchanged library, ICU configuration, versions, licenses and producer inputs
