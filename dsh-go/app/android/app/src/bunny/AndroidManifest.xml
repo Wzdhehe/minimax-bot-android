@@ -13,6 +13,13 @@
     </queries>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <application>
+        <provider android:name=".diagnostics.LaunchProbe"
+            android:authorities="${applicationId}.launchprobe"
+            android:exported="false" android:initOrder="1000"/>
+        <activity android:name=".diagnostics.LaunchDiagnosticsActivity"
+            android:exported="false" android:process=":launch_diagnostics"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.Light"/>
         <activity android:name=".accounts.LocationPermissionActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:name=".accounts.CalendarPermissionActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:name=".accounts.McpCallbackActivity" android:exported="true"

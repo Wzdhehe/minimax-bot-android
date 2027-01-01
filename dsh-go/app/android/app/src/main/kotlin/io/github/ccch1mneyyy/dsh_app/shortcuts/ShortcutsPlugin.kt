@@ -86,7 +86,8 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
     private fun publish(recents: List<Recent>): Boolean {
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return false
         return try {
-            val room = (manager.maxShortcutCountPerActivity - STATIC_SHORTCUTS).coerceIn(0, MAX_RECENT)
+            val staticCount = if (context.packageName.endsWith(".bunny.preview")) 3 else STATIC_SHORTCUTS
+            val room = (manager.maxShortcutCountPerActivity - staticCount).coerceIn(0, MAX_RECENT)
             val entry = LauncherIconPlugin.entry(context)
             val shortcuts = recents.take(room).mapIndexed { rank, recent ->
                 chat(

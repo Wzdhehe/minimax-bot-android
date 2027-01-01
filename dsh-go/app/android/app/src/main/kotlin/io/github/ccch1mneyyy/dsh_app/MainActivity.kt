@@ -1,5 +1,6 @@
 package io.github.ccch1mneyyy.dsh_app
 
+import io.github.ccch1mneyyy.dsh_app.diagnostics.LaunchEvidence
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -41,7 +42,9 @@ class MainActivity : FlutterActivity() {
     override fun provideFlutterEngine(context: Context): FlutterEngine {
         val cache = FlutterEngineCache.getInstance()
         cache.get(ENGINE_ID)?.let { return it }
+        if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "ENGINE"
         return FlutterEngine(applicationContext).also { engine ->
+            if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "PLUGINS"
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BotSettingsPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BunnyFileUploadPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BunnyLocalFilesPlugin())
@@ -64,13 +67,16 @@ class MainActivity : FlutterActivity() {
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.islands.IslandsPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.nativemedia.NativeMediaPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.nativefiles.NativeFilesPlugin())
+            if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "BOT_PLUGIN"
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bot.BotRuntimePlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.web.WebFilesPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.launch.LaunchPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.launch.LaunchClipPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.icons.PictureShortcutPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.usage.UsagePlugin())
+            if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "DART_ENTRY"
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+            if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "DART_STARTED"
             cache.put(ENGINE_ID, engine)
         }
     }
@@ -87,6 +93,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 「打开 App 时自动启动」: DSH boots while Flutter starts, not after its first frame.
+        if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "ACTIVITY"
         LaunchStart.onActivityCreate(this)
         // 启动画面: the first activity of a cold start hands the system's launch window to Dart's.
         LaunchScreen.onActivityCreate(this, coldDart = FlutterEngineCache.getInstance().get(ENGINE_ID) == null)
@@ -96,6 +103,7 @@ class MainActivity : FlutterActivity() {
             intent.action = Intent.ACTION_MAIN
             intent.replaceExtras(Bundle())
         }
+        if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "FLUTTER_ATTACH"
         super.onCreate(savedInstanceState)
         applyDeviceOrientation(resources.configuration)
         // Fully transparent system bars, no OEM scrim behind the gesture handle.
@@ -126,6 +134,11 @@ class MainActivity : FlutterActivity() {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         if (requestedOrientation != target) requestedOrientation = target
+    }
+
+    override fun onFlutterUiDisplayed() {
+        if (packageName.endsWith(".bunny.preview")) LaunchEvidence.phase = "FIRST_FRAME"
+        super.onFlutterUiDisplayed()
     }
 
     override fun onResume() {

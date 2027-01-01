@@ -1631,3 +1631,11 @@ feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/�
 ## V20.3-A · Release 构建性能 · fix/v20.3-build-performance
 
 从 afdcdae6 独立开发，构建脚本 685f0828。详见 [实测和复现](qa/v20.3-build-performance.md) 与 [B 组工作流补丁](qa/v20.3-build-performance.patch)。未修改工作流、签名及验包。87 项通过，真实 Guest 两次组装逐文件一致。Termux 四个锁定 deb 已遇到 404，空 runner 首次构建前必须准备符合 engine-lock 的旧包。默认只缓存锁定原料，完整 Guest 复用需独立复建并审核匹配工具链的输入和树摘要。未触发正式构建，未验证完整 Release。
+
+## V20.3 · 独立启动诊断 · fix/v20.3-launch-diagnostics
+
+从 d607af3c0be9d144f65749704204075179da04d9 独立开发。仅提供诊断能力，尚未确认或修复普通点击闪退的根因。Bunny 资源覆盖修正了两个原有静态快捷方式的 targetPackage，并新增长按图标「启动诊断」。主进程早期私有 LaunchProbe 在 API 30+ 尝试为未捕获 Java 异常写入系统 processStateSummary（最多 128 个 ASCII 字节），不含异常消息、参数或文件路径，始终转交原处理器。阶段只代表最后经过的位置，不证明故障归属。没有轮询、磁盘日志、上传、自动复制或额外权限。独立私有 :launch_diagnostics Activity 仅按需查看最近主进程退出记录，不依赖 Flutter、Node 或业务账号。静态快捷方式多占一个桌面名额，动态列表按可用名额缩减。
+
+主控使用同一产品配置重新构建后，在 Android 17 上启动一次再长按图标打开「启动诊断」，按时间确认最新一条。旧安装包没有此入口。临时签名变更可能需要卸载，会丢失本地数据和历史记录。系统可以清理退出记录，极早失败、原生崩溃、OOM 和系统限流可能只有 reason/status 或没有记录。需验证小米桌面支持、R8 后合并 Manifest、实际快捷方式和新对话/语音入口。保留匹配构建的 R8 mapping 供定位。未触发 Actions，未打包或连接设备。
+
+Linux JDK 21、Kotlin 2.2.21 + API 35 编译三个新增诊断文件和 dsh-go/tooling/bunny-arm64/LaunchEvidenceCheck.kt，运行 io.github.ccch1mneyyy.dsh_app.diagnostics.LaunchEvidenceCheckKt 通过（摘要边界、异常链、原处理器回调和 Binder 失败）。python3 -B -m unittest discover -s dsh-go/tooling/bunny-arm64 -p 'test_launch_diagnostics.py' 2 通过，同命令 -p 'test_release*.py' 13 通过。完整 Flutter Activity 与 Gradle 集成尚未编译。

@@ -1,0 +1,35 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="bunny_launch_diagnostics"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/bunny_launch_diagnostics">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.ccch1mneyyy.dsh_app.diagnostics.LaunchDiagnosticsActivity"
+            android:targetPackage="io.github.ccch1mneyyy.dsh_app.bunny.preview" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_chat"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_chat"
+        android:shortcutShortLabel="@string/shortcut_new_chat"
+        android:shortcutLongLabel="@string/shortcut_new_chat">
+        <intent
+            android:action="io.github.ccch1mneyyy.dsh_app.action.NEW_CHAT"
+            android:targetClass="io.github.ccch1mneyyy.dsh_app.shortcuts.EntryActivity"
+            android:targetPackage="io.github.ccch1mneyyy.dsh_app.bunny.preview" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="voice_input"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/shortcut_voice_input"
+        android:shortcutLongLabel="@string/shortcut_voice_input">
+        <intent
+            android:action="io.github.ccch1mneyyy.dsh_app.action.VOICE_INPUT"
+            android:targetClass="io.github.ccch1mneyyy.dsh_app.shortcuts.EntryActivity"
+            android:targetPackage="io.github.ccch1mneyyy.dsh_app.bunny.preview" />
+    </shortcut>
+</shortcuts>
