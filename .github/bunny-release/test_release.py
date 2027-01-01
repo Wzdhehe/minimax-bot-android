@@ -29,6 +29,21 @@ XML = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" pa
 
 
 class Policy(unittest.TestCase):
+    def test_reflective_startup_constructors(self):
+        def dump(replace=None, ctor=''):
+            classes = ''.join(
+                f'<class name="{name.split(".")[-1]}">'
+                + (ctor if name == replace else f'<constructor type="{name}" visibility="public"/>')
+                + '</class>' for name in r.STARTUP_CLASSES)
+            return '<api><package>' + classes + '</package></api>'
+
+        r.startup_constructors(dump())
+        for name in r.STARTUP_CLASSES:
+            for bad in ('', f'<constructor type="{name}" visibility="private"/>',
+                        f'<constructor type="{name}" visibility="public"><parameter type="int"/></constructor>'):
+                with self.subTest(name=name, ctor=bad), self.assertRaisesRegex(r.Refused, re.escape(name)):
+                    r.startup_constructors(dump(name, bad))
+
     def test_source(self):
         self.assertEqual(r.identity(ENV), 1000000018)
         for key, value in [('TARGET', 'main'), ('TARGET', 'b'*39), ('TARGET', 'A'*40), ('TARGET', 'a'*40+'\n'),

@@ -3,6 +3,14 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20.3 · Release 冷启动修复 · fix/v20.3-startup
+
+基于试签控制提交 bd17df75，产品代码与 d607af3c 一致。未合入独立诊断分支。版本 1000000003 的签名 APK 在 AndroidX Startup 初始化 WorkManager 时反射查找 WorkDatabase_Impl 的公开无参构造函数。Android 11 模拟器加载原始 DEX、精简 Context 和清单启动项，复现了 NoSuchMethodException。该故障发生在 MainActivity 创建前。旧 Debug 有此构造函数。
+
+AGP 9.1.1 严格保留规则下只保留类名不够。bunny-release.pro 显式保留上述构造函数和三个 ML Kit 注册类的公开无参构造函数。控制端 release.py 的 verify 使用 Build Tools 36.0.0 dexdump 检查签前和签后 APK。出包必须从修复提交重新编译，并使用包含检查的控制端。旧试签工作流固定读取已损坏的 unsigned.apk。
+
+验证覆盖了 R8 9.1.31 严格模式最小依赖样本。新检查拒绝原签名 APK 和未修复样本，接受使用仓库新规则的样本。控制端 unittest 35 项通过，跳过的签名夹具补配工具后单独通过。尚未完成新版整包及小米 14 Android 17 真机冷启动验证。
+
 ## V20.3 联合候选
 
 基于 afdcdae6，合入 A ebeb56ac、B caf624de 和 C 离线包 5913b000。已适配缓存步骤、签前及签后 CLI 和扩展收据。不要再应用 A 的旧工作流补丁。受保护 main 的控制文件必须同时包含 .github/bunny-release、工作流和 dsh-go/tooling/bunny-release。inputs.json 从构建中间目录独立生成，签前和签后检查均验证同次构建摘要。未更改正式分支或密钥。

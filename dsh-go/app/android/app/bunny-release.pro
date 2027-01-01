@@ -8,3 +8,20 @@
 -keepnames class io.github.ccch1mneyyy.dsh_app.runtime.BotRuntimeService
 -keepnames class io.github.ccch1mneyyy.dsh_app.runtime.IsolatedBotService
 -keepnames class io.github.ccch1mneyyy.dsh_app.accounts.McpCallbackActivity
+
+# Room 2.6.1 builds the WorkManager database name at runtime, then calls
+# getDeclaredConstructor(). R8 full mode can keep the class without its constructor.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
+
+# ML Kit discovers these classes through manifest metadata during process startup.
+-keep class com.google.mlkit.common.internal.CommonComponentRegistrar {
+    public <init>();
+}
+-keep class com.google.mlkit.vision.common.internal.VisionCommonRegistrar {
+    public <init>();
+}
+-keep class com.google.mlkit.vision.text.internal.TextRegistrar {
+    public <init>();
+}

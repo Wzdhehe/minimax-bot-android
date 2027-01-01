@@ -275,8 +275,28 @@ def incoming(expected):
     return apk
 
 
+STARTUP_CLASSES = (
+    'androidx.work.impl.WorkDatabase_Impl',
+    'com.google.mlkit.common.internal.CommonComponentRegistrar',
+    'com.google.mlkit.vision.common.internal.VisionCommonRegistrar',
+    'com.google.mlkit.vision.text.internal.TextRegistrar',
+)
+
+
+def startup_constructors(xml):
+    # Check definitions in the packaged DEX, not string references or R8's mapping.
+    api = ET.fromstring(xml)
+    present = {
+        ctor.get('type') for ctor in api.iterfind('./package/class/constructor')
+        if ctor.get('visibility') == 'public' and ctor.find('parameter') is None
+    }
+    missing = sorted(set(STARTUP_CLASSES) - present)
+    require(not missing, 'missing public no-arg startup constructors: ' + ', '.join(missing))
+
+
 def verify(apk, tools, env, code, signed=False):
     payload(apk, signed, tools)
+    startup_constructors(subprocess.check_output([tools/'dexdump', '-l', 'xml', apk], timeout=120))
     subprocess.run([tools/'zipalign', '-c', '-P', '16', '4', apk], check=True, capture_output=True)
     xml = subprocess.check_output([Path(env['ANDROID_HOME'])/'cmdline-tools/latest/bin/apkanalyzer',
                                    'manifest', 'print', apk], stderr=subprocess.DEVNULL)
