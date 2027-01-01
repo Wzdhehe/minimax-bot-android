@@ -9,7 +9,9 @@
 
 AGP 9.1.1 严格保留规则下只保留类名不够。bunny-release.pro 显式保留上述构造函数和三个 ML Kit 注册类的公开无参构造函数。控制端 release.py 的 verify 使用 Build Tools 36.0.0 dexdump 检查签前和签后 APK。出包必须从修复提交重新编译，并使用包含检查的控制端。旧试签工作流固定读取已损坏的 unsigned.apk。
 
-验证覆盖了 R8 9.1.31 严格模式最小依赖样本。新检查拒绝原签名 APK 和未修复样本，接受使用仓库新规则的样本。控制端 unittest 35 项通过，跳过的签名夹具补配工具后单独通过。尚未完成新版整包及小米 14 Android 17 真机冷启动验证。
+验证覆盖了 R8 9.1.31 严格模式最小依赖样本。新检查拒绝原签名 APK 和未修复样本，接受使用仓库新规则的样本。控制端 unittest 36 项（含签名夹具）和独立验包 20 项通过。
+
+[试签构建 53139587812](https://github.com/Wzdhehe/minimax-bot-android/actions/runs/53139587812) 已从产品提交 0c77c7e2a051 重新编译，控制提交 75d6c9f69b9c 位于 fix/v20.3-startup-trial。版本 1000000005，APK SHA-256 为 `6b55309ea6f7bf7afd5f41652b60b12b88dea1a597dfcd84eae713660a591153`。签前、签后检查及本地 v1/v2/v3 验签通过。Android 11 模拟器通过 app_process 加载新旧签名包中的原始 DEX，逐个执行 getDeclaredConstructor().newInstance()，旧包 4 项 NoSuchMethodException，新包 4 项构造成功。无硬件加速的模拟器在整包安装旧版时系统进程重启，未完成整包冷启动。待小米 14 Android 17 真机确认。一次性证书与旧版不同，不能直接覆盖安装，卸载前须注意数据丢失。
 
 ## V20.3 联合候选
 
