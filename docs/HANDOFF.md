@@ -1641,3 +1641,7 @@ feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/�
 ## V20.3-A · Release 构建性能 · fix/v20.3-build-performance
 
 从 afdcdae6 独立开发，构建脚本 685f0828。详见 [实测和复现](qa/v20.3-build-performance.md) 与 [B 组工作流补丁](qa/v20.3-build-performance.patch)。未修改工作流、签名及验包。87 项通过，真实 Guest 两次组装逐文件一致。Termux 四个锁定 deb 已遇到 404，空 runner 首次构建前必须准备符合 engine-lock 的旧包。默认只缓存锁定原料，完整 Guest 复用需独立复建并审核匹配工具链的输入和树摘要。未触发正式构建，未验证完整 Release。
+
+## V20.4 设备修复 · fix/v20.4-device
+
+基线 1a992cdb，产品提交 d82b6c1c。聊天支持官方单字符串送达并约束混合调用纠正，诊断保留脱敏轮次和字段，浏览器区分受限应答与 DNS 故障。订阅显示走现有认证通道的 subscriptionModels，不重启 guest。设置转场按入口区分，Skydive 在操作目标处复核资料归属。请一起采用 Android、Flutter、Node 与共享设置组件变更。复现、旧用例在 Preview 下的差异、宿主测试与设备缺口见 docs/qa/v20.4-device.md。没有打包、修改签名或使用真实模型。
