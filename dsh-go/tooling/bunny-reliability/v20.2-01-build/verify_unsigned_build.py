@@ -188,9 +188,8 @@ def main():
     apksigner = tools / 'apksigner'
     apkanalyzer = sdk / 'cmdline-tools/latest/bin/apkanalyzer'
 
-    raw = apk.read_bytes()
     report.metrics['apk'] = {
-        'path': str(apk), 'bytes': len(raw), 'sha256': sha256_bytes(raw),
+        'path': str(apk), 'bytes': apk.stat().st_size, 'sha256': sha256_file(apk),
     }
     report.add('synthetic', 'version.local_dispatch', True,
                'local build uses synthetic CODE=1000000001 (workflow run_number=1); '
@@ -268,6 +267,10 @@ def main():
                (REPO / 'dsh-go/app/android/app/src/bunny/assets/bunny-browser.js').stat().st_size > 0,
                'src/bunny manifest/res/assets overlay contains Ubuntu, accessibility, browser and plugins')
 
+    mapping_root = REPO / 'dsh-go/app/build/app/outputs/mapping'
+    mapping_candidates = sorted(mapping_root.glob('**/mapping.txt'))
+    mapping_text = mapping_candidates[0].read_text(errors='replace') if mapping_candidates else ''
+
     # -- Measured APK checks.
     if not aapt2.is_file():
         raise SystemExit('aapt2 missing: ' + str(aapt2))
@@ -292,6 +295,12 @@ def main():
         components = list(app)
         def by_suffix(tag_names, suffix):
             return [c for c in components if c.tag in tag_names and (c.get(ANDROID + 'name') or '').endswith(suffix)]
+        FGS_MASKS = {'specialUse': 0x40000000, 'microphone': 0x80}
+        def fgs_has(value, name):
+            value = value or ''
+            if value.startswith('0x'):
+                return bool(int(value, 16) & FGS_MASKS[name])
+            return name in value
         for suffix, extra in [('.runtime.IsolatedBotService', {'isolatedProcess': 'true', 'exported': 'false'}),
                               ('bunny.ubuntu.WorkerService', {'isolatedProcess': 'true', 'exported': 'false', 'enabled': 'true'}),
                               ('.isolation.SqliteBackupService', {'isolatedProcess': 'true', 'exported': 'false'})]:
@@ -322,7 +331,7 @@ def main():
             ms = by_suffix(('service',), suffix)
             _require(len(ms) == 1, suffix + ' count')
             _require(ms[0].get(ANDROID + 'exported') == 'false', suffix + ' exported')
-            _require(fgs in (ms[0].get(ANDROID + 'foregroundServiceType') or ''), suffix + ' FGS type')
+            _require(fgs_has(ms[0].get(ANDROID + 'foregroundServiceType'), fgs), suffix + ' FGS type')
         launchers = []
         for c in components:
             if c.tag not in ('activity', 'activity-alias'):
@@ -347,10 +356,19 @@ def main():
     def badging_check():
         _require(re.search(r"^package: name='" + re.escape(EXPECTED_PACKAGE) + "'", badging, re.M) is not None,
                  'badging package')
+        _require("versionName='1.0.9'" in badging, 'badging versionName')
+        _require("versionCode='1000000001'" in badging, 'badging versionCode')
+        _require("minSdkVersion:'26'" in badging and "targetSdkVersion:'36'" in badging, 'badging sdk versions')
         _require('application-debuggable' not in badging, 'badging advertises debuggable')
-        _require(re.search(r"^launchable-activity: name='[^']+'", badging, re.M) is not None, 'no launchable activity')
         _require('native-code: ' in badging and "arm64-v8a" in badging, 'native-code missing arm64-v8a')
-        return [l for l in badging.splitlines() if l.startswith(('package:', 'sdkVersion:', 'targetSdkVersion:', 'launchable-activity:'))][:5]
+        # Release launcher is an enabled activity-alias (LauncherMist -> MainActivity);
+        # aapt2 badging lists aliases under other-activities and emits no launchable-activity line.
+        # The manifest XML check above enforces an enabled MAIN/LAUNCHER component.
+        note = 'launchable-activity line absent (activity-alias launcher; manifest check enforces enabled MAIN/LAUNCHER)'
+        m = re.search(r"^launchable-activity: name='([^']+)'", badging, re.M)
+        if m:
+            note = 'launchable-activity=' + m.group(1)
+        return [l for l in badging.splitlines() if l.startswith(('package:', 'sdkVersion:', 'targetSdkVersion:', 'native-code:'))][:5] + [note]
 
     report.run_step('measured', 'apk.badging', badging_check)
 
@@ -365,9 +383,10 @@ def main():
             sig = [n for n in names if re.match(r'META-INF/(?:[^/]+\.(?:SF|RSA|DSA|EC)|SIG-.*)$', n, re.I)
                    or n.lower().endswith(('.jks', '.p12', '.keystore', '.key', '.pem'))]
             _require(not sig, 'signature/key entries: ' + str(sig))
-            raw2 = apk.read_bytes()
             cd = z.start_dir
-            raw2_sig = raw2[cd - 16:cd]
+            with apk.open('rb') as rf:
+                rf.seek(max(0, cd - 16))
+                raw2_sig = rf.read(16)
             _require(raw2_sig != b'APK Sig Block 42', 'APK has signing block')
         return 'apksigner exit=%d (expected unsigned rejection); no META-INF signature/key entries, no APK Sig Block' % proc.returncode
 
@@ -390,17 +409,17 @@ def main():
             _require(any(re.fullmatch(r'lib/arm64-v8a/libu[0-9a-f]{2}\.so', n) for n in names),
                      'missing libuXX.so Ubuntu deps')
             _require(z.getinfo('resources.arsc').compress_type == zipfile.ZIP_STORED, 'resources.arsc compressed')
-            raw2 = apk.read_bytes()
             libs = sorted(n for n in names if n.startswith('lib/') and n.endswith('.so'))
-            for n in libs:
-                info = z.getinfo(n)
-                _require(info.compress_type == zipfile.ZIP_STORED, 'compressed native lib ' + n)
-                raw2.seek(info.header_offset)
-                h = raw2.read(30)
-                _require(h.startswith(b'PK\x03\x04'), 'bad local header ' + n)
-                fn_len, ex_len = struct.unpack_from('<HH', h, 26)
-                _require((info.header_offset + 30 + fn_len + ex_len) % PAGE == 0, 'not 16KiB aligned ' + n)
-                check_elf(z.read(n))
+            with apk.open('rb') as raw2:
+                for n in libs:
+                    info = z.getinfo(n)
+                    _require(info.compress_type == zipfile.ZIP_STORED, 'compressed native lib ' + n)
+                    raw2.seek(info.header_offset)
+                    h = raw2.read(30)
+                    _require(h.startswith(b'PK\x03\x04'), 'bad local header ' + n)
+                    fn_len, ex_len = struct.unpack_from('<HH', h, 26)
+                    _require((info.header_offset + 30 + fn_len + ex_len) % PAGE == 0, 'not 16KiB aligned ' + n)
+                    check_elf(z.read(n))
             node_sha = sha256_bytes(z.read(LIB + 'libnode.so'))
             _require(node_sha == NODE_LIBRARY_SHA256, 'libnode sha256=' + node_sha)
             app_bytes = z.read(LIB + 'libapp.so')
@@ -431,9 +450,12 @@ def main():
             dex_blobs = [z.read(n) for n in z.namelist() if re.fullmatch(r'classes\d*\.dex', n)]
             _require(any(manifest_hash.encode('ascii') in b for b in dex_blobs),
                      'BuildConfig manifest hash not found in DEX')
-            _require(any(b'Lio/github/ccch1mneyyy/dsh_app/runtime/BotCodeAssets;' in b or
-                         b'BotCodeAssets' in b for b in dex_blobs), 'BotCodeAssets not in DEX')
+            mapped = re.search(r'^io\.github\.ccch1mneyyy\.dsh_app\.runtime\.BotCodeAssets -> ([^\s:]+):$',
+                               mapping_text, re.M)
+            _require(mapped, 'BotCodeAssets class missing from R8 mapping')
             report.metrics['runtime'] = {'product_manifest_sha256': manifest_hash,
+                                         'manifest_hash_in_dex': True,
+                                         'bot_code_assets_mapped_to': mapped.group(1),
                                          'files': {k: v['bytes'] for k, v in manifest['files'].items()}}
             return 'pinCommit=%s layout=%s product-manifest sha256=%s files verified in APK' % (
                 preview_pin_short(), manifest.get('databaseLayout'), manifest_hash)
@@ -474,18 +496,57 @@ def main():
             def present(marker):
                 needle = marker.encode('ascii')
                 return any(needle in b for b in dex_blobs)
-            missing = [m for m in OCR_MARKERS if not present(m)]
-            _require(not missing, 'missing OCR markers: ' + ','.join(missing))
-            for group, markers in FEATURE_MARKERS.items():
+            # R8 full mode renames app classes and inlines API wrappers. Record literal B markers,
+            # then verify OCR wiring through DEX implementation classes plus the R8 mapping.
+            literal = {m: present(m) for m in OCR_MARKERS}
+            mapped_ocr = {
+                'PhoneOcr': bool(re.search(r'^io\.github\.ccch1mneyyy\.dsh_app\.bot\.PhoneOcr -> ', mapping_text, re.M)),
+                'TextRecognizer': bool(re.search(r'^com\.google\.mlkit\.vision\.text\.TextRecognizer -> ', mapping_text, re.M)),
+                'ChineseTextRecognizerOptions': bool(re.search(
+                    r'^com\.google\.mlkit\.vision\.text\.chinese\.ChineseTextRecognizerOptions -> ', mapping_text, re.M)),
+            }
+            _require(all(mapped_ocr.values()), 'OCR classes missing from R8 mapping: ' +
+                     ','.join(k for k, v in mapped_ocr.items() if not v))
+            impl_markers = [
+                'Lcom/google/mlkit/vision/text/internal/TextRegistrar;',
+                'Lcom/google/mlkit/vision/text/bundled/common/BundledTextRecognizerCreator;',
+                'Lcom/google/android/gms/dynamite/descriptors/com/google/mlkit/dynamite/text/chinese/ModuleDescriptor;',
+                'Lcom/google/android/gms/dynamite/descriptors/com/google/mlkit/dynamite/text/common/ModuleDescriptor;',
+            ]
+            missing_impl = [m for m in impl_markers if not present(m)]
+            _require(not missing_impl, 'missing ML Kit OCR implementation classes: ' + ','.join(missing_impl))
+            browser_map = all(re.search(pat, mapping_text, re.M) for pat in [
+                r'^io\.github\.ccch1mneyyy\.dsh_app\.bot\.BunnyBrowser -> ',
+                r'^io\.github\.ccch1mneyyy\.dsh_app\.bot\.BrowserPage -> ',
+            ])
+            _require(browser_map, 'browser classes missing from R8 mapping')
+            for group, markers in [
+                ('duplex', ['Lio/github/ccch1mneyyy/dsh_app/bot/duplex/engine/DuplexService;',
+                            'Lio/github/ccch1mneyyy/dsh_app/bot/SkydiveMicService;']),
+                ('accessibility', ['Lio/github/ccch1mneyyy/dsh_app/bot/BunnyPhoneService;']),
+                ('overlay', ['Lio/github/ccch1mneyyy/dsh_app/pet/PetOverlayService;']),
+                ('ubuntu', ['Lbunny/ubuntu/WorkerService;']),
+            ]:
                 miss = [m for m in markers if not present(m)]
-                _require(not miss, 'missing ' + group + ' markers: ' + ','.join(miss))
+                _require(not miss, 'missing kept DEX classes for ' + group + ': ' + ','.join(miss))
+            _require(re.search(r'^io\.github\.ccch1mneyyy\.dsh_app\.bot\.SkydiveBridge -> ', mapping_text, re.M),
+                     'SkydiveBridge missing from R8 mapping')
+            _require(re.search(r'^bunny\.ubuntu\.UbuntuHost -> ', mapping_text, re.M) and
+                     'io.github.ccch1mneyyy.dsh_app.ubuntu.UbuntuChannel' in mapping_text,
+                     'UbuntuHost/UbuntuChannel missing from R8 mapping')
             _require(z.getinfo('assets/bunny-browser.js').file_size > 0, 'bunny-browser.js empty')
             _require(z.getinfo('assets/bunny-plugins/phone-use.json').file_size > 0, 'phone-use.json empty')
             ocr_names = [n for n in z.namelist() if n.startswith('assets/mlkit-google-ocr-models/')]
+            _require(len(ocr_names) > 0, 'no ML Kit OCR model assets')
             report.metrics['dex'] = {'files': len(dex_blobs), 'bytes': sum(len(b) for b in dex_blobs)}
             report.metrics['ocr_assets'] = len(ocr_names)
-            return 'OCR markers=%d feature groups=%d ocr_assets=%d' % (
-                len(OCR_MARKERS), len(FEATURE_MARKERS), len(ocr_names))
+            report.metrics['ocr_markers'] = {'literal_in_dex': literal, 'mapped_classes': mapped_ocr,
+                                             'implementation_classes_present': len(impl_markers)}
+            report.metrics['features'] = {'browser_mapping': True, 'kept_dex_classes': ['DuplexService',
+                'SkydiveMicService', 'BunnyPhoneService', 'PetOverlayService', 'WorkerService']}
+            return ('OCR assets=%d impl_classes=%d mapping_classes=%d literal_B_markers=%d/5; '
+                    'kept feature DEX classes OK; literal B OCR markers are obfuscated/inlined by R8') % (
+                len(ocr_names), len(impl_markers), len(mapped_ocr), sum(literal.values()))
 
     report.run_step('measured', 'features.ocr_bunny_classes', ocr_and_features)
 
@@ -498,7 +559,12 @@ def main():
             raise AssertionError('missing mapping.txt under ' + str(mapping_root))
         mapping_path = candidates[0]
         mapping = mapping_path.read_text(errors='replace')
-        missing = [c for c in KEEP_CLASSES if c not in mapping]
+        missing = [c for c in KEEP_CLASSES if not c.endswith('.**') and c not in mapping]
+        for c in KEEP_CLASSES:
+            if c.endswith('.**'):
+                prefix = c[:-2]
+                if not re.search(r'^' + re.escape(prefix) + r'[^\s]* -> ', mapping, re.M):
+                    missing.append(c)
         _require(not missing, 'missing keep mapping entries: ' + ','.join(missing))
         config = mapping_path.parent / 'configuration.txt'
         seeds = mapping_path.parent / 'seeds.txt'
@@ -529,6 +595,8 @@ def main():
         bridges = list((app_build / 'intermediates/cxx').glob('**/obj/arm64-v8a/libbunny_vm_bridge.so'))
         _require(len(bridges) == 1, 'bridge intermediates count=%d' % len(bridges))
         bridge_sha = sha256_file(bridges[0])
+        _require(report.metrics.get('zip', {}).get('libbunny_vm_bridge_sha256') is not None,
+                 'zip metrics missing')
         _require(bridge_sha == report.metrics['zip']['libbunny_vm_bridge_sha256'],
                  'bridge intermediate differs from APK entry')
         report.metrics['flutter'] = {'output': str(flutter_apk.relative_to(REPO)),

@@ -1,0 +1,228 @@
+{
+  "schema": "bunny-v20.2-01-build-verification-v1",
+  "status": "pass",
+  "categories": {
+    "measured": "observed from built APK, SDK tools and local build outputs",
+    "static": "source/manifest/Gradle assertions only, not a device or signed-release result",
+    "synthetic": "local synthetic dispatch/build number, not an official workflow issuance",
+    "blocked_not_run": [
+      "signed Release APK",
+      "Android device install/run",
+      "real OCR/model/network",
+      "GitHub Actions bunny-release workflow",
+      "release/bunny protected signing"
+    ]
+  },
+  "expected": {
+    "package": "io.github.ccch1mneyyy.dsh_app.bunny.preview",
+    "versionName": "1.0.9",
+    "versionCode": 1000000001,
+    "nodeLibrarySha256": "86a5f246fdddbab75e2473cfc7f91ac5917bc92be6bdcd9691c61bd4177ab9af",
+    "previewPin": "787f87af8420e55fb7f3c51e254db696e6eb3ab2"
+  },
+  "metrics": {
+    "apk": {
+      "path": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/wt/v20.2-01-build/dsh-go/app/build/app/outputs/flutter-apk/app-arm64-release.apk",
+      "bytes": 387360811,
+      "sha256": "7562bfff4f67b46f99c086a697c49f4f5931475ea59517d4a82d2884bfae24ad"
+    },
+    "zip": {
+      "entries": 935,
+      "native_libraries": 85,
+      "libnode_sha256": "86a5f246fdddbab75e2473cfc7f91ac5917bc92be6bdcd9691c61bd4177ab9af",
+      "libbunny_vm_bridge_sha256": "75d0f3f570b0db2aeb2d6e0d004f936f0b889358f4aec5625da28e18381e2659"
+    },
+    "runtime": {
+      "product_manifest_sha256": "37002b6065418cf936acaf36ce949296508f1433e89fd31311ea1cd61b4eeffd",
+      "manifest_hash_in_dex": true,
+      "bot_code_assets_mapped_to": "fb",
+      "files": {
+        "bootstrap": 4380,
+        "runtime": 7515307,
+        "filesystem": 463088,
+        "resources": 2,
+        "sqlite-wrapper": 27001
+      }
+    },
+    "ubuntu": {
+      "boot_bytes": 1427,
+      "root_dat_bytes": 116058464,
+      "kernel_dat_bytes": 9602493,
+      "kernel_image_bytes": 34734080
+    },
+    "dex": {
+      "files": 2,
+      "bytes": 10514748
+    },
+    "ocr_assets": 25,
+    "ocr_markers": {
+      "literal_in_dex": {
+        "Lcom/google/mlkit/vision/text/TextRecognition;": false,
+        "Lcom/google/mlkit/vision/text/TextRecognizer;": false,
+        "Lcom/google/mlkit/vision/text/chinese/ChineseTextRecognizerOptions;": false,
+        "Lcom/google/android/gms/tasks/Tasks;": false,
+        "Lio/github/ccch1mneyyy/dsh_app/bot/PhoneOcr;": false
+      },
+      "mapped_classes": {
+        "PhoneOcr": true,
+        "TextRecognizer": true,
+        "ChineseTextRecognizerOptions": true
+      },
+      "implementation_classes_present": 4
+    },
+    "features": {
+      "browser_mapping": true,
+      "kept_dex_classes": [
+        "DuplexService",
+        "SkydiveMicService",
+        "BunnyPhoneService",
+        "PetOverlayService",
+        "WorkerService"
+      ]
+    },
+    "r8": {
+      "mapping": "dsh-go/app/build/app/outputs/mapping/arm64Release/mapping.txt",
+      "mapping_bytes": 43684353,
+      "configuration_bytes": 86953,
+      "seeds_bytes": 7102844,
+      "mapping_lines": 416179
+    },
+    "flutter": {
+      "output": "dsh-go/app/build/app/outputs/flutter-apk/app-arm64-release.apk",
+      "gradle_apk_copy": "absent",
+      "bridge_intermediate": "dsh-go/app/build/app/intermediates/cxx/RelWithDebInfo/1u5v2e4n/obj/arm64-v8a/libbunny_vm_bridge.so",
+      "bridge_sha256": "75d0f3f570b0db2aeb2d6e0d004f936f0b889358f4aec5625da28e18381e2659"
+    },
+    "checks_passed": 21,
+    "checks_total": 21
+  },
+  "checks": [
+    {
+      "kind": "synthetic",
+      "id": "version.local_dispatch",
+      "ok": true,
+      "detail": "local build uses synthetic CODE=1000000001 (workflow run_number=1); no GitHub Actions run was dispatched and no official version was issued"
+    },
+    {
+      "kind": "measured",
+      "id": "inputs.node_outer_artifact",
+      "ok": true,
+      "detail": "bytes=43375866 sha256=3046c7d7b1675b443b146ea340c1033bf4c6fdb23b810dbebf2416046c582120 git_blob=fdc0fc7f0fb9fd8c381a75c51da201e6b3e9571b"
+    },
+    {
+      "kind": "measured",
+      "id": "inputs.node_outer_member",
+      "ok": true,
+      "detail": "['node-full-icu-arm64.zip']"
+    },
+    {
+      "kind": "measured",
+      "id": "inputs.node_inner_archive",
+      "ok": true,
+      "detail": "bytes=43375706 sha256=896cc19d86b134799edfd2ee804b7be45eb2015ea5e57d30e0f082e738ce073f"
+    },
+    {
+      "kind": "static",
+      "id": "source.gradle.dual_switches",
+      "ok": true,
+      "detail": "build.sh sets bunnyArm64Release+bunnyUnsignedRelease+bunnySingleArm64; Gradle reads both"
+    },
+    {
+      "kind": "static",
+      "id": "source.gradle.unsigned_no_key",
+      "ok": true,
+      "detail": "unsigned mode requires preview+release, forbids key.properties, signingConfig=null"
+    },
+    {
+      "kind": "static",
+      "id": "source.gradle.release_variant",
+      "ok": true,
+      "detail": "release sourceSet overlays src/bunny manifest/res/assets; only arm64Release enabled"
+    },
+    {
+      "kind": "static",
+      "id": "source.gradle.r8",
+      "ok": true,
+      "detail": "Release enables R8, disables debuggable/JNI debuggable, applies bunny-release.pro"
+    },
+    {
+      "kind": "static",
+      "id": "source.gradle.jni_packaging",
+      "ok": true,
+      "detail": "JNI loaded directly from APK, keepDebugSymbols configured"
+    },
+    {
+      "kind": "static",
+      "id": "source.runtime_admission",
+      "ok": true,
+      "detail": "BotCodeAssets release preview checks buildType/flavor/manifestHash/arm64 and preview pin"
+    },
+    {
+      "kind": "static",
+      "id": "source.keep_rules",
+      "ok": true,
+      "detail": "keep rules cover manifest services and JNI lookup classes"
+    },
+    {
+      "kind": "static",
+      "id": "source.bunny_manifest_assets",
+      "ok": true,
+      "detail": "src/bunny manifest/res/assets overlay contains Ubuntu, accessibility, browser and plugins"
+    },
+    {
+      "kind": "measured",
+      "id": "apk.manifest_release",
+      "ok": true,
+      "detail": "package=io.github.ccch1mneyyy.dsh_app.bunny.preview versionName=1.0.9 versionCode=1000000001 launcher=['io.github.ccch1mneyyy.dsh_app.LauncherMist'] components/services OK"
+    },
+    {
+      "kind": "measured",
+      "id": "apk.badging",
+      "ok": true,
+      "detail": "[\"package: name='io.github.ccch1mneyyy.dsh_app.bunny.preview' versionCode='1000000001' versionName='1.0.9' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'\", \"targetSdkVersion:'36'\", \"native-code: 'arm64-v8a'\", 'launchable-activity line absent (activity-alias launcher; manifest check enforces enabled MAIN/LAUNCHER)']"
+    },
+    {
+      "kind": "measured",
+      "id": "apk.unsigned",
+      "ok": true,
+      "detail": "apksigner exit=1 (expected unsigned rejection); no META-INF signature/key entries, no APK Sig Block"
+    },
+    {
+      "kind": "measured",
+      "id": "apk.zip_and_native",
+      "ok": true,
+      "detail": "entries=935 libs=85 libnode_sha256=86a5f246fdddbab75e2473cfc7f91ac5917bc92be6bdcd9691c61bd4177ab9af"
+    },
+    {
+      "kind": "measured",
+      "id": "runtime.admission_assets",
+      "ok": true,
+      "detail": "pinCommit=787f87af8420e55fb7f3c51e254db696e6eb3ab2 layout=primary+bunny product-manifest sha256=37002b6065418cf936acaf36ce949296508f1433e89fd31311ea1cd61b4eeffd files verified in APK"
+    },
+    {
+      "kind": "measured",
+      "id": "ubuntu.assets",
+      "ok": true,
+      "detail": "root.dat=116058464B kernel.dat=9602493BL image=34734080BL worker/service manifest checked"
+    },
+    {
+      "kind": "measured",
+      "id": "features.ocr_bunny_classes",
+      "ok": true,
+      "detail": "OCR assets=25 impl_classes=4 mapping_classes=3 literal_B_markers=0/5; kept feature DEX classes OK; literal B OCR markers are obfuscated/inlined by R8"
+    },
+    {
+      "kind": "measured",
+      "id": "r8.outputs_and_keep",
+      "ok": true,
+      "detail": "mapping=dsh-go/app/build/app/outputs/mapping/arm64Release/mapping.txt bytes=43684353 classes_kept=11"
+    },
+    {
+      "kind": "measured",
+      "id": "flutter.output_path_and_bridge",
+      "ok": true,
+      "detail": "flutter-apk matches; gradle apk copy=absent; bridge=dsh-go/app/build/app/intermediates/cxx/RelWithDebInfo/1u5v2e4n/obj/arm64-v8a/libbunny_vm_bridge.so"
+    }
+  ],
+  "failures": []
+}
