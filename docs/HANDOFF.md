@@ -3,6 +3,14 @@
 
 后续实现优先对齐官方 Bunny。先查固定版本源码和测试，能直接复用的模块优先复用。涉及 Android 宿主、权限、存储或交互差异时，在交接中说明适配原因和验证范围。
 
+## V20.3 联合候选
+
+基于 afdcdae6，合入 A ebeb56ac、B caf624de 和 C 离线包 5913b000。已适配缓存步骤、签前及签后 CLI 和扩展收据。不要再应用 A 的旧工作流补丁。受保护 main 的控制文件必须同时包含 .github/bunny-release、工作流和 dsh-go/tooling/bunny-release。inputs.json 从构建中间目录独立生成，签前和签后检查均验证同次构建摘要。未更改正式分支或密钥。
+
+针对 libflac、libngtcp2、libssh2、ncurses 原地址 404，使用 mirror.mwt.me 的 Termux 镜像回退，保留原锁。实测从空目录取得四个包，SHA-256 全部符合锁文件。没有把 deb 提交进仓库。
+
+本地实测 actionlint 1.7.7 与 bash -n 通过。控制工具 34 通过、1 跳过（缺 Android 签名夹具环境），C 验包测试 19 通过、原验包回归 21 通过，源码审计 7 通过、29 条告警。未触发 Actions，未构建或签名真实 APK。须核实 Gradle 合并资产和剥离后库的真实路径、正式保护与证书配置、远端缓存与真机安装。
+
 ## V20.3 正式出包接线 · fix/v20.3-release-pipeline
 
 基线 afdcdae6，已只读核对 QA e3684bae 和 e7f22718。[首次设置与恢复](qa/v20.3-release-pipeline.md) 取代下文旧版出包步骤。手动 preflight、unsigned、signed 共用受保护 main 和 release/bunny。无密钥构建后独立验包，签名使用 bunny-production 审批，签后自动调用 main 的 C 工具。A 的 build.sh、Gradle 和 C 工具未修改。当前 main 尚未部署或保护，候选分支和环境需主控建立。原 Node 附件有期限，持有人须保留外层 ZIP 并决定镜像授权。

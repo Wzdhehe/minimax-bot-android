@@ -42,7 +42,7 @@ OLD_DEBUG_CERT_SHA256 = '1cfa9bf0f48f42be6dac4573e81d69d2e12ca86c6338d780fd2ab73
 PINNED_NODE_ARCHIVE_SHA256 = '3046c7d7b1675b443b146ea340c1033bf4c6fdb23b810dbebf2416046c582120'
 REQUIRED_SIGNING_SCHEMES = ('v1', 'v2', 'v3')
 
-# Exact copy of .github/bunny-release/release.py REQUIRED (24 entries).
+# Exact copy of .github/bunny-release/release.py REQUIRED.
 OCR_DIR = 'assets/mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/'
 B_REQUIRED_PREVIEW = frozenset({
     'AndroidManifest.xml', 'classes.dex',
@@ -64,6 +64,7 @@ EXTRA_REQUIRED_PREVIEW = frozenset({
     'assets/bunny-browser.js', 'res/xml/bunny_phone.xml',
     'res/xml/network_security_config.xml',
 })
+B_REQUIRED_PREVIEW |= EXTRA_REQUIRED_PREVIEW
 PRODUCT_JNI = (
     'libnode.so', 'libc++_shared.so', 'libmbot_sqlite_probe.so',
     'libmbot_sqlite_backup.so', 'libmbot_node_runtime.so', 'libmbot_runtime_files.so',
@@ -419,7 +420,8 @@ def load_receipts(signed_dir: Path):
         build_info = strict_json(paths['BUILD-INFO.json'].read_text(encoding='utf-8'))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise UsageError('invalid_build_info', str(exc))
-    if not isinstance(build_info, dict) or set(build_info) != BUILD_INFO_KEYS:
+    if not isinstance(build_info, dict) or set(build_info) not in (
+            BUILD_INFO_KEYS, BUILD_INFO_KEYS | {'versionName', 'runNumber', 'versionBase'}):
         raise UsageError('invalid_build_info', 'unexpected BUILD-INFO.json keys')
     sums = {}
     try:
@@ -452,6 +454,11 @@ def verify_receipts(results: Results, apk: Path, build_info: dict, sums: dict,
                 and 1_000_000_001 <= code <= 2_100_000_000
                 and re.fullmatch(r'[1-9][0-9]{0,9}', str(code - 1_000_000_000)) is not None,
                 'build_info_version_code_invalid', str(code))
+        if 'versionBase' in build_info:
+            require(build_info['versionName'] == EXPECTED_VERSION_NAME
+                    and type(build_info['versionBase']) is int and build_info['versionBase'] == 1_000_000_000
+                    and type(build_info['runNumber']) is int and build_info['runNumber'] == code - 1_000_000_000,
+                    'build_info_invalid', 'version metadata')
         require(isinstance(build_info.get('run'), str) and re.fullmatch(r'[1-9][0-9]*', build_info['run']),
                 'build_info_invalid', 'run')
         cert = normalize_fingerprint(build_info.get('certificateSHA256'))

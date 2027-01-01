@@ -133,6 +133,12 @@ class Gate(unittest.TestCase):
                           ('split_apk_forbidden', fx.manifest_xml().replace('<manifest ', '<manifest split="other" '))]:
             self.check(code, manifest_text=xml)
 
+    def test_pipeline_receipt(self):
+        fields = dict(versionName='1.0.9', runNumber=18, versionBase=1_000_000_000)
+        self.check(info=fields)
+        for key, value in [('versionName', '0.0.0'), ('runNumber', 19), ('versionBase', 0)]:
+            self.check('build_info_invalid', info={**fields, key: value})
+
     def test_receipts(self):
         for field, value in [('commit', self.commit[:12] + 'f'*28), ('controller', 'a'*40),
                              ('unsignedSHA256', 'a'*64), ('run','123'), ('versionCode', 1000000017)]:

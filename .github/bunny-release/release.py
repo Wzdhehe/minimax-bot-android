@@ -377,26 +377,29 @@ def receipt(env, code):
     return result, expected
 
 
-def independent(apk, info, sdk):
-    # C's CLI comes exclusively from the controller SHA. Supply exact values, never its sample thresholds.
-    tool = Path(__file__).resolve().parents[2]/'dsh-go/tooling/bunny-release/verify_release.py'
-    expect = dict(schemaVersion=1, applicationId=info['package'], versionCode=info['versionCode'],
-                  versionName=info['versionName'], sha256=info['sha256'], signerSha256=info['certificateSHA256'],
-                  requiredSigningSchemes=['v2', 'v3'], minSdk=26, targetSdk=36, maxBytes=1024**3,
-                  runtime=dict(pinCommit='787f87af8420e55fb7f3c51e254db696e6eb3ab2',
-                               databaseLayout='primary+bunny', nodeLibrarySha256=NODE,
-                               requireUbuntu=True, requireOcr=True, requireDuplex=True,
-                               requireAccessibility=True, requireOverlay=True, requireBrowser=True))
-    with tempfile.TemporaryDirectory() as tmp:
-        policy, report = Path(tmp)/'expected.json', Path(tmp)/'verification.json'
-        policy.write_text(json.dumps(expect))
-        run = subprocess.run([sys.executable, '-I', str(tool), '--sdk', sdk, '--apk', apk,
-                              '--expect', policy, '--expected-sha256', info['sha256'], '--out', report],
-                             capture_output=True, timeout=900)
-        require(run.returncode != 2, 'C verifier tools or contract unavailable')
-        data = json.loads(report.read_text())
-        require(run.returncode == 0 and data.get('passed') is True and data.get('failures') == []
-                and data['metrics']['apk']['sha256'] == info['sha256'], 'C verifier refused APK or report')
+def independent(env, signed_digest=None):
+    # Always use the controller copy. The product checkout is data only.
+    gate = Path(__file__).resolve().parents[2]/'dsh-go/tooling/bunny-release/verify-release-ci.sh'
+    inventory = Path('inventory/inputs.json')
+    require(inventory.is_file() and not inventory.is_symlink() and inventory.stat().st_size <= 4 << 20
+            and digest(inventory) == env['INPUTS_SHA256'], 'input inventory mismatch')
+    signed = signed_digest is not None
+    mode = 'signed' if signed else 'unsigned'
+    cmd = ['bash', gate, '--mode', mode, '--sdk', env['ANDROID_HOME'], '--repo', 'data',
+           '--commit', env['TARGET'], '--inputs', inventory, '--unsigned-apk', 'incoming/unsigned.apk',
+           '--unsigned-sha256', env['EXPECTED'], '--run-number', env['GITHUB_RUN_NUMBER'],
+           '--version-floor', env.get('VERSION_FLOOR') or '0']
+    if signed:
+        cmd += ['--signed-dir', 'signed', '--controller', env['GITHUB_SHA'],
+                '--run-id', env['GITHUB_RUN_ID'], '--cert-sha256', env['CERT_SHA256']]
+    run = subprocess.run(cmd, capture_output=True, timeout=900)
+    require(run.returncode == 0, 'C verifier refused APK or invocation')
+    data = json.loads(run.stdout)
+    require(data.get('schema') == 'bunny-release-v20.3-1' and data.get('mode') == mode
+            and data.get('signatureVerified') is signed and data.get('passed') is True and data.get('failures') == []
+            and data['metrics']['inputsSha256'] == env['INPUTS_SHA256']
+            and data['metrics']['apk']['sha256'] == (signed_digest if signed else env['EXPECTED']),
+            'invalid independent report')
 
 
 def post(env, tools, code):
@@ -405,7 +408,7 @@ def post(env, tools, code):
     report = subprocess.check_output([tools/'apksigner', 'verify', '--min-sdk-version', '23',
                                       '--verbose', '--print-certs', apk], text=True, stderr=subprocess.DEVNULL)
     signed_cert(report, info['certificateSHA256'])
-    independent(apk, info, Path(env['ANDROID_HOME']))
+    independent(env, info['sha256'])
     require(receipt(env, code)[1] == info, 'post-verification drift')
     return info['sha256']
 
@@ -461,6 +464,7 @@ def main(mode):
         head = subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
         require(head == env['TARGET'], 'pin checkout mismatch')
         ubuntu(apk, root/'dsh-go/runtime/bunny-ubuntu')
+        independent(env)
         for key, value in [('digest', env['EXPECTED']), ('package', env['PACKAGE_ID']), ('name', env['VERSION_NAME'])]:
             emit(key, value)
         summary(f"### 无签名验包通过\n\n`{env['TARGET']}` · `{env['PACKAGE_ID']}` · {env['VERSION_NAME']} ({code})  \n待签 SHA-256 `{env['EXPECTED']}`")

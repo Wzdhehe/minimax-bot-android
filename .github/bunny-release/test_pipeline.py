@@ -136,17 +136,27 @@ class Pipeline(unittest.TestCase):
                 r.receipt(self.env, 1000000018)
 
     def test_independent_report_must_bind_actual_digest(self):
-        info = dict(package=r.PACKAGE, sha256='f'*64, versionName='1.0.9', versionCode=1000000001,
-                    certificateSHA256='a'*64)
+        Path('inventory').mkdir()
+        inventory = Path('inventory/inputs.json')
+        inventory.write_text('{}')
+        env = dict(ANDROID_HOME='sdk', TARGET='1'*40, EXPECTED='e'*64, INPUTS_SHA256=r.digest(inventory),
+                   GITHUB_RUN_NUMBER='1', GITHUB_SHA='2'*40, GITHUB_RUN_ID='11', CERT_SHA256='a'*64)
         def fake(cmd, **kwargs):
-            Path(cmd[-1]).write_text(json.dumps(report))
-            return subprocess.CompletedProcess(cmd, 0)
-        report = dict(passed=True, failures=[], metrics={'apk':{'sha256':'f'*64}})
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(report))
+        report = dict(schema='bunny-release-v20.3-1', mode='signed', signatureVerified=True,
+                      passed=True, failures=[], metrics={'apk':{'sha256':'f'*64},'inputsSha256':r.digest(inventory)})
         with patch.object(subprocess,'run',fake):
-            r.independent(Path('candidate'), info, Path('tools'))
-            for change in [dict(passed=False),dict(failures=['bad']),dict(metrics={'apk':{'sha256':'0'*64}})]:
+            r.independent(env, 'f'*64)
+            for change in [dict(passed=False), dict(failures=['bad']), dict(signatureVerified=False),
+                           dict(mode='unsigned'), dict(metrics={**report['metrics'],'apk':{'sha256':'0'*64}})]:
                 with patch.dict(report,change), self.assertRaises(r.Refused):
-                    r.independent(Path('candidate'), info, Path('tools'))
+                    r.independent(env, 'f'*64)
+            report.update(mode='unsigned', signatureVerified=False)
+            report['metrics']['apk']['sha256'] = env['EXPECTED']
+            r.independent(env)
+            inventory.write_text('changed')
+            with self.assertRaises(r.Refused):
+                r.independent(env)
 
     def test_old_ubuntu_data(self):
         root = Path(__file__).resolve().parents[2]/'dsh-go/runtime/bunny-ubuntu'

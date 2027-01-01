@@ -155,6 +155,11 @@ def prefetch(inputs, seed=None):
         try:
             download(dest, "https://packages.termux.dev/apt/termux-main/" + suffix, sha)
         except urllib.error.HTTPError as e:
+            if e.code == 404 and pkg in {"libflac", "libngtcp2", "libssh2", "ncurses"}:
+                # Rolling repo removed these versions. Keep stage_engine's exact lock checks.
+                mirror = "https://mirror.mwt.me/termux/main/" + suffix.replace("+", "%2B")
+                download(dest, mirror, sha)
+                return
             if e.code == 404:
                 raise ValueError(f"missing pinned {pkg}, supply guest-seed/{sha}.deb") from e
             raise
