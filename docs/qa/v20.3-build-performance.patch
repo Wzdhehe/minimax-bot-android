@@ -1,0 +1,55 @@
+--- a/.github/workflows/bunny-release.yml
++++ b/.github/workflows/bunny-release.yml
+@@ -20,6 +20,8 @@
+   POLICY: control/.github/bunny-release
+ jobs:
+   build:
++    env:
++      BUNNY_GUEST_PROOF: ${{ vars.BUNNY_GUEST_PROOF }}
+     if: github.repository_id == '1442982636' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1
+     runs-on: ubuntu-24.04
+     timeout-minutes: 180
+@@ -55,11 +57,42 @@
+         with:
+           packages: platform-tools
+           log-accepted-android-sdk-licenses: false
++      - name: Check build budget and compute Guest fingerprint
++        id: material
++        run: bash "$POLICY/build.sh" preflight
++      - id: guest
++        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
++        continue-on-error: true
++        with:
++          path: ${{ runner.temp }}/${{ steps.material.outputs.key }}/${{ steps.material.outputs.kind }}
++          key: ${{ steps.material.outputs.key }}
++      - id: distribution
++        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
++        continue-on-error: true
++        with:
++          path: ${{ runner.temp }}/bunny-gradle.zip
++          key: bunny-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('control/.github/bunny-release/gradle_dist.py', 'product/dsh-go/tooling/bunny-arm64/dependencies.sh', 'product/dsh-go/app/android/gradle/wrapper/gradle-wrapper.properties') }}
+       - name: Build unsigned arm64Release with bundled OCR and Ubuntu
+         id: apk
+         env:
+           CODE: ${{ steps.admission.outputs.code }}
+-        run: bash "$POLICY/build.sh"
++        run: bash "$POLICY/build.sh" cached
++      - name: Validate exact cache contents
++        id: seal
++        continue-on-error: true
++        run: bash "$POLICY/build.sh" seal
++      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
++        if: steps.seal.outcome == 'success' && steps.guest.outputs.cache-primary-key != '' && steps.guest.outputs.cache-hit != 'true'
++        continue-on-error: true
++        with:
++          path: ${{ runner.temp }}/${{ steps.material.outputs.key }}/${{ steps.material.outputs.kind }}
++          key: ${{ steps.guest.outputs.cache-primary-key }}
++      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
++        if: steps.seal.outcome == 'success' && steps.distribution.outputs.cache-primary-key != '' && steps.distribution.outputs.cache-hit != 'true'
++        continue-on-error: true
++        with:
++          path: ${{ runner.temp }}/bunny-gradle.zip
++          key: ${{ steps.distribution.outputs.cache-primary-key }}
+       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+         with:
+           name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
