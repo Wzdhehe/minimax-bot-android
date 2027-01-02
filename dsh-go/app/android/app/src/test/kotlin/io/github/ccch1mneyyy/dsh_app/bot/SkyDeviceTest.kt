@@ -10,6 +10,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SkyDeviceTest {
+    @Test fun subscriptionFlashExposesAllFourEfforts() {
+        val row = subscriptionRow()
+        val settings = row.modelSettings.single { it.modelId == "DeepSeek-Flash" }.toJson()
+        val options = settings.getJSONArray("effortOptions")
+        assertEquals(listOf("none", "low", "high", "max"), (0 until options.length()).map(options::getString))
+    }
     @Test fun latestAuthorizationIsRequiredEvenForStartupRows() {
         val id="bunny-subscription"
         val initial=setOf(id to "DeepSeek-Flash", "custom" to "model")

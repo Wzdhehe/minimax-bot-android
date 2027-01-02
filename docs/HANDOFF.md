@@ -1645,3 +1645,7 @@ feat/v19-duplex-ui 从 91fef8a8 开发，产品提交 84001c1a。新增通用/�
 ## V20.4 设备修复 · fix/v20.4-device
 
 基线 1a992cdb，产品提交 d82b6c1c。聊天支持官方单字符串送达并约束混合调用纠正，诊断保留脱敏轮次和字段，浏览器区分受限应答与 DNS 故障。订阅显示走现有认证通道的 subscriptionModels，不重启 guest。设置转场按入口区分，Skydive 在操作目标处复核资料归属。请一起采用 Android、Flutter、Node 与共享设置组件变更。复现、旧用例在 Preview 下的差异、宿主测试与设备缺口见 docs/qa/v20.4-device.md。没有打包、修改签名或使用真实模型。
+
+### V20.4 设备修复追加 · 订阅档位与预览顺序
+
+接续 4bf38cfa。原生订阅 DeepSeek-Flash 提供 none、low、high、max，连续助手回复只显示一次头像与名称，浏览器预览位于消息和思考状态之后。详见 docs/qa/v20.4-device.md 追加记录。服务实际档位及真机 WebView 待验。

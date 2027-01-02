@@ -121,3 +121,16 @@ test('OpenAI identity and function fragments may arrive separately, not conflict
   assert.deepEqual(await execute('one'),['ok']);
   await assert.rejects(execute('other'),/invalid_action/);
 });
+
+import {payload} from './bunny-actions.mjs';
+test('subscription Flash sends only the selected effort and leaves default unset',()=>{
+  for(const role of ['assistant','task']){
+    for(const effort of [undefined,'none','low','high','max']){
+      const req=payload({providerId:'bunny-subscription',modelId:'DeepSeek-Flash',apiFormat:'anthropic-messages',effort},
+        [{role:'user',content:'fixture'}],[],undefined,role);
+      assert.equal(req.model,'DeepSeek-Flash');
+      assert.deepEqual(req.thinking,effort==='none'?{type:'disabled'}:undefined);
+      assert.deepEqual(req.output_config,effort && effort!=='none'?{effort}:undefined);
+    }
+  }
+});

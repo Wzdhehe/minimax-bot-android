@@ -282,6 +282,6 @@ internal fun subscriptionRow() = GuestProviderRow(
             put("modelId", it)
             put("enabled", true)
             put("modalities", mapOf("input" to listOf("text", "image"), "output" to listOf("text")))
-            if (it == "DeepSeek-Flash") put("effortOptions", listOf("none"))
+            if (it == "DeepSeek-Flash") put("effortOptions", listOf("none", "low", "high", "max"))
         }
     }))

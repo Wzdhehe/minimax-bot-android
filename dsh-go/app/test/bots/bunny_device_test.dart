@@ -15,6 +15,67 @@ import 'package:flutter_test/flutter_test.dart';
 import 'bunny_test_support.dart';
 
 void main() {
+  testWidgets('consecutive assistant blocks share one header until a user reply', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(480, 1000);
+    addTearDown(t.view.reset);
+    final client = FakeBunnyClient();
+    client.state['messages'] = [
+      {'id': 'a1', 'role': 'assistant', 'text': 'first'},
+      {'id': 'a2', 'role': 'assistant', 'text': 'second'},
+      {'id': 'u', 'role': 'user', 'text': 'question'},
+      {'id': 'a3', 'role': 'assistant', 'text': 'third'},
+    ];
+    await t.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await t.pumpAndSettle();
+    for (final id in ['a1', 'a2', 'a3']) {
+      final bubble = find.byKey(Key('bunny.bubble.$id'));
+      expect(bubble, findsOneWidget);
+      expect(find.descendant(of: bubble, matching: find.text('Bunny')), id == 'a2' ? findsNothing : findsOneWidget);
+    }
+  });
+
+  testWidgets('user message and thinking precede the live browser preview', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(480, 1100);
+    addTearDown(t.view.reset);
+    final client = FakeBunnyClient();
+    BunnyBrowser.state.value = {'task': BunnyBrowser.mainOwner, 'phase': 'loading', 'progress': 20, 'host': 'example.org'};
+    addTearDown(() => BunnyBrowser.state.value = null);
+    await t.pumpWidget(bunnyApp(BunnyHome(client: client, settings: await memorySettings())));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('bunny.draft')), 'follow-up');
+    await t.pump();
+    await t.tap(find.byKey(const Key('bunny.send')));
+    await t.pump();
+    final pending = find.byKey(const Key('bunny.thinking'));
+    expect(
+      t.getBottomLeft(find.byKey(const Key('bunny.bubble.local-1'))).dy,
+      lessThanOrEqualTo(t.getTopLeft(pending).dy),
+    );
+    expect(t.getBottomLeft(pending).dy, lessThanOrEqualTo(t.getTopLeft(find.byType(BunnyBrowserCard)).dy));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('subscription Flash exposes all four stops with none selected', (t) async {
+    final model = {
+      'providerId': 'bunny-subscription',
+      'modelId': 'DeepSeek-Flash',
+      'name': 'test',
+      'efforts': ['none', 'low', 'high', 'max'],
+    };
+    await t.pumpWidget(
+      bunnyApp(
+        Scaffold(
+          body: BunnyModelSheet(role: 'assistant', models: [model], selected: {...model, 'effort': 'none'}),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    for (final value in ['none', 'low', 'high', 'max']) {
+      expect(find.byKey(Key('bunny.effort.$value')), findsOneWidget);
+    }
+  });
   testWidgets('closed navigation preserves the reason but never the URL path or a previous account', (t) async {
     BunnyBrowser.acceptState({
       'revision': 1,

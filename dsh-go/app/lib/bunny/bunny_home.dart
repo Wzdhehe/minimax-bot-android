@@ -3440,7 +3440,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _assistantBubble(BunnyData row, {VoidCallback? closeDetail}) {
+  Widget _assistantBubble(BunnyData row, {VoidCallback? closeDetail, bool continuation = false}) {
     final id = '${row['id']}';
     final report = bunnyTaskReportFromMap(row['taskReport']);
     // A report is a navigation card, never a second assistant reply. This
@@ -3545,7 +3545,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!agent)
+                  if (!agent && !continuation)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: const [
@@ -3554,7 +3554,7 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                         Text('Bunny', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                       ],
                     ),
-                  if (!agent) const SizedBox(height: 6),
+                  if (!agent && !continuation) const SizedBox(height: 6),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxWidth),
                     child: Container(
@@ -4443,7 +4443,6 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
           ),
     ];
     final tail = <BunnyData>[
-      if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       if (!failed)
         for (final entry in _taskRequests)
           if (!liveBrowser)
@@ -4451,10 +4450,27 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
       if (waiting && _widgetDraft.value?.isNotEmpty == true)
         {'id':'__draft__$_activeId','role':'assistant','_stream':true},
       if (waiting) {'id': '__thinking__', '_thinking': true, 'role': 'assistant'},
+      if (browserTask != null) {'id': '__browser__$browserTask', '_browser': true, 'role': 'assistant'},
       ...approvals,
     ];
     final timeMarks = history.marks;
     final rowCount = history.regular.length + tail.length;
+    // Use the preceding chronological row, including across the draft boundary.
+    // Keep separate keys, selection, read markers and lazy list construction.
+    BunnyData rowAt(int index) => index < history.regular.length
+        ? history.regular[index]
+        : tail[index - history.regular.length];
+
+    bool continuesReply(int index, BunnyData row) {
+      if (index == 0 || row['role'] != 'assistant' || row['ask'] != null ||
+          timeMarks.containsKey(row['id']) || row['segmentStart'] == true) return false;
+      final previous = rowAt(index - 1);
+      if (previous['_stream'] == true) return true;
+      return previous['role'] == 'assistant' && previous['ask'] == null &&
+          previous['taskReport'] == null && previous['reportReply'] == null &&
+          previous['failure'] == null && previous['text'] is String && (previous['text'] as String).isNotEmpty;
+    }
+
     int? locate(Key key) {
       if (key is! ValueKey<String>) return null;
       final position = history.positions[key.value];
@@ -4638,9 +4654,9 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                                       ),
                                               );
                                             }
-                                            final row = i < tail.length
-                                                ? tail[tail.length - 1 - i]
-                                                : history.regular[rowCount - 1 - i];
+                                            final index = rowCount - 1 - i;
+                                            final row = rowAt(index);
+                                            final continuation = continuesReply(index, row);
                                             final id = '${row['id']}';
                                             final requestEntry = row['_taskRequest'];
                                             final Widget child;
@@ -4651,17 +4667,17 @@ class BunnyHomeState extends State<BunnyHome> with WidgetsBindingObserver {
                                             } else if (row['_thinking'] == true) {
                                               child = ValueListenableBuilder<BunnyActivity?>(
                                                 valueListenable: _activity,
-                                                builder: (_, activity, _) => BunnyThinkingBubble(activity: activity),
+                                                builder: (_, activity, _) => BunnyThinkingBubble(activity: activity, showAvatar: !continuation),
                                               );
                                             } else if (i < tail.length && row['_stream'] == true) {
                                               child = ValueListenableBuilder<String?>(
                                                 valueListenable: _widgetDraft,
-                                                builder: (_, text, _) => _assistantBubble({...row, 'text': text ?? ''}),
+                                                builder: (_, text, _) => _assistantBubble({...row, 'text': text ?? ''}, continuation: continuation),
                                               );
                                             } else if (row['role'] == 'user') {
                                               child = _userBubble(row);
                                             } else {
-                                              child = _assistantBubble(row);
+                                              child = _assistantBubble(row, continuation: continuation);
                                             }
                                             final mark = timeMarks[id];
                                             final entry = mark == null
@@ -4790,7 +4806,8 @@ class _MeasureSizeState extends State<_MeasureSize> {
 }
 
 class BunnyThinkingBubble extends StatelessWidget {
-  const BunnyThinkingBubble({super.key, this.agent = false, this.activity});
+  const BunnyThinkingBubble({super.key, this.agent = false, this.activity, this.showAvatar = true});
+  final bool showAvatar;
   final BunnyActivity? activity;
   final bool agent;
 
@@ -4803,8 +4820,10 @@ class BunnyThinkingBubble extends StatelessWidget {
       key: const Key('bunny.thinking'),
       padding: EdgeInsets.symmetric(vertical: agent ? 10 : 12),
       child: Row(children: [
-        const BunnyArt(key: Key('bunny.thinking.avatar'), avatar: true),
-        const SizedBox(width: 8),
+        if (showAvatar) ...const [
+          BunnyArt(key: Key('bunny.thinking.avatar'), avatar: true),
+          SizedBox(width: 8),
+        ],
         Flexible(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant))),
         const SizedBox(width: 6),
         const BunnyThinkingDots(),
